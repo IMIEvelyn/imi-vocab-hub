@@ -219,45 +219,14 @@ function readingChoices(w,i){const a=w.atoms[i],choices=new Map;const add=(py,to
 function highlightCandidates(){$('tuAtomTone')._tuSync?.();for(const b of $('tuCandidates').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.py===$('tuAtomPy').value&&Number(b.dataset.tone)===Number($('tuAtomTone').value)));}
 function renderCandidates(w,i){const host=$('tuCandidates');host.replaceChildren();for(const c of readingChoices(w,i)){const b=button((c.py||c.zhuyin)+' · '+c.tone,()=>{if(!editing)return;const a=editing.draft.atoms[editing.index],previous=D.speechKey(a);a.pinyin=c.py?D.tonePinyin(c.py,c.tone):'';a.zhuyin=c.zhuyin;a.tone=c.tone;a.mark=c.zhuyin?D.marks[c.tone]:'';if(D.speechKey(a)!==previous){stopEditorAudio();requestSpeech(editing.index);}$('tuWordError').textContent='';renderEditor();});b.dataset.py=c.py;b.dataset.tone=c.tone;b.title=c.source;host.append(b);}highlightCandidates();}
 function valid(requireConfirmed){scan();if(!words.length)throw Error('請先匯入有效詞彙。');const bad=words.find(w=>w.errors.length);if(bad)throw Error('「'+bad.word+'」資料錯誤：'+bad.errors.join('；'));if(requireConfirmed&&words.some(w=>!state(w)))throw Error('請先完成紅燈區與綠燈區的詞彙確認。');return words;}
-function makeActivitySettings(){
-  const activities=el('fieldset',undefined,'tu-activity-settings');
-  activities.append(el('legend','練習活動（可複選）'));
-  const pairRow=el('div',undefined,'tu-activity-row');
-  const typingRow=el('div',undefined,'tu-activity-row');
-  const pair=field(pairRow,'tuPairing','蜂巢配對');
-  const typing=field(typingRow,'tuTyping','蜂巢打字練習');
-  pair.type=typing.type='checkbox';
-  pair.checked=true;
-  activities.append(pairRow,typingRow);
-
-  const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
-  const speed=field(speedSettings,'tuTypingSpeed','掉卡速度','select');
-  speed.className='styled-select';
-  for(const [label,values] of [['慢速',[['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
-    const group=el('optgroup');
-    group.label=label;
-    for(const [value,description] of values){
-      const option=el('option',label+'（'+description+'）');
-      option.value=value;
-      group.append(option);
-    }
-    speed.append(group);
-  }
-  speed.value='1000';
-  speedSettings.hidden=true;
-  typingRow.append(speedSettings);
-  activities.addEventListener('change',()=>{
-    speedSettings.hidden=!typing.checked;
-    stale();
-  });
+function makeActivitySettings() {
+  const activities = el('fieldset', undefined, 'tu-activity-settings');
+  activities.append(
+    el('legend', '練習活動'),
+    el('div', '蜂巢配對', 'tu-activity-row'),
+    el('div', '蜂巢打字練習暫停開放', 'tu-activity-row')
+  );
   return activities;
-}
-function activitySettings(){
-  const pairing=$('tuPairing').checked,typing=$('tuTyping').checked;
-  if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
-  // Matching-only links retain their existing payload format.
-  if(!typing)return {};
-  return {typing:{pairing,dropInterval:Number($('tuTypingSpeed').value)}};
 }
 function payload(){
   for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
@@ -272,8 +241,7 @@ function payload(){
     lang:$('inputLanguage').value||'外語',
     accent:$('inputAccent').value,
     disableTrans:String(mode!=='false'),
-    vText:D.encode(words),
-    ...activitySettings()
+    vText:D.encode(words)
   };
   if(mode==='test')data.testMode=true;
   return data;
