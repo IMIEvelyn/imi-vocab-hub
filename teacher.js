@@ -58,7 +58,7 @@ function scheduleRows(){
 }
 function mount(){document.body.classList.add('imi-teacher');const teacher=$('teacherPanel'),header=teacher.querySelector('.brand-header'),settings=teacher.querySelector('.settings-grid');const layout=el('div',undefined,'tu-layout'),side=el('aside',undefined,'tu-sidebar'),work=el('section',undefined,'tu-work');side.setAttribute('aria-label','教師控制區');
 const material=el('section',undefined,'tu-sidebar-section');
-const materialHeading=el('h2','教材資料');
+const materialHeading=el('h2','蜂巢詞序活動');
 materialHeading.id='tuMaterialHeading';
 material.setAttribute('aria-labelledby',materialHeading.id);
 material.append(materialHeading,settings);
