@@ -57,7 +57,7 @@
       const chooser = node('main', 'hive-picker');
       chooser.append(
         node('h1', '', data.mName || 'IMI 華語練習'),
-        activityCard('詞彙配對', 'Vocabulary Matching', 'pairing', 'hive-matching-thumb.webp'),
+        activityCard('詞序配對', 'Vocabulary Matching', 'pairing', 'hive-matching-thumb.webp'),
         activityCard('打字練習', 'Typing Practice', 'typing', 'hive-keyboard-thumb.webp'),
         gardenMascots()
       );
@@ -129,12 +129,12 @@
     const vocabulary = IMIStudentVocabulary.read(data.vText);
     if (!vocabulary.length) throw Error('找不到可使用的詞彙。');
     validWords = vocabulary;
-    document.title = (data.mName || 'IMI 華語練習') + ' · 蜂巢打字練習';
+    document.title = (data.mName || 'IMI 華語練習') + ' · 打字練習';
     document.body.classList.add('imi-hive-typing');
     byId('gameContainer').style.display = 'none';
 
     const game = node('main', 'hive-game');
-    game.setAttribute('aria-label', '蜂巢打字練習');
+    game.setAttribute('aria-label', '打字練習');
     const script = IMIVocabExport.detectChineseFont(vocabulary.map(word => ({word: word.str})));
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');

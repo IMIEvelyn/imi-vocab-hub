@@ -242,8 +242,8 @@ function makeActivitySettings() {
   const activities = el('fieldset', undefined, 'tu-activity-settings');
   activities.append(
     el('legend', '練習活動'),
-    el('div', '蜂巢配對', 'tu-activity-row'),
-    el('div', '蜂巢打字練習暫停開放', 'tu-activity-row')
+    el('div', '詞序配對', 'tu-activity-row'),
+    el('div', '打字練習暫停開放', 'tu-activity-row')
   );
   return activities;
 }
