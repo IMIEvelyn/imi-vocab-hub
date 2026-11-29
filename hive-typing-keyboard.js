@@ -126,9 +126,11 @@
         control.setAttribute('aria-pressed', String(mode === value));
         modes.append(control);
       }
-      modes.append(button('⌫', () => {
+      const remove = button('⌫', () => {
         if (!input.readOnly) input.value = Array.from(input.value.trimEnd()).slice(0, -1).join('');
-      }));
+      }, 'hive-control hive-key-delete');
+      remove.setAttribute('aria-label', '刪除 Delete');
+      modes.append(remove);
       panel.replaceChildren(modes);
       const rows = mode === 'zhuyin' ? zhuyinRows : [...pinyinRows, toneMarks];
       for (const symbols of rows) {

@@ -46,7 +46,8 @@ const StudentPDF = (() => {
         selected.push({ at: event.at, label: `Done 完成 ${event.completedWords} / ${record.totalWords}` });
       }
     }
-    selected.push({ at: record.completedAt, label: `Done 完成 ${record.completedWords} · Stars 星星 ${record.stars}` });
+    const outcome = record.incomplete ? '本輪結束' : `Done 完成 ${record.completedWords}`;
+    selected.push({ at: record.completedAt, label: `${outcome} · Stars 星星 ${record.stars}` });
     return selected;
   }
   function makeColumns(record) {
@@ -84,8 +85,10 @@ const StudentPDF = (() => {
     const name = wrap(ctx, '學生姓名：' + record.studentName, 675, 30);
     const classroom = wrap(ctx, '班級：' + (record.metadata.className || '-'), 675, 30);
     const teacher = wrap(ctx, '教師：' + record.metadata.teacherName, 675, 28);
-    const count = wrap(ctx, `完成詞彙：${record.completedWords} / ${record.totalWords}`, 675, 28);
-    const completion = wrap(ctx, '完成時間：' + LearningRecord.formatTime(record.completedAt, record.timeZone, true), W - 2 * M, 28);
+    const typingLines = LearningRecord.typingResultLines(record);
+    const statistics = typingLines.length ? typingLines : [`完成詞彙：${record.completedWords} / ${record.totalWords}`];
+    const count = statistics.flatMap(value => wrap(ctx, value, 675, 28));
+    const completion = wrap(ctx, (record.incomplete ? '本輪結束時間：' : '完成時間：') + LearningRecord.formatTime(record.completedAt, record.timeZone, true), W - 2 * M, 28);
     let y = 185;
     const titleY = y; y += title.length * 49 + 24;
     const activityY = y; y += 46;
@@ -100,7 +103,7 @@ const StudentPDF = (() => {
         ...wrap(ctx, '學生姓名：' + record.studentName, W - 2 * M, 28),
         ...wrap(ctx, '班級：' + (record.metadata.className || '-'), W - 2 * M, 28),
         ...wrap(ctx, '教師：' + record.metadata.teacherName, W - 2 * M, 28),
-        ...wrap(ctx, `完成詞彙：${record.completedWords} / ${record.totalWords}`, W - 2 * M, 28)
+        ...statistics.flatMap(value => wrap(ctx, value, W - 2 * M, 28))
       ];
       const stackedNameY = activityY + 46;
       const stackedCompletionY = stackedNameY + stack.length * 39 + 16;
@@ -184,7 +187,7 @@ const StudentPDF = (() => {
     if (page.first) {
       const h = plan.header;
       h.title.forEach((value, i) => text(ctx, value, M, h.titleY + i * 49, 38, true));
-      text(ctx, '活動：' + (record.metadata.activityName || '詞序配對'), M, h.activityY, 28, true);
+      text(ctx, '活動：' + (record.typingScore ? '打字練習 · Typing Practice' : record.metadata.activityName || '詞序配對'), M, h.activityY, 28, true);
       if (h.stack) lines(ctx, h.stack, M, h.nameY, 28, 39);
       else {
         lines(ctx, h.name, M, h.nameY, 30, 41); lines(ctx, h.classroom, M + 725, h.nameY, 30, 41);
@@ -199,7 +202,7 @@ const StudentPDF = (() => {
         ctx.fillStyle = '#D89B61'; ctx.beginPath(); ctx.arc(M + 180, y + 15, 4, 0, Math.PI * 2); ctx.fill();
         text(ctx, event.label, M + 204, y, 27);
       });
-      text(ctx, '本次完成詞彙', M, h.tableY - 44, 31, true);
+      text(ctx, record.incomplete ? '本輪練習詞彙' : '本次完成詞彙', M, h.tableY - 44, 31, true);
     } else {
       const material = wrap(ctx, record.metadata.materialName, W - 2 * M, 28)[0];
       text(ctx, material, M, 174, 28, false, COLORS.text);

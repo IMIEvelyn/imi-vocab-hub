@@ -785,7 +785,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-typing-8">
-<link rel="stylesheet" href="hive-typing.css?v=7">
+<link rel="stylesheet" href="hive-typing.css?v=8">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
 
@@ -907,6 +907,8 @@ body {
     <div class="result-shell">
       <div id="achievementCard" class="win-content">
         <p id="resultMaterial" class="result-material"></p>
+        <p id="resultActivity" hidden></p>
+        <p id="resultIncomplete" hidden><strong>😢 不好意思，請你再練習一次 💪</strong><small>Sorry, please try again. You can do it!</small></p>
         <h1 id="resultHeading" aria-label="太棒了！ tài bàng le — Good job!">
 <span class="congrats-unit"><span>太</span><span class="congrats-zhuyin"><span>ㄊ</span><span>ㄞ</span><span class="congrats-tone">ˋ</span></span></span>
 <span class="congrats-unit"><span>棒</span><span class="congrats-zhuyin"><span>ㄅ</span><span>ㄤ</span><span class="congrats-tone">ˋ</span></span></span>
@@ -918,6 +920,7 @@ body {
           <div class="result-name-row"><h2 id="resultStudent"></h2><button id="editStudentName" type="button" aria-label="修改姓名" data-export-exclude hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4zm10-10 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div>
           <p id="resultClass" hidden></p>
           <p id="resultCount"></p>
+          <p id="resultScore" hidden></p>
           <time id="resultTime"></time>
         </div>
         <p class="result-signature">Made by IMI Teacher Evelyn</p>
@@ -940,7 +943,7 @@ body {
             <a id="imageReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save</span><span class="zh">圖片儲存</span></span></a>
             <button id="openReviewBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q6 4 0 8M19 4q10 8 0 16"/></svg><span class="action-label"><span class="en">Review</span><span class="zh">複習</span></span></button>
             <a id="pdfReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save PDF</span><span class="zh">儲存 PDF</span></span></a>
-              <button id="restartBtn" type="button" onclick="restartGame()"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 9M4 3v7h7"/></svg><span class="action-label"><span class="en">Again</span><span class="zh">再次練習</span></span></button>
+              <button id="restartBtn" type="button" onclick="restartGame()"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 9M4 3v7h7"/></svg><span class="action-label" id="resultAgain"><span class="en">Again</span><span class="zh">再次練習</span></span><span class="action-label" id="resultTryAgain" hidden><span class="en">Try Again</span><span class="zh">✓ 再練習一次</span></span></button>
             <button id="resumePracticeBtn" type="button" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg><span class="action-label"><span class="en">Back</span><span class="zh">返回練習</span></span></button>
           </div>
           <p id="pdfStatus" role="status" aria-live="polite"></p><div id="pdfFallback" hidden><p>Save PDF → LINE ＋ File<br>先儲存，再到 LINE 附加檔案</p><div class="pdf-fallback-actions"><a id="pdfFallbackSave"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg>Save PDF 儲存</a><a id="pdfFallbackOpen" target="_blank" rel="noopener"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7"/></svg>Open PDF 開啟</a></div></div>
@@ -1368,7 +1371,7 @@ function generateLink() {
     document.getElementById('greetingZhContainer').innerHTML = html;
   }
 
-  function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing) {
+  function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing, {skipGreeting = false} = {}) {
     if (!document.getElementById('startOverlay')) {
       wrapper.insertAdjacentHTML('beforeend', `
         <div id="startOverlay" class="start-overlay" style="display: none;">
@@ -1393,13 +1396,13 @@ function generateLink() {
     
     overlay.style.display = 'flex';
     overlay.style.opacity = 1;
-    greetingDiv.style.display = 'flex';
+    greetingDiv.style.display = skipGreeting ? 'none' : 'flex';
     countdownDiv.style.display = 'none';
-    buildGreeting();
+    if (!skipGreeting) buildGreeting();
     overlay.classList.toggle('welcome-pinyin', !studentTestMode && annotationAvailable.py);
     overlay.classList.toggle('welcome-zhuyin', !studentTestMode && annotationAvailable.zy);
 
-    setTimeout(() => {
+    function startCountdown() {
       greetingDiv.style.display = 'none';
       countdownDiv.style.display = 'flex';
       
@@ -1427,7 +1430,9 @@ function generateLink() {
           }, 500);
         }
       }, 1000);
-    }, 4000); 
+    }
+    if (skipGreeting) startCountdown();
+    else setTimeout(startCountdown, 4000);
   }
   function beginPairing() {
     LearningRecord.start();
@@ -1831,6 +1836,9 @@ function toggleTranslation() {
     }
     viewport.style.display = 'block';
     const scaleRatio = Math.min(1, viewport.clientWidth / 900);
+    if (scaleRatio > 0 && container.querySelector('.hive-pairing-back')) {
+      container.style.setProperty('--hive-back-target', 44 / scaleRatio + 'px');
+    }
     container.style.transform = `scale(${scaleRatio})`;
     viewport.style.height = `${Math.ceil(container.offsetHeight * scaleRatio)}px`;
   }
@@ -2018,7 +2026,7 @@ function toggleTranslation() {
         currentSelection.forEach(item => item.el.classList.remove('selected')); 
         currentSelection = []; 
         resetIdleTimer(); // 💡 失敗復原後，重新啟動計時器
-    }, 1200); 
+    }, 1200);
   }
   
   function checkDeadlock() { 
@@ -2111,9 +2119,11 @@ function toggleTranslation() {
     } 
   }
   
-  function triggerWin() { 
-    const completedRoundId = LearningRecord.finish(stars);
+  function triggerWin(incomplete = false) {
+    const completedRoundId = LearningRecord.finish(stars, incomplete);
     if (!completedRoundId) return;
+    const retry = document.getElementById('restartBtn');
+    retry.classList.toggle('hive-retry-pending', incomplete);
     clearTimeout(idleTimer); hideRescueUI(); 
     document.getElementById('starBtn').style.opacity = '0'; 
     document.getElementById('btnPy').style.opacity = '0'; 
@@ -2136,7 +2146,7 @@ function toggleTranslation() {
   document.getElementById('finalStarText').innerText = `Stars 星星：${stars}`;
 
    // 💐 終極版：滿分專屬尊榮花束 (精準對齊時機與巨大化)
-    if (Number(stars) === Number(validWords.length) && Number(validWords.length) > 0) {
+    if (!incomplete && Number(stars) === Number(validWords.length) && Number(validWords.length) > 0) {
       // 1. 動態計算星星全亮的總時間 (每顆延遲 150ms, 最後加 500ms 保險)
       const starTime = (Number(validWords.length) * 150) + 500;
 
@@ -2169,7 +2179,15 @@ function toggleTranslation() {
       }, starTime); // <-- 使用動態計算的時間
     }
     
-    setTimeout(() => { if (LearningRecord.isShowingRound(completedRoundId)) document.getElementById('winModal').style.display = 'flex'; }, 1200); 
+    setTimeout(() => {
+      if (!LearningRecord.isShowingRound(completedRoundId)) return;
+      document.getElementById('winModal').style.display = 'flex';
+      if (incomplete) {
+        setTimeout(() => {
+          if (LearningRecord.isShowingRound(completedRoundId)) retry.classList.remove('hive-retry-pending');
+        }, Math.max(0, stars - 1) * 150 + 600);
+      }
+    }, 1200);
   }
   
   function restartGame() { if (!LearningRecord.canRestart()) return; document.getElementById('winModal').style.display = 'none'; document.getElementById('starBtn').style.opacity = '1'; document.getElementById('btnPy').style.opacity = '1'; document.getElementById('btnZy').style.opacity = '1'; parseAndStart(originalVocabString); }
@@ -2285,7 +2303,7 @@ const LearningRecord = (() => {
       accent: clean(data.accent) || 'zh-TW'
     };
   }
-  function begin(words) {
+  function begin(words, confirmedName) {
     clearTimeout(readyTimer);
     if (lastCompleted) lastCompleted.readyForExport = true;
     viewingPrevious = false;
@@ -2299,7 +2317,7 @@ const LearningRecord = (() => {
       return { key, text: word.str, ttsText: word.ttsStr || word.str, speechPlan: copy(word.speechPlan || [word.ttsStr || word.str]), translation: word.native || '', tiles: copy(word.tiles || []) };
     });
     current = {
-      schemaVersion: 2, id, roundNumber, studentName, nameConfirmedAt: null,
+      schemaVersion: 2, id, roundNumber, studentName: confirmedName || studentName, nameConfirmedAt: confirmedName ? now() : null,
       metadata: copy(metadata), timeZone: timezone(),
       createdAt: now(), startedAt: null, completedAt: null,
       totalWords: vocabulary.length, completedWords: 0, stars: 0,
@@ -2324,17 +2342,34 @@ const LearningRecord = (() => {
       word: word.str, completedWords: current.completedWords, stars: starCount
     });
   }
-  function finish(starCount) {
-    if (!current || current.completedAt || !current.totalWords || current.completedWords !== current.totalWords) return;
+  function finish(starCount, incomplete = false) {
+    if (!current || current.completedAt || !current.totalWords) return;
+    const typing = current.metadata.activityName === '打字練習';
+    if (incomplete ? !typing : current.completedWords !== current.totalWords) return;
     start();
     current.completedAt = now();
     current.stars = starCount;
-    current.studentName = studentName;
-    current.events.push({ type: 'completed', at: current.completedAt, completedWords: current.completedWords, stars: starCount });
+    if (!current.nameConfirmedAt) current.studentName = studentName;
+    if (typing) {
+      const completedKeys = new Set(current.events.filter(event => event.type === 'word_completed').map(event => event.wordKey));
+      let done = 0, total = 0;
+      for (const word of current.vocabulary) {
+        const count = word.tiles.length || Array.from(word.text).length;
+        total += count;
+        if (completedKeys.has(word.key)) done += count;
+      }
+      const left = total - done;
+      const percent = total ? Math.min(left ? 99 : 100, Math.round(100 * done / total)) : 0;
+      current.typingScore = {done, left, percent};
+      current.incomplete = incomplete;
+    }
+    current.events.push({
+      type: incomplete ? 'incomplete' : 'completed', at: current.completedAt,
+      completedWords: current.completedWords, stars: starCount
+    });
     current.readyForExport = false;
     lastCompleted = copy(current);
-    lastCompleted.nameConfirmedAt = null;
-    nameEditing = true;
+    nameEditing = !lastCompleted.nameConfirmedAt;
     viewingPrevious = false;
     renderInfo();
     const capturedId = current.id;
@@ -2345,6 +2380,11 @@ const LearningRecord = (() => {
     }, 1200 + current.totalWords * 150 + 700);
     updatePreviousButton();
     return capturedId;
+  }
+  function typingResultLines(record) {
+    if (!record.typingScore) return [];
+    const {left, done, percent} = record.typingScore;
+    return [`未完成的字 ${left} / 完成的字 ${done}`, `分數 ${percent}%`];
   }
   function attachPreviousButton() {
     const group = document.getElementById('displayInfoTags');
@@ -2390,7 +2430,17 @@ const LearningRecord = (() => {
     const className = document.getElementById('resultClass');
     className.textContent = result.metadata.className;
     className.hidden = !result.metadata.className;
-    document.getElementById('resultCount').textContent = `Done 完成 ${result.completedWords} / ${result.totalWords}`;
+    const [count, score] = typingResultLines(result);
+    const activity = document.getElementById('resultActivity');
+    activity.hidden = !score;
+    activity.textContent = score ? '打字練習 · Typing Practice' : '';
+    const resultScore = document.getElementById('resultScore');
+    resultScore.hidden = !score;
+    resultScore.textContent = score || '';
+    document.getElementById('resultCount').textContent = count || `Done 完成 ${result.completedWords} / ${result.totalWords}`;
+    document.getElementById('resultIncomplete').hidden = !result.incomplete;
+    document.getElementById('resultAgain').hidden = !!result.incomplete;
+    document.getElementById('resultTryAgain').hidden = !result.incomplete;
     document.getElementById('resultTime').textContent = formatTime(result.completedAt, result.timeZone, true);
     document.getElementById('resultTime').dateTime = result.completedAt;
     const input = document.getElementById('studentNameInput');
@@ -2405,17 +2455,21 @@ const LearningRecord = (() => {
       const text = document.createElement('span');
       if (event.type === 'started') text.textContent = 'Start 開始練習';
       else if (event.type === 'word_completed') text.textContent = `${event.word} · ${event.completedWords} / ${result.totalWords}`;
-      else text.textContent = `Done 完成練習 · ${result.stars} ★`;
+      else text.textContent = `${result.incomplete ? '本輪結束' : 'Done 完成練習'} · ${result.stars} ★`;
       li.append(time, text);
       list.append(li);
     });
     document.getElementById('resumePracticeBtn').hidden = !viewingPrevious;
-    document.getElementById('restartBtn').hidden = viewingPrevious;
+    const restart = document.getElementById('restartBtn');
+    restart.hidden = viewingPrevious;
     renderGate();
+  }
+  function cleanStudentName(value) {
+    return clean(String(value || '').replace(/[\u200B\uFEFF]/g, ''), 80);
   }
   function confirmName(value) {
     if (!lastCompleted) return false;
-    const name = clean(String(value || '').replace(/[\u200B\uFEFF]/g, ''), 80);
+    const name = cleanStudentName(value);
     const input = document.getElementById('studentNameInput');
     const error = document.getElementById('nameError');
     if (!name) {
@@ -2429,8 +2483,10 @@ const LearningRecord = (() => {
     lastCompleted.studentName = name;
     lastCompleted.nameConfirmedAt = now();
     if (current) {
-      current.studentName = name;
-      if (current.id === lastCompleted.id) current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
+      if (current.id === lastCompleted.id || current.metadata.activityName !== '打字練習') {
+        current.studentName = name;
+        if (current.id === lastCompleted.id) current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
+      }
     }
     try { localStorage.setItem(NAME_KEY, name); }
     catch (_) { /* The confirmed name still works in this tab. */ }
@@ -2450,6 +2506,7 @@ const LearningRecord = (() => {
   function showPrevious() {
     if (!canUseResult() || !current || current.completedAt) return;
     viewingPrevious = true;
+    window.dispatchEvent(new CustomEvent('imi:previous-result', {detail:true}));
     clearTimeout(idleTimer);
     hideRescueUI();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -2473,6 +2530,7 @@ const LearningRecord = (() => {
     if (!viewingPrevious || !canUseResult()) return;
     viewingPrevious = false;
     document.getElementById('winModal').style.display = 'none';
+    window.dispatchEvent(new CustomEvent('imi:previous-result', {detail:false}));
     resetIdleTimer();
   }
   function isShowingRound(id) {
@@ -2495,7 +2553,7 @@ const LearningRecord = (() => {
   }
   return Object.freeze({
     init, setMetadata, begin, start, completedWord, finish, confirmName, editName,
-    attachPreviousButton, canUseResult, canRestart, formatTime,
+    attachPreviousButton, canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName,
     showPrevious, resume, isShowingRound,
     getCurrent: () => copy(current), getLastCompleted: () => copy(lastCompleted),
     getConfirmedResult: () => canUseResult() ? copy(lastCompleted) : null
@@ -2562,7 +2620,8 @@ const StudentExports = (() => {
     const classes=record.metadata.className?wrap(ctx,record.metadata.className,820,30):[];
     const teacher=wrap(ctx,'Teacher 教師：'+record.metadata.teacherName,820,27);
     const cols=12,rows=Math.ceil(record.totalWords/cols),step=64;
-    const height=625+material.length*47+names.length*68+classes.length*42+teacher.length*38+rows*step;
+    const typingLines=LearningRecord.typingResultLines(record);
+    const height=625+material.length*47+names.length*68+classes.length*42+teacher.length*38+rows*step+(typingLines.length ? 85 : 0);
     if(height>30000)throw Error('Too many stars');
     canvas.height=height;
     ctx.fillStyle='#FFFCF5';ctx.fillRect(0,0,1000,height);
@@ -2573,12 +2632,21 @@ const StudentExports = (() => {
     let y=76;ctx.textBaseline='top';ctx.textAlign='center';
     function line(value,size,color='#26332F',bold=false){ctx.font=`${bold?'600':'400'} ${size}px "PingFang TC","Microsoft JhengHei",sans-serif`;ctx.fillStyle=color;ctx.fillText(value,500,y);}
     material.forEach(value=>{line(value,36,'#374151',true);y+=47});y+=16;
-    drawCelebration(ctx,y);y+=96;line('tài bàng le',32,'#374151',true);y+=48;line('Good job!',40,'#365B3B',true);y+=68;
+    if(typingLines.length){line('打字練習 · Typing Practice',28,'#374151',true);y+=42;}
+    if(record.incomplete){
+      line('😢 不好意思，請你再練習一次 💪',36,'#374151',true);y+=58;
+      line('Sorry, please try again. You can do it!',30,'#374151');y+=64;
+    }else{
+      drawCelebration(ctx,y);y+=96;line('tài bàng le',32,'#374151',true);y+=48;line('Good job!',40,'#365B3B',true);y+=68;
+    }
     for(let i=0;i<record.totalWords;i++){const row=Math.floor(i/cols),rowCount=Math.min(cols,record.totalWords-row*cols);star(ctx,500+(i%cols-(rowCount-1)/2)*step,y+30+row*step,25,i<record.stars)}
     y+=rows*step+14;line(`Stars 星星：${record.stars}`,40,'#8B651B',true);y+=72;
     ctx.strokeStyle='#DDE7DF';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(90,y);ctx.lineTo(910,y);ctx.stroke();y+=32;
     names.forEach(value=>{line(value,54,'#26332F',true);y+=68});classes.forEach(value=>{line(value,30,'#374151');y+=42});
-    y+=10;line(`Done 完成 ${record.completedWords} / ${record.totalWords}`,33,'#284E2A',true);y+=56;
+    y+=10;
+    for(const value of typingLines.length?typingLines:[`Done 完成 ${record.completedWords} / ${record.totalWords}`]){
+      line(value,33,'#284E2A',true);y+=56;
+    }
     teacher.forEach(value=>{line(value,27,'#374151');y+=38});
     const date=wrap(ctx,LearningRecord.formatTime(record.completedAt,record.timeZone,true),820,27);date.forEach(value=>{line(value,27,'#374151');y+=38});
     ctx.font='26px "PingFang TC",sans-serif';ctx.fillStyle='#374151';ctx.fillText('Made by IMI Teacher Evelyn',500,height-82);
@@ -2620,7 +2688,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=1');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=2');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -2783,9 +2851,9 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
-<script src="hive-typing-keyboard.js?v=2"></script>
+<script src="hive-typing-keyboard.js?v=3"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=8"></script>
+<script src="hive-typing.js?v=9"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
