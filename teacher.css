@@ -158,7 +158,7 @@ body.imi-teacher{padding:24px 48px}
 
 .imi-teacher .tu-activity-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:32px}
 .imi-teacher .tu-activity-row+.tu-activity-row{margin-top:5px}
-.imi-teacher .tu-typing-speed{flex:1 1 128px;min-width:min(100%,128px)}
-.imi-teacher .tu-typing-speed select{min-width:0}
+.imi-teacher .tu-typing-speed{flex:1 1 180px;min-width:min(100%,180px)}
+.imi-teacher .tu-typing-speed select{min-width:0;padding-inline-end:33px;background-size:20px;background-position:right 8px center}
 .imi-teacher .tu-typing-speed[hidden]{display:none}
 .imi-teacher .tu-typing-speed label{display:block;cursor:default}
