@@ -238,14 +238,45 @@ function pendingConfirmationMessage(){
   const buttons=['紅燈一鍵確認','綠燈一鍵確認'].filter(label=>pending.has(label));
   return '請先到「詞彙校正」，按下'+buttons.map(label=>'「'+label+'」').join('和')+'，再按「產生學生連結」。';
 }
-function makeActivitySettings() {
-  const activities = el('fieldset', undefined, 'tu-activity-settings');
-  activities.append(
-    el('legend', '練習活動'),
-    el('div', '詞序配對', 'tu-activity-row'),
-    el('div', '打字練習暫停開放', 'tu-activity-row')
-  );
+function makeActivitySettings(){
+  const activities=el('fieldset',undefined,'tu-activity-settings');
+  activities.append(el('legend','練習活動（可複選）'));
+  const pairRow=el('div',undefined,'tu-activity-row');
+  const typingRow=el('div',undefined,'tu-activity-row');
+  const pair=field(pairRow,'tuPairing','詞序配對');
+  const typing=field(typingRow,'tuTyping','打字練習');
+  pair.type=typing.type='checkbox';
+  pair.checked=true;
+  activities.append(pairRow,typingRow);
+
+  const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
+  const speed=field(speedSettings,'tuTypingSpeed','掉卡速度','select');
+  speed.className='styled-select';
+  for(const [label,values] of [['慢速',[['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
+    const group=el('optgroup');
+    group.label=label;
+    for(const [value,description] of values){
+      const option=el('option',label+'（'+description+'）');
+      option.value=value;
+      group.append(option);
+    }
+    speed.append(group);
+  }
+  speed.value='1000';
+  speedSettings.hidden=true;
+  typingRow.append(speedSettings);
+  activities.addEventListener('change',()=>{
+    speedSettings.hidden=!typing.checked;
+    stale();
+  });
   return activities;
+}
+function activitySettings(){
+  const pairing=$('tuPairing').checked,typing=$('tuTyping').checked;
+  if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
+  // Matching-only links retain their existing payload format.
+  if(!typing)return {};
+  return {typing:{pairing,dropInterval:Number($('tuTypingSpeed').value)}};
 }
 function payload(){
   for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
@@ -260,7 +291,8 @@ function payload(){
     lang:$('inputLanguage').value||'外語',
     accent:$('inputAccent').value,
     disableTrans:String(mode!=='false'),
-    vText:D.encode(words)
+    vText:D.encode(words),
+    ...activitySettings()
   };
   if(mode==='test')data.testMode=true;
   return data;

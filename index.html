@@ -786,10 +786,6 @@ body {
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-typing-7">
 <link rel="stylesheet" href="hive-typing.css?v=4">
-<style>
-  #typingPaused { display: block; }
-  #typingPaused[hidden] { display: none; }
-</style>
 <link rel="stylesheet" href="student-typography.css?v=1.5.10">
 </head>
 
@@ -983,11 +979,6 @@ body {
 
   <div id="systemToast" class="system-toast"></div>
 
-  <main id="typingPaused" class="hive-picker" hidden>
-    <h1>打字練習暫停開放</h1>
-    <p>Typing practice is temporarily unavailable.</p>
-  </main>
-
   <div id="gameViewport">
   <div id="gameContainer">
     <div class="student-header">
@@ -1151,17 +1142,6 @@ window.IMIStudentLinks=StudentLinks;
       document.getElementById('gameContainer').style.display = 'flex'; 
       try {
         const dataObj = StudentLinks.decode(URL_DATA);
-        if (dataObj.typing) {
-          if (typeof dataObj.typing.pairing !== 'boolean') {
-            throw Error('練習活動設定不完整，請向老師取得完整連結。');
-          }
-          if (!dataObj.typing.pairing) {
-            document.getElementById('gameContainer').style.display = 'none';
-            document.getElementById('typingPaused').hidden = false;
-            document.title = '打字練習暫停開放';
-            return;
-          }
-        }
         studentTestMode = dataObj.testMode === true;
         document.body.classList.toggle('imi-student-test', studentTestMode);
         studentForeignEnabled = !studentTestMode && dataObj.disableTrans !== 'true';
@@ -1172,6 +1152,7 @@ window.IMIStudentLinks=StudentLinks;
         
        // 🎯 第二批次：解開口音暗號，並存入全域變數備用 (舊網址保底為臺灣腔)
         window.currentAccent = dataObj.accent || 'zh-TW'; 
+        if (dataObj.typing && IMIHiveTyping.route(dataObj)) return;
 
         const transBtn = document.getElementById('btnTrans');
         if (transBtn) {
@@ -1199,6 +1180,7 @@ window.IMIStudentLinks=StudentLinks;
         
         document.getElementById('displayInfoTags').innerHTML = tagsHtml;
         LearningRecord.attachPreviousButton();
+        if (dataObj.typing?.pairing) IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
         document.title = `${dataObj.mName} - IMI 詞彙消消樂`;
         parseAndStart(dataObj.vText);
       } catch(e) {
@@ -3072,6 +3054,8 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-2"></script>
+<script src="hive-typing-keyboard.js?v=1"></script>
+<script src="hive-typing.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -3082,7 +3066,7 @@ window.IMIStudentReview=StudentReview;
 <script src="teacher-speech-map.js?v=1.5.7"></script>
 <script src="teacher-common-names.js?v=1.5.7"></script>
 <script src="teacher-language.js?v=1.5.11"></script>
-<script src="teacher.js?v=pairing-only-3"></script>
+<script src="teacher.js?v=hive-open-1"></script>
 <script src="student-typography.js?v=1.5.8"></script>
 </body>
 </html>
