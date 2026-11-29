@@ -92,7 +92,7 @@
 
   const hexX = ({column, level}) => column * 2 + level % 2;
   const sameCell = (first, second) => first.column === second.column && first.level === second.level;
-  function dropCells(cards) {
+  function dropCells(cards, includeSingleSupport = false) {
     const top = cards.reduce((level, card) => Math.max(level, card.level), 0);
     const supported = [], singleSupport = [];
     for (let level = 0; level <= top + 1; level++) {
@@ -108,17 +108,19 @@
         else if (below === 1) singleSupport.push(cell);
       }
     }
+    if (includeSingleSupport) return [...supported, ...singleSupport];
     return supported.length ? supported : singleSupport;
   }
 
   function nextCell(cards, wordId, openingIndex) {
     const available = dropCells(cards);
-    const separated = available.filter(cell => cards.every(card => {
+    const separated = dropCells(cards, true).filter(cell => cards.every(card => {
       if (card.wordId !== wordId) return true;
       const vertical = Math.abs(card.level - cell.level), horizontal = Math.abs(hexX(card) - hexX(cell));
       return vertical > 1 || horizontal > (vertical === 0 ? 2 : 1);
     }));
-    const pool = separated.length ? separated : available;
+    const supportedAndSeparated = separated.filter(cell => available.some(other => sameCell(cell, other)));
+    const pool = supportedAndSeparated.length ? supportedAndSeparated : separated.length ? separated : available;
     if (openingIndex === 0) {
       const middle = pool.find(cell => cell.level === 0 && cell.column === 2);
       if (middle) return middle;
@@ -174,6 +176,10 @@
     tally.classList.add('hive-tally');
     tally.setAttribute('aria-label', '小星星助手');
     tally.setAttribute('aria-live', 'polite');
+    const tallyText = node('span');
+    const finger = byId('starBtn').querySelector('.finger-guide').cloneNode(true);
+    finger.setAttribute('aria-hidden', 'true');
+    tally.append(tallyText, finger);
 
     const board = node('section', 'hive-board');
     board.setAttribute('aria-label', '蜂巢盤面');
@@ -250,11 +256,13 @@
     // Previously issued links may specify an initial annotation. New links default to Hanzi.
     pinyinVisible = config.pinyin === true;
     zhuyinVisible = config.zhuyin === true;
+    const annotations = node('div', 'hive-annotation-controls');
     for (const id of ['btnPy', 'btnZy']) {
       const annotationButton = byId(id);
       annotationButton.classList.add('hive-control');
-      controls.append(annotationButton);
+      annotations.append(annotationButton);
     }
+    controls.append(annotations);
     header.append(controls, tally);
     game.append(header, board, entry);
     document.body.append(game);
@@ -285,8 +293,8 @@
     const boardCards = [];
     let remaining, queue, busy, messageTimer, composing = false;
     let hintTimer, hintUsed = false;
-    let playing = false, feedback = null, activeDrop = null, currentDeal;
-    const cardsOnBoard = () => [...boardCards];
+    let playing = false, feedback = false, activeDrop = null;
+    let dropTimer, dropDueAt, waitToDrop, dropCount;
     const settledCards = () => boardCards.filter(card => card.landed);
     function positionCards() {
       board.style.setProperty('--hive-levels', Math.max(1, ...boardCards.map(card => card.level + 1)));
@@ -301,7 +309,7 @@
       }
     }
     function settleCards() {
-      const ordered = [...boardCards].sort((first, second) => first.level - second.level || first.column - second.column);
+      const ordered = settledCards().sort((first, second) => first.level - second.level || first.column - second.column);
       const placed = [];
       for (const card of ordered) {
         const available = dropCells(placed);
@@ -316,61 +324,105 @@
     }
 
     const interval = [800, 1000, 1500, 2000].includes(config.dropInterval) ? config.dropInterval : 1000;
+    const slideDuration = 1500;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const delay = duration => new Promise(resolve => setTimeout(resolve, duration));
 
-    async function deal(count, newRound = false) {
-      const dropped = queue.splice(0, count);
-      for (const [index, card] of dropped.entries()) {
-        if (feedback) await feedback.wait;
-        const started = performance.now();
-        Object.assign(card, nextCell(boardCards, card.wordId, newRound ? index : -1));
-        card.landed = false;
-        card.element = tileElement(card);
-        boardCards.push(card);
-        positionCards();
-        board.insertBefore(card.element, message);
-        if (!reducedMotion.matches) {
-          activeDrop = card.element.animate(
-            [{transform:'translate(-50%, -105cqh)',opacity:.3},{transform:'translateX(-50%)',opacity:1}],
-            {duration:420,easing:'cubic-bezier(.24,.8,.48,1)'}
-          );
-          await activeDrop.finished;
-          activeDrop = null;
+    function boardCapacity() {
+      // Two staggered rows normally suffice. Keep long textbook phrases playable.
+      return Math.max(9, Math.min(...remaining.map(word => word.tiles.length)));
+    }
+
+    function nextQueueIndex() {
+      const cards = settledCards();
+      if (remaining.some(word => matchingCards(word, cards).length)) return 0;
+
+      // Pick the word that needs the fewest additional cards. In ties, use queue order.
+      const pool = [...cards, ...queue];
+      const capacity = boardCapacity();
+      let best;
+      for (const word of remaining) {
+        if (word.tiles.length > capacity) continue;
+        const matches = matchingCards(word, pool);
+        const missing = matches.filter(card => !card.landed);
+        if (!missing.length) continue;
+        const index = queue.findIndex(card => missing.includes(card));
+        if (!best || missing.length < best.missingCount ||
+          (missing.length === best.missingCount && index < best.index)) {
+          best = {matches, missingCount: missing.length, index};
         }
-        card.landed = true;
-        positionCards();
-        refreshInput();
-        if (index + 1 < dropped.length) await delay(Math.max(0, interval - (performance.now() - started)));
       }
+      if (!best) return 0;
+
+      // If an answer leaves too little space to form the next word, recycle only
+      // the unrelated cards blocking it. Keep the rest of the board in play.
+      const recycleCount = best.missingCount - (capacity - cards.length);
+      if (recycleCount > 0) {
+        const recycled = cards.filter(card => !best.matches.includes(card)).slice(0, recycleCount);
+        for (const card of recycled) {
+          boardCards.splice(boardCards.indexOf(card), 1);
+          card.element.remove();
+          card.landed = false;
+          queue.push(card);
+        }
+        settleCards();
+      }
+      return best.index;
+    }
+
+    function scheduleDrop() {
+      if (!playing || feedback || activeDrop || dropTimer || !queue.length ||
+        boardCards.length >= boardCapacity()) return;
+      dropDueAt = performance.now() + waitToDrop;
+      dropTimer = setTimeout(() => {
+        dropTimer = null;
+        dropNext();
+      }, waitToDrop);
+    }
+
+    function dropNext() {
+      const [card] = queue.splice(nextQueueIndex(), 1);
+      Object.assign(card, nextCell(boardCards, card.wordId, dropCount++));
+      card.landed = false;
+      card.element = tileElement(card);
+      card.element.classList.add('hive-falling');
+      boardCards.push(card);
+      positionCards();
+      board.insertBefore(card.element, message);
+      // Start with the bottom of the card at the top of the current board.
+      const start = 'translate(-50%, calc(-96cqh + var(--hive-level) * var(--hive-step)))';
+      const animation = card.element.animate([
+        {transform: reducedMotion.matches ? 'translateX(-50%)' : start},
+        {transform: 'translateX(-50%)'}
+      ], {duration:slideDuration, easing:'cubic-bezier(.28,.19,.32,1)'});
+      activeDrop = {animation, card};
+      animation.onfinish = () => {
+        if (activeDrop?.animation !== animation) return;
+        activeDrop = null;
+        card.landed = true;
+        card.element.classList.remove('hive-falling');
+        positionCards();
+        waitToDrop = interval;
+        refreshInput();
+        scheduleDrop();
+      };
+    }
+
+    function pauseDrops() {
+      if (dropTimer) {
+        clearTimeout(dropTimer);
+        dropTimer = null;
+        waitToDrop = Math.max(0, dropDueAt - performance.now());
+      }
+      activeDrop?.animation.pause();
     }
 
     function clearBoard() {
+      clearTimeout(dropTimer);
+      dropTimer = null;
+      activeDrop?.animation.cancel();
+      activeDrop = null;
       for (const card of boardCards.splice(0)) card.element.remove();
       positionCards();
-    }
-
-    function planDeal(pool, size, opening = false) {
-      const ordered = shuffled(remaining);
-      const fitting = ordered.filter(word => word.tiles.length <= size);
-      // A lesson made entirely of long phrases needs enough cards for its shortest phrase.
-      if (!fitting.length) fitting.push(ordered.reduce((shortest, word) =>
-        word.tiles.length < shortest.tiles.length ? word : shortest));
-      const randomPool = shuffled(pool);
-      let fallback;
-      // Try alternate cards to avoid starting with only complete words.
-      for (const word of fitting.slice(0, opening ? 12 : 1)) {
-        const matched = matchingCards(word, randomPool);
-        const rest = randomPool.filter(card => !matched.includes(card));
-        const count = Math.max(size, matched.length);
-        const visible = [...matched, ...rest.slice(0, count - matched.length)];
-        const candidate = {cards:[...shuffled(visible), ...rest.slice(count - matched.length)],count};
-        fallback ||= candidate;
-        if (!opening || visible.length < 5) return candidate;
-        const playable = remaining.map(item => matchingCards(item, visible)).filter(cards => cards.length);
-        if (playable.length <= 2 && new Set(playable.flat()).size < visible.length) return candidate;
-      }
-      return fallback;
     }
 
     function showMessage(text) {
@@ -381,7 +433,7 @@
     }
 
     function tallyStars() {
-      tally.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
+      tallyText.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
       tally.disabled = !playing || !!feedback || stars < 1 || !hintCards().length;
     }
 
@@ -394,12 +446,24 @@
       return [];
     }
 
+    function syncHint() {
+      if (tally.disabled) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+        tally.classList.remove('star-ready');
+      } else if (!hintTimer && !tally.classList.contains('star-ready')) {
+        hintTimer = setTimeout(() => {
+          hintTimer = null;
+          tally.classList.add('star-ready');
+        }, 10000);
+      }
+    }
+
     function resetHint() {
       clearTimeout(hintTimer);
+      hintTimer = null;
       tally.classList.remove('star-ready');
-      if (playing && !feedback && stars > 0 && hintCards().length) {
-        hintTimer = setTimeout(() => tally.classList.add('star-ready'), 10000);
-      }
+      syncHint();
     }
 
     tally.onclick = () => {
@@ -423,19 +487,19 @@
       const cards = settledCards();
       setBusy(!playing || !!feedback || !remaining.some(word => matchingCards(word, cards).length));
       tallyStars();
-      resetHint();
+      syncHint();
     }
 
     function startRound() {
       playing = false;
       clearBoard();
       remaining = [...vocabulary];
-      const pool = vocabulary.flatMap(word => word.tiles.map(tile => ({...tile})));
-      const opening = planDeal(pool, 5, true);
-      queue = opening.cards;
+      queue = shuffled(vocabulary.flatMap(word => word.tiles.map(tile => ({...tile}))));
+      dropCount = 0;
+      waitToDrop = 0;
+      feedback = false;
       stars = 0;
       hintUsed = false;
-      resetHint();
       setBusy(true);
       byId('winModal').style.display = 'none';
       input.value = '';
@@ -443,6 +507,7 @@
       message.hidden = true;
       LearningRecord.begin(vocabulary);
       tallyStars();
+      resetHint();
       updateMarquee();
       welcomeHost.hidden = false;
       resize();
@@ -450,7 +515,7 @@
         welcomeHost.hidden = true;
         LearningRecord.start();
         playing = true;
-        currentDeal = deal(opening.count, true);
+        scheduleDrop();
       });
       window.IMIStudentTypography?.prepareGreeting(script);
     }
@@ -458,29 +523,18 @@
       if (LearningRecord.canRestart()) startRound();
     };
 
-    async function afterMatch(count) {
-      const {release, pausedDrop} = feedback;
-      pausedDrop?.play();
-      release();
-      await currentDeal;
-      feedback = null;
+    function afterMatch() {
+      feedback = false;
       if (!remaining.length) {
         playing = false;
+        clearBoard();
+        refreshInput();
         triggerWin();
         return;
       }
-      const boardCards = cardsOnBoard();
-      const nextBoard = [...boardCards, ...queue.slice(0, count)];
-      if (remaining.some(word => matchingCards(word, nextBoard).length)) {
-        currentDeal = deal(count);
-      } else {
-        const reshuffle = planDeal([...boardCards, ...queue], Math.max(5, nextBoard.length));
-        queue = reshuffle.cards;
-        clearBoard();
-        showMessage('重新洗牌');
-        currentDeal = deal(reshuffle.count);
-      }
+      activeDrop?.animation.play();
       refreshInput();
+      scheduleDrop();
     }
 
     input.addEventListener('compositionstart', () => { composing = true; });
@@ -493,7 +547,10 @@
       candidates.replaceChildren();
     }
 
-    input.addEventListener('input', resetCandidates);
+    input.addEventListener('input', () => {
+      resetCandidates();
+      resetHint();
+    });
     entry.addEventListener('click', event => {
       if (event.target.closest('.hive-keyboard, .hive-keyboard-toggle')) resetCandidates();
     });
@@ -532,12 +589,8 @@
       const matched = new Set(matchingCards(word, settledCards()));
       if (!matched.size) return;
       resetCandidates();
-      let release;
-      const wait = new Promise(resolve => { release = resolve; });
-      const pausedDrop = interval >= 1500 ? activeDrop : null;
-      pausedDrop?.pause();
-      feedback = {wait, release, pausedDrop};
-      resetHint();
+      feedback = true;
+      pauseDrops();
       board.querySelectorAll('.hive-hinted').forEach(tile => tile.classList.remove('hive-hinted'));
       setBusy(true);
       input.value = '';
@@ -548,13 +601,19 @@
         setTimeout(() => card.element.remove(), 320);
       }
       settleCards();
+      if (activeDrop) {
+        const {card} = activeDrop;
+        Object.assign(card, nextCell(settledCards(), card.wordId, -1));
+        positionCards();
+      }
       remaining.splice(remaining.indexOf(word), 1);
       updateMarquee();
       if (!hintUsed) stars++;
       hintUsed = false;
       LearningRecord.completedWord(word, stars);
       tallyStars();
-      showStar(word, () => afterMatch(matched.size));
+      resetHint();
+      showStar(word, afterMatch);
     }
 
     function showStar(word, next) {
