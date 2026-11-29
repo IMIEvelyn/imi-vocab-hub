@@ -8,14 +8,21 @@ body.imi-teacher{padding:20px;background-color:#fff8ee;color:#30303d;align-items
 .imi-teacher .tu-sidebar,.imi-teacher .tu-work{min-width:0}
 .imi-teacher #auditDashboard{padding:0;margin:0;border:0;background:transparent;gap:0}
 .imi-teacher .tu-sidebar{background:#fff;border:1px solid #e3dbe8;border-radius:16px;padding:18px;align-self:start}
+.imi-teacher .tu-sidebar-section + .tu-sidebar-section{margin-top:18px;padding-top:14px;border-top:1px solid #e3dbe8}
+.imi-teacher .tu-sidebar-section h2{margin-top:0}
+.imi-teacher .tu-sidebar-section[aria-labelledby="tuStudentHeading"] > .setting-item{margin-bottom:12px}
 .imi-teacher .settings-grid{display:flex;flex-direction:column;gap:14px;margin:0}
 .imi-teacher .setting-item{margin:0;width:100%}.imi-teacher .setting-item label{font-size:15px}
 .imi-teacher .setting-item input,.imi-teacher .setting-item select{font-size:16px;padding:11px;width:100%;min-width:0}
 .imi-teacher .custom-dropdown{z-index:30}
-.imi-teacher .tu-importhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:22px 0 10px}
-.imi-teacher .tu-importhead h2{font-size:17px;margin:0}.imi-teacher .tu-importhead a{color:#786582;font-size:13px}
+.imi-teacher .tu-importhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0 10px}
+.imi-teacher .tu-importhead h2{margin:0}.imi-teacher .tu-importhead a{color:#786582;font-size:13px}
 .imi-teacher .tu-sidebar textarea{width:100%;min-height:130px;height:150px;font:13px/1.5 monospace;padding:12px;border:1px solid #d9d0df;border-radius:10px;margin:10px 0}
 .imi-teacher .tu-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.imi-teacher .tu-activity-settings{min-width:0;margin:0 0 12px;padding:10px;border:1px solid #e3dbe8;border-radius:10px}
+.imi-teacher .tu-activity-settings legend{padding:0 4px;font-size:.88rem;font-weight:700}
+.imi-teacher .tu-activity-settings label{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;cursor:pointer}
+.imi-teacher .tu-activity-settings input{order:-1;width:16px;height:16px;margin:0;accent-color:#746181}
 .imi-teacher button.tu-button,.imi-teacher a.tu-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d7ccdf;border-radius:10px;padding:9px 12px;background:#fff;color:#51445e;font:15px/1.4 inherit;min-height:44px;cursor:pointer;text-decoration:none}
 .imi-teacher button.tu-primary{background:#786582;color:#fff;border-color:#786582}
 .imi-teacher button:disabled{opacity:.5;cursor:not-allowed}

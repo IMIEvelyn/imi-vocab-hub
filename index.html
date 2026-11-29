@@ -784,7 +784,8 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=1.5.8">
+<link rel="stylesheet" href="teacher.css?v=hive-typing-4">
+<link rel="stylesheet" href="hive-typing.css?v=2">
 <link rel="stylesheet" href="student-typography.css?v=1.5.10">
 </head>
 
@@ -847,10 +848,11 @@ body {
     </select>
   </div>
   <div class="setting-item">
-    <label>👁️ 學生端外語顯示 (教師端預設)</label>
+    <label>👁️ 學生端外語／拼注音顯示</label>
     <select id="inputDisableTrans" class="styled-select">
-      <option value="false">開啟外語 (動態鷹架模式)</option>
-      <option value="true">關閉外語 (全中文模式)</option>
+      <option value="false">開啟外語（動態鷹架模式）</option>
+      <option value="true">關閉外語（純中文模式）</option>
+      <option value="test">關閉外語／拼注音（測驗模式）</option>
     </select>
   </div>
 
@@ -1128,7 +1130,9 @@ window.IMIStudentLinks=StudentLinks;
 
     const SCRIPT_URL = window.location.origin + window.location.pathname;
     const URL_DATA = new URLSearchParams(window.location.search).get('data') || "";
-     let originalVocabString = ""; 
+     let originalVocabString = "";
+     let studentTestMode = false;
+     let studentForeignEnabled = true;
   
   window.onload = function() {
     StudentLinks.init();
@@ -1138,6 +1142,9 @@ window.IMIStudentLinks=StudentLinks;
       document.getElementById('gameContainer').style.display = 'flex'; 
       try {
        const dataObj = StudentLinks.decode(URL_DATA);
+        studentTestMode = dataObj.testMode === true;
+        document.body.classList.toggle('imi-student-test', studentTestMode);
+        studentForeignEnabled = !studentTestMode && dataObj.disableTrans !== 'true';
         LearningRecord.setMetadata(dataObj);
         
       // 💡 讀取語種設定，如果舊網址沒有就保底顯示 '外語'
@@ -1145,10 +1152,11 @@ window.IMIStudentLinks=StudentLinks;
         
        // 🎯 第二批次：解開口音暗號，並存入全域變數備用 (舊網址保底為臺灣腔)
         window.currentAccent = dataObj.accent || 'zh-TW'; 
+        if (dataObj.typing && IMIHiveTyping.route(dataObj)) return;
 
         const transBtn = document.getElementById('btnTrans');
         if (transBtn) {
-          if (dataObj.disableTrans === 'true') {
+          if (!studentForeignEnabled) {
             transBtn.style.display = 'none'; // 🎯 關閉外語：徹底隱藏按鈕
             document.body.classList.add('hide-translation'); // 🎯 關閉外語：隱藏跑馬燈外語
             transVisible = false; // 同步內部的開關狀態
@@ -1172,6 +1180,7 @@ window.IMIStudentLinks=StudentLinks;
         
         document.getElementById('displayInfoTags').innerHTML = tagsHtml;
         LearningRecord.attachPreviousButton();
+        if (dataObj.typing?.pairing) IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
         document.title = `${dataObj.mName} - IMI 詞彙消消樂`;
         parseAndStart(dataObj.vText);
       } catch(e) {
@@ -1240,7 +1249,8 @@ function generateLink() {
       dStr: document.getElementById('inputDate').value || '', 
       lang: document.getElementById('inputLanguage').value || '外語',
       accent: document.getElementById('inputAccent').value || 'zh-TW', // 🎯 新增：抓取發音口音
-      disableTrans: document.getElementById('inputDisableTrans').value || 'false', // 🎯 新增：抓取外語開關設定
+      disableTrans: String(document.getElementById('inputDisableTrans').value !== 'false'),
+      ...(document.getElementById('inputDisableTrans').value === 'test' ? {testMode:true} : {}),
       vText: vText 
     };
     try {
@@ -1658,8 +1668,19 @@ function generateLink() {
   let pinyinVisible = true; let zhuyinVisible = true;
   let annotationAvailable = { py: true, zy: true };
   function syncAnnotationVisibility() {
-    document.body.classList.toggle("hide-pinyin", !annotationAvailable.py || !pinyinVisible);
-    document.body.classList.toggle("hide-zhuyin", !annotationAvailable.zy || !zhuyinVisible);
+    for (const [kind, visible, id, label] of [
+      ['py', pinyinVisible, 'btnPy', '拼音 Pinyin'],
+      ['zy', zhuyinVisible, 'btnZy', '注音ㄅㄆㄇ']
+    ]) {
+      const allowed = !studentTestMode && annotationAvailable[kind];
+      const on = allowed && visible;
+      const button = document.getElementById(id);
+      button.style.display = allowed ? 'flex' : 'none';
+      button.classList.toggle('off', !on);
+      button.textContent = (on ? '👁️ ' : '🙈 ') + label;
+      button.setAttribute('aria-pressed', String(on));
+      document.body.classList.toggle(kind === 'py' ? 'hide-pinyin' : 'hide-zhuyin', !on);
+    }
   }
  let transVisible = true; let currentLang = '外語'; 
 function toggleCustomDropdown() {
@@ -1683,6 +1704,7 @@ document.getElementById('customLangDropdown').addEventListener('mouseleave', () 
 });
     
 function toggleTranslation() { 
+  if (!studentForeignEnabled) return;
   transVisible = !transVisible; const btn = document.getElementById('btnTrans');
   if (transVisible) { 
     document.body.classList.remove('hide-translation'); btn.classList.remove('off'); btn.innerText = `👁️ ${currentLang}`; 
@@ -1693,8 +1715,16 @@ function toggleTranslation() {
   // 💡 修復跑馬燈 Bug：給瀏覽器 50 毫秒緩衝更新畫面寬度，然後強迫跑馬燈重新測量並起跑！
   setTimeout(updateMarquee, 50);
 }
-  function togglePinyin() { pinyinVisible = !pinyinVisible; const btn = document.getElementById('btnPy'); if(pinyinVisible) { document.body.classList.remove('hide-pinyin'); btn.classList.remove('off'); btn.innerText = "👁️ 拼音 Pinyin"; } else { document.body.classList.add('hide-pinyin'); btn.classList.add('off'); btn.innerText = "🙈 拼音 Pinyin"; } syncAnnotationVisibility(); }
-  function toggleZhuyin() { zhuyinVisible = !zhuyinVisible; const btn = document.getElementById('btnZy'); if(zhuyinVisible) { document.body.classList.remove('hide-zhuyin'); btn.classList.remove('off'); btn.innerText = "👁️ 注音ㄅㄆㄇ"; } else { document.body.classList.add('hide-zhuyin'); btn.classList.add('off'); btn.innerText = "🙈 注音ㄅㄆㄇ"; } syncAnnotationVisibility(); }
+  function togglePinyin() {
+    if (studentTestMode || !annotationAvailable.py) return;
+    pinyinVisible = !pinyinVisible;
+    syncAnnotationVisibility();
+  }
+  function toggleZhuyin() {
+    if (studentTestMode || !annotationAvailable.zy) return;
+    zhuyinVisible = !zhuyinVisible;
+    syncAnnotationVisibility();
+  }
   function initSlots() { SLOTS = []; const layout = [3, 4, 3]; for (let row = 0; row < layout.length; row++) { let cols = layout[row]; let offsetX = (cols === 3) ? ((HEX_W + GAP) / 2) : 0; for (let col = 0; col < cols; col++) { const x = col * (HEX_W + GAP) + offsetX + 20; const y = row * (HEX_H * 0.75 + GAP) + 20; SLOTS.push({ id: `R${row}C${col}`, x, y, tileData: null, el: null }); } } }
   
   function parseAndStart(rawString) {
@@ -1704,8 +1734,8 @@ function toggleTranslation() {
       if (line.trim() === '' || line.includes('```')) continue; 
       let parts = line.split(','); if (parts.length < 3) continue; 
       const wordId = parts[0].trim(); const toneCode = parts[1].trim(); const zh = parts[2].trim();
-      const py = parts[3] ? parts[3].trim() : ""; const zy = parts[4] ? parts[4].trim().split('') : [];
-     const tone = parts[5] ? parts[5].trim() : ""; const nativeTranslation = parts[6] ? parts[6].trim() : "";
+      const py = !studentTestMode && parts[3] ? parts[3].trim() : ""; const zy = !studentTestMode && parts[4] ? parts[4].trim().split('') : [];
+     const tone = !studentTestMode && parts[5] ? parts[5].trim() : ""; const nativeTranslation = !studentTestMode && parts[6] ? parts[6].trim() : "";
       // 🎯 攔截器核心：抓取第 8 欄位 (index 7)，若無則預設使用原本漢字
       const ttsOverride = parts[7] ? parts[7] : zh; 
       if (py) hasPy = true; if (zy.length > 0) hasZy = true;
@@ -1717,7 +1747,6 @@ function toggleTranslation() {
       tempMap[wordId].tiles.push(tData);
       tileQueue.push(tData);
     }
-    document.getElementById('btnPy').style.display = hasPy ? 'flex' : 'none'; document.getElementById('btnZy').style.display = hasZy ? 'flex' : 'none';
     annotationAvailable = { py: hasPy, zy: hasZy };
     syncAnnotationVisibility();
     // 🎯 將組合好的 ttsStr 一併打包進最終詞庫
@@ -1840,7 +1869,7 @@ function toggleTranslation() {
     
     // 1. 建立內容，加入 🔊 按鈕
     let htmlContent = `<div class="star-text-zh">${matchObj.str}</div>`;
-    if (matchObj.native) { htmlContent += `<div class="star-text-en">${matchObj.native}</div>`; }
+    if (studentForeignEnabled && matchObj.native) { htmlContent += `<div class="star-text-en">${matchObj.native}</div>`; }
     htmlContent += `<div class="replay-audio-btn" id="replayAudioBtn">🔊</div>`;
     
     textBox.innerHTML = htmlContent;
@@ -3018,7 +3047,8 @@ window.IMIStudentReview=StudentReview;
 
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
-<script src="student-data-adapter.js?v=1.5.10"></script>
+<script src="student-data-adapter.js?v=hive-typing-2"></script>
+<script src="hive-typing.js?v=3"></script>
 <script src="phonetic.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -3029,7 +3059,7 @@ window.IMIStudentReview=StudentReview;
 <script src="teacher-speech-map.js?v=1.5.7"></script>
 <script src="teacher-common-names.js?v=1.5.7"></script>
 <script src="teacher-language.js?v=1.5.11"></script>
-<script src="teacher.js?v=1.5.11"></script>
+<script src="teacher.js?v=hive-typing-3"></script>
 <script src="student-typography.js?v=1.5.8"></script>
 </body>
 </html>
