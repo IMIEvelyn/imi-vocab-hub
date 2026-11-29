@@ -24,8 +24,25 @@
     return link;
   }
 
+  function activityCard(label, english, activity, filename) {
+    const card = activityLink('', activity);
+    card.classList.add('hive-activity-card');
+    const thumbnail = node('img', 'hive-activity-thumbnail');
+    thumbnail.src = 'assets/' + filename;
+    thumbnail.alt = '';
+    card.append(node('strong', '', label), node('span', '', english), thumbnail);
+    return card;
+  }
+
+  function gardenMascots() {
+    const illustration = node('img', 'hive-garden-mascots');
+    illustration.src = 'assets/hive-garden-completion.webp';
+    illustration.alt = '';
+    return illustration;
+  }
+
   function addActivityLink(parent) {
-    parent.append(activityLink('選擇活動', ''));
+    parent.append(activityLink('← 返回 Back', ''));
   }
 
   function route(data) {
@@ -40,8 +57,9 @@
       const chooser = node('main', 'hive-picker');
       chooser.append(
         node('h1', '', data.mName || 'IMI 華語練習'),
-        activityLink('蜂巢配對', 'pairing'),
-        activityLink('蜂巢打字練習', 'typing')
+        activityCard('詞彙配對', 'Vocabulary Matching', 'pairing', 'hive-matching-thumb.webp'),
+        activityCard('打字練習', 'Typing Practice', 'typing', 'hive-keyboard-thumb.webp'),
+        gardenMascots()
       );
       document.title = data.mName || 'IMI 華語練習';
       byId('gameContainer').style.display = 'none';
@@ -70,6 +88,18 @@
       [result[index], result[target]] = [result[target], result[index]];
     }
     return result;
+  }
+
+  function eligibleLanes(lanes, wordId) {
+    const columns = lanes.map((_, column) => column);
+    const minimum = Math.min(...lanes.map(lane => lane.length));
+    const eligible = columns.filter(column => lanes[column].length < Math.max(2, minimum + 1));
+    const separated = eligible.filter(column => {
+      const level = lanes[column].length;
+      return lanes.every((lane, otherColumn) => Math.abs(column - otherColumn) > 1 ||
+        lane.every((tile, otherLevel) => tile.wordId !== wordId || Math.abs(level - otherLevel) > 1));
+    });
+    return separated.length ? separated : eligible;
   }
 
   function tileElement(card) {
@@ -115,6 +145,7 @@
 
     const board = node('section', 'hive-board');
     board.setAttribute('aria-label', '蜂巢盤面');
+    board.append(gardenMascots());
     const entry = node('section', 'hive-entry');
     const marquee = node('div', 'hive-marquee');
     marquee.setAttribute('aria-label', '教材詞彙');
@@ -130,7 +161,12 @@
     const submit = button('送出');
     submit.type = 'submit';
     form.append(input, submit);
-    entry.append(marquee, form);
+    const candidates = node('div', 'hive-answer-candidates');
+    candidates.hidden = true;
+    candidates.setAttribute('aria-label', '請選擇詞彙');
+    entry.append(marquee, form, candidates);
+    const keyboard = IMIHiveKeyboard.mount(input, form, entry);
+    const groupReadings = IMIHiveKeyboard.readingsByGroup(data.vText);
     const message = node('p', 'hive-message');
     message.hidden = true;
     message.setAttribute('role', 'status');
@@ -204,29 +240,46 @@
 
     const lanes = [[], [], [], [], []];
     let remaining, queue, busy, messageTimer, composing = false;
+    let playing = false, feedback = null, activeDrop = null, currentDeal;
     const cardsOnBoard = () => lanes.flat();
+    const settledCards = () => cardsOnBoard().filter(card => card.landed);
     const positions = () => lanes.forEach((lane, column) => lane.forEach((card, level) => {
       card.element.style.setProperty('--hive-column', column);
       card.element.style.setProperty('--hive-level', level);
     }));
 
-    function deal(count, newRound = false) {
+    const interval = [800, 1000, 1500, 2000].includes(config.dropInterval) ? config.dropInterval : 1000;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const delay = duration => new Promise(resolve => setTimeout(resolve, duration));
+
+    async function deal(count, newRound = false) {
       const dropped = queue.splice(0, count);
       for (const [index, card] of dropped.entries()) {
-        const available = lanes.filter(lane => lane.length < 2);
-        const pool = available.length ? available : lanes.filter(lane => lane.length === Math.min(...lanes.map(group => group.length)));
-        // Start with one stack when there are five cards, leaving room to read the rest of the board.
-        const lane = newRound && index < 5
-          ? lanes[[0, 2, 4, 0, 3][index]]
-          : pool[Math.floor(Math.random() * pool.length)];
+        if (feedback) await feedback.wait;
+        const started = performance.now();
+        const pool = eligibleLanes(lanes, card.wordId);
+        const openingColumn = [0, 2, 4, 0, 3][index];
+        const column = newRound && pool.includes(openingColumn)
+          ? openingColumn : pool[Math.floor(Math.random() * pool.length)];
+        const lane = lanes[column];
+        card.landed = false;
         lane.push(card);
         card.element = tileElement(card);
-        card.element.style.setProperty('--hive-delay', Math.min(index, 8) * 45 + 'ms');
+        board.style.setProperty('--hive-levels', Math.max(1, ...lanes.map(group => group.length)));
+        positions();
         board.insertBefore(card.element, message);
+        if (!reducedMotion.matches) {
+          activeDrop = card.element.animate(
+            [{transform:'translate(-50%, -105cqh)',opacity:.3},{transform:'translateX(-50%)',opacity:1}],
+            {duration:420,easing:'cubic-bezier(.24,.8,.48,1)'}
+          );
+          await activeDrop.finished;
+          activeDrop = null;
+        }
+        card.landed = true;
+        refreshInput();
+        if (index + 1 < dropped.length) await delay(Math.max(0, interval - (performance.now() - started)));
       }
-      const levels = Math.max(1, ...lanes.map(lane => lane.length));
-      board.style.setProperty('--hive-levels', levels);
-      positions();
     }
 
     function clearBoard() {
@@ -270,46 +323,66 @@
       tally.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
     }
 
+    function setBusy(value) {
+      busy = value;
+      input.readOnly = value;
+      submit.disabled = value;
+    }
+
+    function refreshInput() {
+      const cards = settledCards();
+      setBusy(!playing || !!feedback || !remaining.some(word => matchingCards(word, cards).length));
+    }
+
     function startRound() {
+      playing = false;
       clearBoard();
       remaining = [...vocabulary];
       const pool = vocabulary.flatMap(word => word.tiles.map(tile => ({...tile})));
       const opening = planDeal(pool, 5, true);
       queue = opening.cards;
       stars = 0;
-      busy = false;
+      setBusy(true);
       byId('winModal').style.display = 'none';
       input.value = '';
-      input.readOnly = false;
-      submit.disabled = false;
+      resetCandidates();
       message.hidden = true;
       LearningRecord.begin(vocabulary);
-      LearningRecord.start();
       tallyStars();
       updateMarquee();
-      deal(opening.count, true);
+      runStartSequence(board, () => {
+        LearningRecord.start();
+        playing = true;
+        currentDeal = deal(opening.count, true);
+      });
     }
     byId('restartBtn').onclick = () => {
       if (LearningRecord.canRestart()) startRound();
     };
 
-    function afterMatch(count) {
+    async function afterMatch(count) {
+      const {release, pausedDrop} = feedback;
+      pausedDrop?.play();
+      release();
+      await currentDeal;
+      feedback = null;
       if (!remaining.length) {
+        playing = false;
         triggerWin();
         return;
       }
-      deal(count);
-      if (!remaining.some(word => matchingCards(word, cardsOnBoard()).length)) {
-        const boardCards = cardsOnBoard();
-        const reshuffle = planDeal([...boardCards, ...queue], Math.max(5, boardCards.length));
+      const boardCards = cardsOnBoard();
+      const nextBoard = [...boardCards, ...queue.slice(0, count)];
+      if (remaining.some(word => matchingCards(word, nextBoard).length)) {
+        currentDeal = deal(count);
+      } else {
+        const reshuffle = planDeal([...boardCards, ...queue], Math.max(5, nextBoard.length));
         queue = reshuffle.cards;
         clearBoard();
-        deal(reshuffle.count);
         showMessage('重新洗牌');
+        currentDeal = deal(reshuffle.count);
       }
-      busy = false;
-      input.readOnly = false;
-      submit.disabled = false;
+      refreshInput();
     }
 
     input.addEventListener('compositionstart', () => { composing = true; });
@@ -317,22 +390,58 @@
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
     });
+    function resetCandidates() {
+      candidates.hidden = true;
+      candidates.replaceChildren();
+    }
+
+    input.addEventListener('input', resetCandidates);
+    entry.addEventListener('click', event => {
+      if (event.target.closest('.hive-keyboard, .hive-keyboard-toggle')) resetCandidates();
+    });
+
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (busy || composing) return;
+      resetCandidates();
+      const cards = settledCards();
+      const reading = keyboard.mode && IMIHiveKeyboard.parseReading(input.value, keyboard.mode);
       const answer = input.value.trim().normalize();
-      const cards = cardsOnBoard();
-      const word = remaining.find(item => item.str.normalize() === answer && matchingCards(item, cards).length);
-      if (!word) {
+      const words = remaining.filter(word => {
+        const matches = keyboard.mode
+          ? reading && groupReadings.get(word.tiles[0].wordId)?.[keyboard.mode] === reading
+          : word.str.normalize() === answer;
+        return matches && matchingCards(word, cards).length;
+      });
+      const distinct = [...new Map(words.map(word => [word.str, word])).values()];
+      if (!distinct.length) {
         showMessage('請再試一次');
-        return;
+      } else if (distinct.length === 1) {
+        acceptAnswer(distinct[0]);
+      } else {
+        for (const word of distinct) {
+          const choice = button(word.str);
+          choice.onclick = () => acceptAnswer(word);
+          candidates.append(choice);
+        }
+        candidates.hidden = false;
+        candidates.firstElementChild.focus({preventScroll:true});
       }
-      busy = true;
-      submit.disabled = true;
-      input.readOnly = true;
+    });
+
+    function acceptAnswer(word) {
+      if (busy || !remaining.includes(word)) return;
+      const matched = new Set(matchingCards(word, settledCards()));
+      if (!matched.size) return;
+      resetCandidates();
+      let release;
+      const wait = new Promise(resolve => { release = resolve; });
+      const pausedDrop = interval >= 1500 ? activeDrop : null;
+      pausedDrop?.pause();
+      feedback = {wait, release, pausedDrop};
+      setBusy(true);
       input.value = '';
       message.hidden = true;
-      const matched = new Set(matchingCards(word, cards));
       for (const lane of lanes) {
         for (let index = lane.length - 1; index >= 0; index--) {
           if (!matched.has(lane[index])) continue;
@@ -346,7 +455,7 @@
       LearningRecord.completedWord(word, ++stars);
       tallyStars();
       showStar(word, () => afterMatch(matched.size));
-    });
+    }
 
     function showStar(word, next) {
       const star = byId('bigStarFeedback'), content = byId('bigStarText');
@@ -361,44 +470,35 @@
       if (transVisible && word.native) content.append(node('div', 'star-text-en', word.native));
       content.append(replay, rescue, close);
       star.classList.add('show');
-      let closed = false, audioDone = false, continued = false, audioTimer;
+      let closed = false, audioTimer;
       const earliestNext = performance.now() + 320;
-      function proceed() {
-        if (!closed || !audioDone || continued) return;
-        continued = true;
+
+      function dismiss(cancelSpeech) {
+        if (closed) return;
+        closed = true;
+        clearTimeout(audioTimer);
+        if (cancelSpeech) window.IMISpeech.stop();
+        star.classList.remove('show');
+        star.onclick = null;
         setTimeout(next, Math.max(0, earliestNext - performance.now()));
       }
-      function done() {
-        clearTimeout(audioTimer);
-        audioDone = true;
-        proceed();
-      }
+
       function failed() {
+        if (closed) return;
+        clearTimeout(audioTimer);
         rescue.hidden = false;
-        done();
       }
+
       function speak() {
-        audioDone = false;
+        if (closed) return;
         rescue.hidden = true;
         clearTimeout(audioTimer);
         audioTimer = setTimeout(() => {
           window.IMISpeech.stop();
           failed();
-        }, 6000);
-        playAudio(word.speechPlan, {end:done, error:failed});
+        }, Math.max(10000, Array.from(word.str).length * 2000));
+        playAudio(word.speechPlan || word.ttsStr || word.str, {end: () => dismiss(false), error: failed});
       }
-      function dismiss(cancelSpeech) {
-        clearTimeout(closeTimer);
-        if (cancelSpeech) {
-          window.IMISpeech.stop();
-          done();
-        }
-        closed = true;
-        star.classList.remove('show');
-        star.onclick = null;
-        proceed();
-      }
-      const closeTimer = setTimeout(() => dismiss(false), 4000);
       star.onclick = () => dismiss(true);
       close.onclick = event => { event.stopPropagation(); dismiss(true); };
       replay.onclick = event => { event.stopPropagation(); speak(); };

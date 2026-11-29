@@ -784,8 +784,8 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=hive-typing-4">
-<link rel="stylesheet" href="hive-typing.css?v=2">
+<link rel="stylesheet" href="teacher.css?v=hive-typing-6">
+<link rel="stylesheet" href="hive-typing.css?v=4">
 <link rel="stylesheet" href="student-typography.css?v=1.5.10">
 </head>
 
@@ -1366,8 +1366,7 @@ function generateLink() {
     document.getElementById('greetingZhContainer').innerHTML = html;
   }
 
-  function runStartSequence() {
-    const wrapper = document.getElementById('boardWrapper');
+  function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing) {
     if (!document.getElementById('startOverlay')) {
       wrapper.insertAdjacentHTML('beforeend', `
         <div id="startOverlay" class="start-overlay" style="display: none;">
@@ -1402,6 +1401,10 @@ function generateLink() {
       
       let count = 3;
       countNum.innerText = count;
+      if (onReady !== beginPairing) {
+        filmCircle.classList.remove('play-count');
+        void filmCircle.offsetWidth;
+      }
       filmCircle.classList.add('play-count');
       
       let countInterval = setInterval(() => {
@@ -1416,13 +1419,16 @@ function generateLink() {
           overlay.style.opacity = 0;
           setTimeout(() => {
             overlay.style.display = 'none';
-            LearningRecord.start();
-            resetIdleTimer();
-            if (SLOTS.some(s => s.tileData !== null)) executeHint(true);
+            onReady();
           }, 500);
         }
       }, 1000);
     }, 4000); 
+  }
+  function beginPairing() {
+    LearningRecord.start();
+    resetIdleTimer();
+    if (SLOTS.some(slot => slot.tileData !== null)) executeHint(true);
   }
 // 💡 智慧作弊字典：雙軌辨識 (拼音 / 注音) -> 對應隱藏發音字串
   const cheatDictionary = {
@@ -3048,7 +3054,8 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-2"></script>
-<script src="hive-typing.js?v=3"></script>
+<script src="hive-typing-keyboard.js?v=1"></script>
+<script src="hive-typing.js?v=5"></script>
 <script src="phonetic.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -3059,7 +3066,7 @@ window.IMIStudentReview=StudentReview;
 <script src="teacher-speech-map.js?v=1.5.7"></script>
 <script src="teacher-common-names.js?v=1.5.7"></script>
 <script src="teacher-language.js?v=1.5.11"></script>
-<script src="teacher.js?v=hive-typing-3"></script>
+<script src="teacher.js?v=hive-typing-5"></script>
 <script src="student-typography.js?v=1.5.8"></script>
 </body>
 </html>

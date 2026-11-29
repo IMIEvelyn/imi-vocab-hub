@@ -222,14 +222,34 @@ function valid(requireConfirmed){scan();if(!words.length)throw Error('請先匯�
 function makeActivitySettings(){
   const activities=el('fieldset',undefined,'tu-activity-settings');
   activities.append(el('legend','練習活動（可複選）'));
-  const modes=el('div',undefined,'tu-row');
-  const pair=field(modes,'tuPairing','蜂巢配對');
-  const typing=field(modes,'tuTyping','蜂巢打字練習');
+  const pairRow=el('div',undefined,'tu-activity-row');
+  const typingRow=el('div',undefined,'tu-activity-row');
+  const pair=field(pairRow,'tuPairing','蜂巢配對');
+  const typing=field(typingRow,'tuTyping','蜂巢打字練習');
   pair.type=typing.type='checkbox';
   pair.checked=true;
-  activities.append(modes);
+  activities.append(pairRow,typingRow);
 
-  activities.addEventListener('change',stale);
+  const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
+  const speed=field(speedSettings,'tuTypingSpeed','掉卡速度','select');
+  speed.className='styled-select';
+  for(const [label,values] of [['慢速',[['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
+    const group=el('optgroup');
+    group.label=label;
+    for(const [value,description] of values){
+      const option=el('option',label+'（'+description+'）');
+      option.value=value;
+      group.append(option);
+    }
+    speed.append(group);
+  }
+  speed.value='1000';
+  speedSettings.hidden=true;
+  typingRow.append(speedSettings);
+  activities.addEventListener('change',()=>{
+    speedSettings.hidden=!typing.checked;
+    stale();
+  });
   return activities;
 }
 function activitySettings(){
@@ -237,7 +257,7 @@ function activitySettings(){
   if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
   // Matching-only links retain their existing payload format.
   if(!typing)return {};
-  return {typing:{pairing}};
+  return {typing:{pairing,dropInterval:Number($('tuTypingSpeed').value)}};
 }
 function payload(){
   for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
