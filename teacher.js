@@ -59,7 +59,7 @@ function mount(){document.body.classList.add('imi-teacher');const teacher=$('tea
 const head=el('div',undefined,'tu-importhead');head.append(el('h2','匯入詞彙資料'));const gem=el('a','開啟專屬詞彙工具 ↗');gem.href='https://gemini.google.com/gem/1KAORHq-XjgYRGrS_6R01ggod5Z0_0x-W?usp=sharing';gem.target='_blank';gem.rel='noopener noreferrer';head.append(gem);side.append(head);
 const file=el('input');file.type='file';file.accept='.txt,.csv,text/plain,text/csv';file.hidden=true;file.id='tuFile';file.onchange=importFile;const imp=el('div',undefined,'tu-row');imp.append(button('匯入檔案',()=>file.click()),file);const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textContent=input.hidden?'展開資料':'收合資料';});imp.append(toggle);side.append(imp);
 const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);sourceInput.replaceWith(input);input.placeholder='請貼上專屬詞彙工具產生的7欄／8欄資料';input.setAttribute('aria-label','詞彙資料輸入區');side.append(input);const manage=el('div',undefined,'tu-row');manage.append(button('清除資料',()=>{if(!input.value||confirm('清除目前詞彙？已產生的學生連結不會被修改。')){input.value='';scan();}}),button('新增詞彙',()=>openWord(null)));side.append(manage);
-side.append(el('h2','學生發布'));const publish=el('div',undefined,'tu-row');publish.append(button('預覽學生版',preview));const gen=$('generateStudentLinkBtn');gen.textContent='產生學生連結';gen.className='tu-button tu-primary';gen.onclick=generate;publish.append(gen);side.append(publish,$('linkEnvironmentWarning'),$('linkNotice'));
+side.append(el('h2','學生發布'),makeActivitySettings());const publish=el('div',undefined,'tu-row');publish.append(button('預覽學生版',preview));const gen=$('generateStudentLinkBtn');gen.textContent='產生學生連結';gen.className='tu-button tu-primary';gen.onclick=generate;publish.append(gen);side.append(publish,$('linkEnvironmentWarning'),$('linkNotice'));
 const result=$('linkResult');result.replaceChildren();const pubmsg=el('p','學生連結已產生');pubmsg.id='tuPublishedMessage';const url=$('generatedUrl')||el('input');url.id='generatedUrl';url.readOnly=true;url.hidden=true;url.setAttribute('aria-label','學生連結');const links=el('div',undefined,'tu-row');const copy=button('複製連結',copyLink);copy.id='tuCopyLink';const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');short.href='https://reurl.cc/main/tw';short.target=view.target='_blank';short.rel=view.rel='noopener noreferrer';view.id='tuPublishedView';links.append(copy,short,view);const qr=el('div');qr.id='tuQR';const info=el('p',undefined,'tu-status');info.id='linkCompressionInfo';info.hidden=true;const qrDownload=button('下載 QR',downloadQR);qrDownload.id='tuDownloadQR';qrDownload.hidden=true;result.append(pubmsg,url,links,qr,qrDownload,info);side.append(result);result.style.display='none';
 const tabs=el('div',undefined,'tu-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','教師工作區');for(const [id,label,pdf,panel]of [['tuWordsTab','詞彙校正',false,'tuWordsPanel'],['tuPDFTab','PDF',true,'tuPDFPanel']]){const b=button(label,()=>showTab(pdf));b.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(!pdf));b.setAttribute('aria-controls',panel);tabs.append(b);}const wp=el('section');wp.id='tuWordsPanel';wp.setAttribute('role','tabpanel');wp.setAttribute('aria-labelledby','tuWordsTab');const summary=el('p',undefined,'tu-status');summary.id='tuSummary';const dash=$('auditDashboard');dash.replaceChildren();dash.style.display='block';wp.append(summary,dash);work.append(tabs,wp,makePDF());
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
@@ -206,11 +206,54 @@ function readingChoices(w,i){const a=w.atoms[i],choices=new Map;const add=(py,to
 function highlightCandidates(){$('tuAtomTone')._tuSync?.();for(const b of $('tuCandidates').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.py===$('tuAtomPy').value&&Number(b.dataset.tone)===Number($('tuAtomTone').value)));}
 function renderCandidates(w,i){const host=$('tuCandidates');host.replaceChildren();for(const c of readingChoices(w,i)){const b=button((c.py||c.zhuyin)+' · '+c.tone,()=>{if(!editing)return;const a=editing.draft.atoms[editing.index],previous=D.speechKey(a);a.pinyin=c.py?D.tonePinyin(c.py,c.tone):'';a.zhuyin=c.zhuyin;a.tone=c.tone;a.mark=c.zhuyin?D.marks[c.tone]:'';if(D.speechKey(a)!==previous){stopEditorAudio();requestSpeech(editing.index);}$('tuWordError').textContent='';renderEditor();});b.dataset.py=c.py;b.dataset.tone=c.tone;b.title=c.source;host.append(b);}highlightCandidates();}
 function valid(requireConfirmed){scan();if(!words.length)throw Error('請先匯入有效詞彙。');const bad=words.find(w=>w.errors.length);if(bad)throw Error('「'+bad.word+'」資料錯誤：'+bad.errors.join('；'));if(requireConfirmed&&words.some(w=>!state(w)))throw Error('請先完成紅燈區與綠燈區的詞彙確認。');return words;}
-function payload(){for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage'])if(/[<>]/.test($(id).value))throw Error('教材資訊請使用純文字，不含HTML標記。');return{mName:$('inputMaterialName').value||'IMI_詞序配對練習',tName:$('inputTeacherName').value||'Evelyn 老師',cName:$('inputClassName').value,dStr:$('inputDate').value,lang:$('inputLanguage').value||'外語',accent:$('inputAccent').value,disableTrans:$('inputDisableTrans').value,vText:D.encode(words)};}
+function makeActivitySettings(){
+  const activities=el('fieldset',undefined,'tu-activity-settings');
+  activities.append(el('legend','練習活動（可複選）'));
+  const modes=el('div',undefined,'tu-row');
+  const pair=field(modes,'tuPairing','蜂巢配對');
+  const typing=field(modes,'tuTyping','蜂巢打字練習');
+  pair.type=typing.type='checkbox';
+  pair.checked=true;
+  activities.append(modes);
+
+  const options=el('div',undefined,'tu-typing-settings');
+  const annotations=el('div',undefined,'tu-row');
+  const py=field(annotations,'tuTypingPinyin','字卡顯示拼音');
+  const zy=field(annotations,'tuTypingZhuyin','字卡顯示注音');
+  py.type=zy.type='checkbox';
+  const chinese=field(options,'tuTypingChinese','跑馬燈中文','select');
+  for(const [value,label] of [['show','顯示中文'],['hide','隱藏跑馬燈'],['student','開放學生自行開關中文']]){
+    const option=el('option',label);
+    option.value=value;
+    chinese.append(option);
+  }
+  options.prepend(annotations);
+  activities.append(options);
+  const sync=()=>{
+    options.hidden=!typing.checked;
+    stale();
+  };
+  activities.addEventListener('change',sync);
+  sync();
+  return activities;
+}
+function activitySettings(){
+  const pairing=$('tuPairing').checked,typing=$('tuTyping').checked;
+  if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
+  // Matching-only links retain their existing payload format.
+  if(!typing)return {};
+  return {typing:{
+    pairing,
+    pinyin:$('tuTypingPinyin').checked,
+    zhuyin:$('tuTypingZhuyin').checked,
+    chinese:$('tuTypingChinese').value
+  }};
+}
+function payload(){for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage'])if(/[<>]/.test($(id).value))throw Error('教材資訊請使用純文字，不含HTML標記。');return{mName:$('inputMaterialName').value||'IMI_詞序配對練習',tName:$('inputTeacherName').value||'Evelyn 老師',cName:$('inputClassName').value,dStr:$('inputDate').value,lang:$('inputLanguage').value||'外語',accent:$('inputAccent').value,disableTrans:$('inputDisableTrans').value,vText:D.encode(words),...activitySettings()};}
 function generate(){try{valid(true);if(!StudentLinks.guard())return;invalidatePublication();const data=payload(),packed=StudentLinks.encode(data),url=SCRIPT_URL+'?data='+packed.token;lastPublished=url;publishedData=JSON.stringify(data);$('generatedUrl').value=url;$('generatedUrl').hidden=true;$('tuPublishedView').href=url;$('tuPublishedMessage').textContent='學生連結已產生';$('linkCompressionInfo').textContent='';$('linkResult').style.display='block';try{const qr=qrcode(0,'M');qr.addData(url);qr.make();const n=qr.getModuleCount(),c=el('canvas'),ctx=c.getContext('2d'),scale=4,pad=4;c.width=c.height=(n+pad*2)*scale;c.className='tu-qr';c.style.width=Math.min(240,c.width)+'px';c.setAttribute('role','img');c.setAttribute('aria-label','學生連結 QR code');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#30303d';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+pad)*scale,(y+pad)*scale,scale,scale);$('tuQR').append(c);$('tuDownloadQR').hidden=false;}catch(_){$('tuQR').append(el('p','詞彙較多，請改用複製連結分享。','tu-status'));}say('');}catch(e){say(e.message);}}
 async function copyLink(){stale();if(!lastPublished)return;const url=lastPublished,epoch=publicationEpoch;try{await navigator.clipboard.writeText(url);if(epoch!==publicationEpoch||lastPublished!==url)return;const b=$('tuCopyLink');b.textContent='已複製連結';b.classList.add('tu-copy-success');say('');}catch(_){if(epoch!==publicationEpoch||lastPublished!==url)return;resetCopy();$('generatedUrl').hidden=false;$('generatedUrl').focus();$('generatedUrl').select();say('請複製已選取的完整網址。');}}
 function downloadQR(){stale();const c=$('tuQR').querySelector('canvas');if(!lastPublished||!c)return;try{const a=el('a');a.href=c.toDataURL('image/png');a.download=($('inputMaterialName').value.replace(/[\\/:*?"<>|]/g,'_')||'IMI')+'_QR.png';document.body.append(a);a.click();a.remove();}catch(_){say('QR圖片無法下載，請重新產生連結後再試。');}}
-function preview(){try{valid(false);const packed=StudentLinks.encode(payload()),url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('data',packed.token);const opened=window.open(url.href,'_blank');if(opened){opened.opener=null;say('已開啟學生預覽。');}else say('瀏覽器阻擋預覽視窗，請允許此頁開啟新分頁。');}catch(e){say(e.message);}}
+function preview(){try{valid(false);const packed=StudentLinks.encode(payload()),url=new URL(location.href);url.search='?data='+packed.token;url.hash='';const opened=window.open(url.href,'_blank');if(opened){opened.opener=null;say('已開啟學生預覽。');}else say('瀏覽器阻擋預覽視窗，請允許此頁開啟新分頁。');}catch(e){say(e.message);}}
 function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,pages);return p;}
 function pdfRecords(){return words.map(w=>({...w,atoms:w.atoms.map(a=>({...a}))}));}
 function presentation(){const config=IMIVocabExport.presentation($('tuPDFStyle').value,$('tuPDFMeaning').checked);config.chineseFont=IMIVocabExport.detectChineseFont(words);config.title=$('inputMaterialName').value||'IMI 華語詞序配對';config.header={date:$('inputDate').value,className:$('inputClassName').value,language:$('inputLanguage').value,teacherName:$('inputTeacherName').value};return config;}
