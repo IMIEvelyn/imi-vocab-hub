@@ -8,6 +8,7 @@
       ttsStr:word.tts,
       speechPlan:IMIVocabData.speechPlan(word),
       native:studentTestMode ? '' : word.meaning,
+      answerTranslation:word.meaning,
       tiles:word.atoms.map(atom=>({
         wordId:word.id,toneCode:String(atom.tone),zh:atom.char,
         py:studentTestMode ? '' : atom.pinyin,

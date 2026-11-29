@@ -42,5 +42,10 @@ initGame=async function(){
 };
 const originalMarquee=updateMarquee;
 updateMarquee=function(){originalMarquee();decorate();};
-window.IMIStudentTypography=Object.freeze({decorate,scale});
+function prepareGreeting(script){
+ root.dataset.imiScript=script;
+ enabled=true;
+ decorate();
+}
+window.IMIStudentTypography=Object.freeze({decorate,scale,prepareGreeting});
 })();

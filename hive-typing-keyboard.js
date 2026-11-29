@@ -6,7 +6,7 @@
     ['ㄅ','ㄉ','ˇ','ˋ','ㄓ','ˊ','˙','ㄚ','ㄞ','ㄢ','ㄦ'],
     ['ㄆ','ㄊ','ㄍ','ㄐ','ㄔ','ㄗ','ㄧ','ㄛ','ㄟ','ㄣ'],
     ['ㄇ','ㄋ','ㄎ','ㄑ','ㄕ','ㄘ','ㄨ','ㄜ','ㄠ','ㄤ'],
-    ['ㄈ','ㄌ','ㄏ','ㄒ','ㄖ','ㄙ','ㄩ','ㄝ','ㄡ','ㄥ','ˉ']
+    ['ㄈ','ㄌ','ㄏ','ㄒ','ㄖ','ㄙ','ㄩ','ㄝ','ㄡ','ㄥ']
   ];
   const pinyinRows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnmüê'].map(row => Array.from(row));
   const accentTones = {'\u0304':1, '\u0301':2, '\u030c':3, '\u0300':4};
@@ -83,7 +83,6 @@
       control.onclick = handler;
       return control;
     };
-    const nativePlaceholder = input.placeholder;
     let mode = 'pinyin';
     const panel = create('div', 'hive-keyboard');
     panel.id = 'hiveInputKeyboard';
@@ -95,7 +94,6 @@
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
       if (!panel.hidden) input.blur();
       input.inputMode = panel.hidden ? 'text' : 'none';
-      input.placeholder = panel.hidden ? nativePlaceholder : '輸入完整詞彙讀音與聲調';
       input.value = '';
       render();
     }, 'hive-control hive-keyboard-toggle');
@@ -132,17 +130,24 @@
         if (!input.readOnly) input.value = Array.from(input.value.trimEnd()).slice(0, -1).join('');
       }));
       panel.replaceChildren(modes);
-      const rows = mode === 'zhuyin' ? zhuyinRows : [...pinyinRows, ['1','2','3','4','5']];
+      const rows = mode === 'zhuyin' ? zhuyinRows : [...pinyinRows, toneMarks];
       for (const symbols of rows) {
         const row = create('div', 'hive-keyboard-row');
         for (const symbol of symbols) {
-          const index = mode === 'zhuyin' ? toneMarks.indexOf(symbol) : /^[1-5]$/u.test(symbol) ? Number(symbol) - 1 : -1;
+          const index = toneMarks.indexOf(symbol);
           const css = index >= 0 ? 'hive-key hive-key-tone' : 'hive-key';
-          const key = button(symbol, () => insert(symbol, index >= 0), css);
-          if (index >= 0) key.setAttribute('aria-label', toneNames[index]);
+          const caption = mode === 'pinyin' && index === 4 ? '輕聲 Neutral tone' : symbol;
+          const key = button(caption, () => insert(mode === 'pinyin' && index >= 0 ? String(index + 1) : symbol, index >= 0), css);
+          if (index >= 0) key.setAttribute('aria-label', caption === symbol ? toneNames[index] : caption);
           row.append(key);
         }
         panel.append(row);
+      }
+      if (mode === 'zhuyin') {
+        const spaceRow = create('div', 'hive-keyboard-row');
+        const space = button('一聲 First tone', () => insert('ˉ', true), 'hive-key hive-key-tone hive-key-space');
+        spaceRow.append(space);
+        panel.append(spaceRow);
       }
     }
     return {get mode() { return panel.hidden ? null : mode; }};

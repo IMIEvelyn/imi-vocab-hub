@@ -90,16 +90,46 @@
     return result;
   }
 
-  function eligibleLanes(lanes, wordId) {
-    const columns = lanes.map((_, column) => column);
-    const minimum = Math.min(...lanes.map(lane => lane.length));
-    const eligible = columns.filter(column => lanes[column].length < Math.max(2, minimum + 1));
-    const separated = eligible.filter(column => {
-      const level = lanes[column].length;
-      return lanes.every((lane, otherColumn) => Math.abs(column - otherColumn) > 1 ||
-        lane.every((tile, otherLevel) => tile.wordId !== wordId || Math.abs(level - otherLevel) > 1));
-    });
-    return separated.length ? separated : eligible;
+  const hexX = ({column, level}) => column * 2 + level % 2;
+  const sameCell = (first, second) => first.column === second.column && first.level === second.level;
+  function dropCells(cards) {
+    const top = cards.reduce((level, card) => Math.max(level, card.level), 0);
+    const supported = [], singleSupport = [];
+    for (let level = 0; level <= top + 1; level++) {
+      for (let column = 0; column < 5 - level % 2; column++) {
+        const cell = {column, level};
+        if (cards.some(card => sameCell(cell, card))) continue;
+        if (!level) {
+          supported.push(cell);
+          continue;
+        }
+        const below = cards.filter(card => card.level === level - 1 && Math.abs(hexX(card) - hexX(cell)) === 1).length;
+        if (below === 2) supported.push(cell);
+        else if (below === 1) singleSupport.push(cell);
+      }
+    }
+    return supported.length ? supported : singleSupport;
+  }
+
+  function nextCell(cards, wordId, openingIndex) {
+    const available = dropCells(cards);
+    const separated = available.filter(cell => cards.every(card => {
+      if (card.wordId !== wordId) return true;
+      const vertical = Math.abs(card.level - cell.level), horizontal = Math.abs(hexX(card) - hexX(cell));
+      return vertical > 1 || horizontal > (vertical === 0 ? 2 : 1);
+    }));
+    const pool = separated.length ? separated : available;
+    if (openingIndex === 0) {
+      const middle = pool.find(cell => cell.level === 0 && cell.column === 2);
+      if (middle) return middle;
+    }
+    if (openingIndex === 3) {
+      const nested = pool.find(cell => cell.level === 1);
+      if (nested) return nested;
+    }
+    const lowest = Math.min(...pool.map(cell => cell.level));
+    const choices = pool.filter(cell => cell.level === lowest);
+    return choices[Math.floor(Math.random() * choices.length)];
   }
 
   function tileElement(card) {
@@ -140,12 +170,16 @@
     const header = node('header', 'hive-header');
     if (config.pairing) addActivityLink(header);
     const controls = node('div', 'hive-header-controls');
-    const tally = node('span', 'hive-tally');
+    const tally = button('');
+    tally.classList.add('hive-tally');
+    tally.setAttribute('aria-label', '小星星助手');
     tally.setAttribute('aria-live', 'polite');
 
     const board = node('section', 'hive-board');
     board.setAttribute('aria-label', '蜂巢盤面');
-    board.append(gardenMascots());
+    const welcomeHost = node('div', 'hive-welcome-host');
+    welcomeHost.hidden = true;
+    board.append(gardenMascots(), welcomeHost);
     const entry = node('section', 'hive-entry');
     const marquee = node('div', 'hive-marquee');
     marquee.setAttribute('aria-label', '教材詞彙');
@@ -153,8 +187,8 @@
     marquee.append(track);
     const form = node('form', 'hive-form');
     const input = node('input', 'hive-input');
-    input.placeholder = '輸入完整詞彙';
-    input.setAttribute('aria-label', '輸入完整詞彙');
+    input.placeholder = '打字 Typing';
+    input.setAttribute('aria-label', '打字 Typing');
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.required = true;
@@ -179,9 +213,15 @@
     function updateMarquee() {
       langButton.setAttribute('aria-pressed', String(transVisible));
 
+      if (!remaining.length) {
+        track.replaceChildren();
+        marquee.hidden = true;
+        return;
+      }
+      marquee.hidden = false;
       const cycle = node('div', 'hive-cycle');
-      for (let repeat = 0; repeat < Math.ceil(8 / vocabulary.length); repeat++) {
-        for (const word of vocabulary) {
+      for (let repeat = 0; repeat < Math.ceil(8 / remaining.length); repeat++) {
+        for (const word of remaining) {
           const item = node('span', 'hive-marquee-item', word.str);
           if (transVisible && word.native) item.append(node('small', '', '(' + word.native + ')'));
           const separator = node('span', 'hive-separator', '✦');
@@ -232,21 +272,43 @@
       star.style.setProperty('--hive-star-top', top + 'px');
       star.style.setProperty('--hive-star-height', height + 'px');
       game.classList.toggle('hive-compact', height < 300);
+      const welcomeScale = Math.min(1, game.clientWidth / 900, board.clientWidth / 800, board.clientHeight / 470);
+      welcomeHost.style.setProperty('--welcome-scale', welcomeScale);
+      welcomeHost.style.height = board.clientHeight / Math.max(welcomeScale, .01) + 'px';
     }
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
     window.addEventListener('resize', resize);
+    new ResizeObserver(resize).observe(board);
     resize();
 
-    const lanes = [[], [], [], [], []];
+    const boardCards = [];
     let remaining, queue, busy, messageTimer, composing = false;
+    let hintTimer, hintUsed = false;
     let playing = false, feedback = null, activeDrop = null, currentDeal;
-    const cardsOnBoard = () => lanes.flat();
-    const settledCards = () => cardsOnBoard().filter(card => card.landed);
-    const positions = () => lanes.forEach((lane, column) => lane.forEach((card, level) => {
-      card.element.style.setProperty('--hive-column', column);
-      card.element.style.setProperty('--hive-level', level);
-    }));
+    const cardsOnBoard = () => [...boardCards];
+    const settledCards = () => boardCards.filter(card => card.landed);
+    function positionCards() {
+      board.style.setProperty('--hive-levels', Math.max(1, ...boardCards.map(card => card.level + 1)));
+      for (const card of boardCards) {
+        card.element.style.setProperty('--hive-column', hexX(card) / 2);
+        card.element.style.setProperty('--hive-level', card.level);
+      }
+    }
+    function settleCards() {
+      const ordered = [...boardCards].sort((first, second) => first.level - second.level || first.column - second.column);
+      const placed = [];
+      for (const card of ordered) {
+        const available = dropCells(placed);
+        const cells = available.filter(cell => cell.level <= card.level);
+        const closest = cells.find(cell => sameCell(cell, card)) || cells.sort((first, second) =>
+          Math.abs(hexX(first) - hexX(card)) - Math.abs(hexX(second) - hexX(card)) ||
+          second.level - first.level)[0] || available[0];
+        Object.assign(card, closest);
+        placed.push(card);
+      }
+      positionCards();
+    }
 
     const interval = [800, 1000, 1500, 2000].includes(config.dropInterval) ? config.dropInterval : 1000;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -257,16 +319,11 @@
       for (const [index, card] of dropped.entries()) {
         if (feedback) await feedback.wait;
         const started = performance.now();
-        const pool = eligibleLanes(lanes, card.wordId);
-        const openingColumn = [0, 2, 4, 0, 3][index];
-        const column = newRound && pool.includes(openingColumn)
-          ? openingColumn : pool[Math.floor(Math.random() * pool.length)];
-        const lane = lanes[column];
+        Object.assign(card, nextCell(boardCards, card.wordId, newRound ? index : -1));
         card.landed = false;
-        lane.push(card);
         card.element = tileElement(card);
-        board.style.setProperty('--hive-levels', Math.max(1, ...lanes.map(group => group.length)));
-        positions();
+        boardCards.push(card);
+        positionCards();
         board.insertBefore(card.element, message);
         if (!reducedMotion.matches) {
           activeDrop = card.element.animate(
@@ -283,10 +340,8 @@
     }
 
     function clearBoard() {
-      for (const lane of lanes) {
-        for (const card of lane) card.element.remove();
-        lane.length = 0;
-      }
+      for (const card of boardCards.splice(0)) card.element.remove();
+      positionCards();
     }
 
     function planDeal(pool, size, opening = false) {
@@ -321,7 +376,36 @@
 
     function tallyStars() {
       tally.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
+      tally.disabled = !playing || !!feedback || stars < 1 || !hintCards().length;
     }
+
+    function hintCards() {
+      const cards = settledCards();
+      for (const word of remaining) {
+        const matched = matchingCards(word, cards);
+        if (matched.length) return matched;
+      }
+      return [];
+    }
+
+    function resetHint() {
+      clearTimeout(hintTimer);
+      tally.classList.remove('star-ready');
+      if (playing && !feedback && stars > 0 && hintCards().length) {
+        hintTimer = setTimeout(() => tally.classList.add('star-ready'), 10000);
+      }
+    }
+
+    tally.onclick = () => {
+      const cards = hintCards();
+      if (tally.disabled || !cards.length) return;
+      stars--;
+      hintUsed = true;
+      board.querySelectorAll('.hive-hinted').forEach(tile => tile.classList.remove('hive-hinted'));
+      cards.forEach(card => card.element.classList.add('hive-hinted'));
+      tallyStars();
+      resetHint();
+    };
 
     function setBusy(value) {
       busy = value;
@@ -332,6 +416,8 @@
     function refreshInput() {
       const cards = settledCards();
       setBusy(!playing || !!feedback || !remaining.some(word => matchingCards(word, cards).length));
+      tallyStars();
+      resetHint();
     }
 
     function startRound() {
@@ -342,6 +428,8 @@
       const opening = planDeal(pool, 5, true);
       queue = opening.cards;
       stars = 0;
+      hintUsed = false;
+      resetHint();
       setBusy(true);
       byId('winModal').style.display = 'none';
       input.value = '';
@@ -350,11 +438,15 @@
       LearningRecord.begin(vocabulary);
       tallyStars();
       updateMarquee();
-      runStartSequence(board, () => {
+      welcomeHost.hidden = false;
+      resize();
+      runStartSequence(welcomeHost, () => {
+        welcomeHost.hidden = true;
         LearningRecord.start();
         playing = true;
         currentDeal = deal(opening.count, true);
       });
+      IMIStudentTypography.prepareGreeting(script);
     }
     byId('restartBtn').onclick = () => {
       if (LearningRecord.canRestart()) startRound();
@@ -439,44 +531,45 @@
       const pausedDrop = interval >= 1500 ? activeDrop : null;
       pausedDrop?.pause();
       feedback = {wait, release, pausedDrop};
+      resetHint();
+      board.querySelectorAll('.hive-hinted').forEach(tile => tile.classList.remove('hive-hinted'));
       setBusy(true);
       input.value = '';
       message.hidden = true;
-      for (const lane of lanes) {
-        for (let index = lane.length - 1; index >= 0; index--) {
-          if (!matched.has(lane[index])) continue;
-          const [card] = lane.splice(index, 1);
-          card.element.classList.add('hive-matched');
-          setTimeout(() => card.element.remove(), 320);
-        }
+      for (const card of matched) {
+        boardCards.splice(boardCards.indexOf(card), 1);
+        card.element.classList.add('hive-matched');
+        setTimeout(() => card.element.remove(), 320);
       }
-      positions();
+      settleCards();
       remaining.splice(remaining.indexOf(word), 1);
-      LearningRecord.completedWord(word, ++stars);
+      updateMarquee();
+      if (!hintUsed) stars++;
+      hintUsed = false;
+      LearningRecord.completedWord(word, stars);
       tallyStars();
       showStar(word, () => afterMatch(matched.size));
     }
 
     function showStar(word, next) {
       const star = byId('bigStarFeedback'), content = byId('bigStarText');
-      const replay = button('🔊'), close = button('×');
+      const replay = button('🔊');
       replay.className = 'replay-audio-btn';
       replay.setAttribute('aria-label', '再聽一次');
-      close.className = 'hive-close-star';
-      close.setAttribute('aria-label', '關閉星星');
       const rescue = node('span', 'hive-audio-rescue', word.str);
       rescue.hidden = true;
       content.replaceChildren(node('div', 'star-text-zh', word.str));
-      if (transVisible && word.native) content.append(node('div', 'star-text-en', word.native));
-      content.append(replay, rescue, close);
+      if (word.answerTranslation) content.append(node('div', 'star-text-en', word.answerTranslation));
+      content.append(replay, rescue);
       star.classList.add('show');
-      let closed = false, audioTimer;
+      let closed = false, audioTimer, closeTimer;
       const earliestNext = performance.now() + 320;
 
       function dismiss(cancelSpeech) {
         if (closed) return;
         closed = true;
         clearTimeout(audioTimer);
+        clearTimeout(closeTimer);
         if (cancelSpeech) window.IMISpeech.stop();
         star.classList.remove('show');
         star.onclick = null;
@@ -492,15 +585,15 @@
       function speak() {
         if (closed) return;
         rescue.hidden = true;
+        clearTimeout(closeTimer);
         clearTimeout(audioTimer);
         audioTimer = setTimeout(() => {
           window.IMISpeech.stop();
           failed();
         }, Math.max(10000, Array.from(word.str).length * 2000));
-        playAudio(word.speechPlan || word.ttsStr || word.str, {end: () => dismiss(false), error: failed});
+        playAudio(word.speechPlan || word.ttsStr || word.str, {end: () => { clearTimeout(audioTimer); closeTimer = setTimeout(() => dismiss(false), 1000); }, error: failed});
       }
       star.onclick = () => dismiss(true);
-      close.onclick = event => { event.stopPropagation(); dismiss(true); };
       replay.onclick = event => { event.stopPropagation(); speak(); };
       speak();
     }
