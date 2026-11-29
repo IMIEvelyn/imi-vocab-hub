@@ -25,27 +25,29 @@ function decorate(){
 }
 function schedule(){if(pending||!enabled)return;pending=true;queueMicrotask(()=>{pending=false;decorate();});}
 new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true});
-function status(message,retry){let box=document.getElementById('imiFontStatus');if(!box){box=document.createElement('div');box.id='imiFontStatus';box.setAttribute('role','status');document.body.append(box);}box.replaceChildren(document.createTextNode(message));box.hidden=!message;if(retry){const button=document.createElement('button');button.textContent='重試 Retry';button.onclick=retry;box.append(button);}}
 async function load(script){
  const name=script==='simplified'?'IMIPDFSimplified':'IMIPDFTraditional';
  if(!cache.has(name)){const task=(async()=>{let timer;try{await Promise.race([document.fonts.load('400 64px '+name,'晚安準備好了嗎課老師学'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),20000);})]).then(faces=>{if(!faces.length)throw Error('unregistered');});}finally{clearTimeout(timer);}})();cache.set(name,task);task.catch(()=>cache.delete(name));}
  return cache.get(name);
 }
+function prepareGreeting(script){
+ const token=++epoch;
+ enabled=false;
+ root.dataset.imiScript=script;
+ return load(script).then(()=>{
+  if(token!==epoch)return;
+  enabled=true;
+  decorate();
+ }).catch(()=>{ /* Keep the system font when the custom font is unavailable. */ });
+}
 const originalInit=initGame;
-initGame=async function(){
- const token=++epoch;enabled=false;root.classList.add('imi-font-waiting');status('準備中… Preparing…');
- try{
-  const script=IMIVocabExport.detectChineseFont(validWords.map(w=>({word:w.str})));
-  await load(script);if(token!==epoch)return;
-  root.dataset.imiScript=script;enabled=true;decorate();originalInit();decorate();adjustScale();status('');root.classList.remove('imi-font-waiting');
- }catch(error){if(token!==epoch)return;status('中文字體未能載入，請檢查網路後重試。Font unavailable.',()=>initGame());console.error('Student Chinese font unavailable',error);}
+initGame=function(){
+ const script=IMIChineseFont.detect(validWords.map(w=>({word:w.str})));
+ const fontReady=prepareGreeting(script);
+ originalInit();
+ return fontReady;
 };
 const originalMarquee=updateMarquee;
 updateMarquee=function(){originalMarquee();decorate();};
-function prepareGreeting(script){
- root.dataset.imiScript=script;
- enabled=true;
- decorate();
-}
 window.IMIStudentTypography=Object.freeze({decorate,scale,prepareGreeting});
 })();

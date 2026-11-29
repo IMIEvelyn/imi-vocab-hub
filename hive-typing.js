@@ -165,7 +165,7 @@
 
     const game = node('main', 'hive-game');
     game.setAttribute('aria-label', '打字練習');
-    const script = IMIVocabExport.detectChineseFont(vocabulary.map(word => ({word: word.str})));
+    const script = IMIChineseFont.detect(vocabulary.map(word => ({word: word.str})));
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');
     if (config.pairing) addActivityLink(header);
@@ -290,9 +290,14 @@
     const settledCards = () => boardCards.filter(card => card.landed);
     function positionCards() {
       board.style.setProperty('--hive-levels', Math.max(1, ...boardCards.map(card => card.level + 1)));
+      const occupied = new Set(settledCards().map(card => `${card.level}:${hexX(card)}`));
       for (const card of boardCards) {
-        card.element.style.setProperty('--hive-column', hexX(card) / 2);
+        const x = hexX(card);
+        const levelBelow = card.level - 1;
+        card.element.style.setProperty('--hive-column', x / 2);
         card.element.style.setProperty('--hive-level', card.level);
+        card.element.classList.toggle('hive-contact-left', card.landed && occupied.has(`${levelBelow}:${x - 1}`));
+        card.element.classList.toggle('hive-contact-right', card.landed && occupied.has(`${levelBelow}:${x + 1}`));
       }
     }
     function settleCards() {
@@ -334,6 +339,7 @@
           activeDrop = null;
         }
         card.landed = true;
+        positionCards();
         refreshInput();
         if (index + 1 < dropped.length) await delay(Math.max(0, interval - (performance.now() - started)));
       }
@@ -446,7 +452,7 @@
         playing = true;
         currentDeal = deal(opening.count, true);
       });
-      IMIStudentTypography.prepareGreeting(script);
+      window.IMIStudentTypography?.prepareGreeting(script);
     }
     byId('restartBtn').onclick = () => {
       if (LearningRecord.canRestart()) startRound();

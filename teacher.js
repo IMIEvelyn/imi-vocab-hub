@@ -247,7 +247,15 @@ function makeActivitySettings(){
   const typing=field(typingRow,'tuTyping','打字練習');
   pair.type=typing.type='checkbox';
   pair.checked=true;
-  activities.append(pairRow,typingRow);
+  const listeningRow=el('div',undefined,'tu-activity-row tu-activity-pending');
+  const listening=field(listeningRow,'tuListening','聽音辨字');
+  listening.type='checkbox';
+  listening.disabled=true;
+  listening.setAttribute('aria-describedby','tuListeningStatus');
+  const listeningStatus=el('span','籌備中','tu-activity-status');
+  listeningStatus.id='tuListeningStatus';
+  listeningRow.append(listeningStatus);
+  activities.append(pairRow,typingRow,listeningRow);
 
   const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
   const speed=field(speedSettings,'tuTypingSpeed','掉卡速度','select');
@@ -322,6 +330,5 @@ function checkPDF(config){IMIVocabExport.validateGlyphs(pdfRecords(),config);for
 function schedulePDF(){pdfSerial++;if($('tuPDFFallback'))$('tuPDFFallback').hidden=true;if($('tuPDFPanel')?.hidden||pdfBusy)return;clearTimeout(previewTimer);previewTimer=setTimeout(renderPDF,200);}
 async function renderPDF(){if(pdfBusy)return;const serial=++pdfSerial;const host=$('tuPDFPages');host.replaceChildren();if(!words.length){$('tuPDFStatus').textContent='請先匯入有效詞彙';return;}try{const config=presentation();checkPDF(config);$('tuPDFStatus').textContent='正在製作預覽…';await IMIVocabExport.loadFonts(config);if(serial!==pdfSerial)return;const records=pdfRecords(),canvas=el('canvas'),ctx=canvas.getContext('2d'),kind=$('tuPDFKind').value,plans=IMIVocabExport.plan(records,ctx,config).filter(x=>kind==='both'||x.type===kind);for(let i=0;i<plans.length;i++){if(serial!==pdfSerial)return;const c=el('canvas');c.className='tu-pdfpage';c.setAttribute('role','img');c.setAttribute('aria-label','PDF第'+(i+1)+'頁預覽');IMIVocabExport.render(plans[i],c,i,plans.length);host.append(c);await new Promise(r=>setTimeout(r,0));}$('tuPDFStatus').textContent=plans.length+'頁 · '+words.length+'組詞彙'+(IMIVocabExport.fontNotice()?' · '+IMIVocabExport.fontNotice():'');}catch(e){if(serial===pdfSerial){host.replaceChildren();$('tuPDFStatus').textContent=e.message;}}}
 async function downloadPDF(){if(pdfBusy)return;let downloadEpoch;try{valid();const config=presentation();checkPDF(config);if(words.some(w=>!state(w))&&!confirm('尚有未確認詞彙，仍要下載目前標音的PDF？'))return;const records=pdfRecords(),kind=$('tuPDFKind').value;pdfBusy=true;pdfSerial++;downloadEpoch=pdfSerial;clearTimeout(previewTimer);$('tuDownloadPDF').disabled=true;await IMIVocabExport.loadFonts(config);const result=await IMIVocabExport.build(records,{presentation:config,type:kind==='both'?null:kind,onProgress:(n,total)=>$('tuPDFStatus').textContent='製作 '+n+'/'+total+'頁…',yieldPage:()=>new Promise(r=>setTimeout(r,0))});const url=URL.createObjectURL(new Blob([result.bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=IMIVocabExport.downloadFilename(config,kind);if(pdfURL)URL.revokeObjectURL(pdfURL);pdfURL=url;const fallback=$('tuPDFFallback');fallback.href=url;fallback.download=a.download;fallback.hidden=false;document.body.append(a);a.click();a.remove();$('tuPDFStatus').textContent='已製作 '+result.pages+'頁；若未自動下載，可點儲存 PDF。'+(IMIVocabExport.fontNotice()?' '+IMIVocabExport.fontNotice():'');}catch(e){$('tuPDFStatus').textContent=e.message;}finally{pdfBusy=false;$('tuDownloadPDF').disabled=false;if(downloadEpoch!==undefined&&pdfSerial!==downloadEpoch)schedulePDF();}}
-const oldLoad=window.onload;window.onload=function(){oldLoad?.();if(!URL_DATA)mount();};
-window.IMITeacher={getWords:()=>structuredClone(words),scan,reverseZhuyin,renderPDF};
+window.IMITeacher={mount,getWords:()=>structuredClone(words),scan,reverseZhuyin,renderPDF};
 })();
