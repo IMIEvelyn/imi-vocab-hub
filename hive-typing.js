@@ -298,8 +298,6 @@
     game.append(header, material, board, entry);
     document.body.append(game);
     syncAnnotationVisibility();
-    LearningRecord.attachPreviousButton();
-    controls.prepend(byId('previousResultBtn'));
 
     const viewport = window.visualViewport;
     function resize() {
@@ -324,7 +322,7 @@
     const boardCards = [];
     let remaining, queue, busy, messageTimer, composing = false;
     let hintTimer, hintUsed = false;
-    let playing = false, feedback = false, historyOpen = false, activeDrop = null;
+    let playing = false, feedback = false, activeDrop = null;
     let studentName = '';
     let dropTimer, dropDueAt, waitToDrop, dropCount;
     const settledCards = () => boardCards.filter(card => card.landed);
@@ -354,7 +352,7 @@
       positionCards();
     }
 
-    const interval = [800, 1000, 1500, 2000].includes(config.dropInterval) ? config.dropInterval : 1000;
+    const interval = [800, 1000, 1500, 2000, 2500].includes(config.dropInterval) ? config.dropInterval : 1000;
     const slideDuration = 1500;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -378,7 +376,7 @@
     }
 
     function scheduleDrop() {
-      if (!playing || feedback || historyOpen || activeDrop || dropTimer || !queue.length) return;
+      if (!playing || feedback || activeDrop || dropTimer || !queue.length) return;
       dropDueAt = performance.now() + waitToDrop;
       dropTimer = setTimeout(() => {
         dropTimer = null;
@@ -447,7 +445,7 @@
 
     function tallyStars() {
       tallyText.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
-      tally.disabled = !playing || feedback || historyOpen || stars < 1 || !hintCards().length;
+      tally.disabled = !playing || feedback || stars < 1 || !hintCards().length;
     }
 
     function hintCards() {
@@ -498,7 +496,7 @@
     }
 
     function refreshInput() {
-      setBusy(!playing || feedback || historyOpen);
+      setBusy(!playing || feedback);
       tallyStars();
       syncHint();
     }
@@ -511,7 +509,6 @@
       dropCount = 0;
       waitToDrop = 0;
       feedback = false;
-      historyOpen = false;
       composing = false;
       stars = 0;
       hintUsed = false;
@@ -547,16 +544,6 @@
       startRound(result.incomplete === true);
     };
 
-    window.addEventListener('imi:previous-result', event => {
-      historyOpen = event.detail;
-      if (historyOpen) pauseDrops();
-      else {
-        if (!feedback) activeDrop?.animation.play();
-        scheduleDrop();
-      }
-      refreshInput();
-    });
-
     function afterMatch() {
       feedback = false;
       if (!remaining.length) {
@@ -566,7 +553,7 @@
         triggerWin();
         return;
       }
-      if (!historyOpen) activeDrop?.animation.play();
+      activeDrop?.animation.play();
       refreshInput();
       scheduleDrop();
     }

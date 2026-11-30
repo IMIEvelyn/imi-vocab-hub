@@ -260,7 +260,7 @@ function makeActivitySettings(){
   const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
   const speed=field(speedSettings,'tuTypingSpeed','掉卡間隔（落定後）','select');
   speed.className='styled-select';
-  for(const [label,values] of [['慢速',[['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
+  for(const [label,values] of [['慢速',[['2500','2.5 秒'],['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
     const group=el('optgroup');
     group.label=label;
     for(const [value,description] of values){
