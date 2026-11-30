@@ -44,7 +44,7 @@
     return syllables.join(' ');
   }
 
-  function readingsByGroup(raw) {
+  function readingsByGroup(raw, completeMissing) {
     const byZhuyin = new Map(), byPinyin = new Map();
     for (const {py, zh} of [...IMIPhonetic.syllables, ...standalone]) {
       const bare = pinyinBase(py);
@@ -56,8 +56,11 @@
     const only = values => values?.size === 1 ? values.values().next().value : '';
     return new Map(IMIVocabData.parse(raw).map(word => {
       const py = [], zh = [];
-      for (const atom of word.atoms) {
-        const importedPinyin = pinyinBase(atom.pinyin);
+      const fallback = completeMissing && word.atoms.some(atom => !atom.pinyin && !atom.zhuyin)
+        ? completeMissing(word.word)
+        : [];
+      for (const [index, atom] of word.atoms.entries()) {
+        const importedPinyin = pinyinBase(atom.pinyin || (!atom.zhuyin && fallback[index]) || '');
         const pinyin = importedPinyin || only(byZhuyin.get(atom.zhuyin));
         const zhuyin = atom.zhuyin || only(byPinyin.get(importedPinyin));
         py.push(pinyin && /^[a-züê]+$/u.test(pinyin) ? pinyin + atom.tone : '');
@@ -65,12 +68,20 @@
       }
       return [word.id, {
         pinyin: py.every(Boolean) ? py.join(' ') : null,
-        zhuyin: zh.every(Boolean) ? zh.join(' ') : null
+        zhuyin: zh.every(Boolean) ? zh.join(' ') : null,
+        characters: word.atoms.map(({char}, index) => ({char, pinyin: py[index], zhuyin: zh[index]}))
       }];
     }));
   }
 
-  function mount(input, form, entry) {
+  function pinyinForZhuyin(reading) {
+    const syllable = reading.slice(0, -1), tone = reading.at(-1);
+    return [...IMIPhonetic.syllables, ...standalone]
+      .filter(({zh}) => zh === syllable)
+      .map(({py}) => pinyinBase(py) + tone);
+  }
+
+  function mount(input, form, entry, {findCharacters} = {}) {
     const create = (tag, css, label) => {
       const element = document.createElement(tag);
       if (css) element.className = css;
@@ -83,7 +94,7 @@
       control.onclick = handler;
       return control;
     };
-    let mode = 'pinyin';
+    let mode = 'pinyin', reading = '';
     function setValue(value) {
       if (input.value === value) return;
       input.value = value;
@@ -95,14 +106,18 @@
     panel.hidden = true;
     panel.setAttribute('role', 'group');
     panel.setAttribute('aria-label', '拼音與注音鍵盤');
-    const toggle = button('⌨', () => {
-      panel.hidden = !panel.hidden;
+    const choices = create('div', 'hive-answer-candidates');
+    choices.hidden = true;
+    function setOpen(open) {
+      panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
       input.inputMode = panel.hidden ? 'text' : 'none';
       if (!panel.hidden) input.blur();
-      setValue('');
+      if (findCharacters) reading = '';
+      else setValue('');
       render();
-    }, 'hive-control hive-keyboard-toggle');
+    }
+    const toggle = button('⌨', () => setOpen(panel.hidden), 'hive-control hive-keyboard-toggle');
     toggle.setAttribute('aria-label', '站內鍵盤 Keyboard');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', panel.id);
@@ -115,6 +130,12 @@
 
     function insert(character, tone = false) {
       if (input.readOnly) return;
+      if (findCharacters) {
+        if (tone && !reading) return;
+        reading = reading.replace(/[1-5ˉˊˇˋ˙]$/u, '') + character;
+        renderChoices();
+        return;
+      }
       if (!tone) {
         setValue(input.value + character);
         return;
@@ -124,11 +145,39 @@
       setValue(input.value + character + ' ');
     }
 
+    function renderChoices() {
+      choices.hidden = !reading;
+      choices.replaceChildren();
+      if (!reading) return;
+      const parsed = parseReading(reading, mode);
+      const caption = mode === 'pinyin' && parsed
+        ? IMIVocabData.tonePinyin(parsed.slice(0, -1), Number(parsed.at(-1)))
+        : reading;
+      const label = create('span', 'hive-candidate-reading', caption);
+      label.setAttribute('role', 'status');
+      choices.append(label);
+      if (!parsed) return;
+      const characters = findCharacters(mode, parsed);
+      if (!characters.length) choices.append(create('span', 'hive-candidate-reading', '沒有候選字 · No matches'));
+      for (const character of characters) {
+        choices.append(button(character, event => {
+          if (input.readOnly) return;
+          reading = '';
+          setValue(input.value + character);
+          renderChoices();
+          if (event.detail === 0) panel.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
+        }, 'hive-control hive-candidate-character'));
+      }
+    }
+
     function render() {
       const modes = create('div', 'hive-keyboard-modes');
       for (const [value, title] of [['pinyin', '拼音 Pinyin'], ['zhuyin', '注音 Zhuyin']]) {
         const control = button(title, event => {
-          if (mode !== value) setValue('');
+          if (mode !== value) {
+            if (findCharacters) reading = '';
+            else setValue('');
+          }
           mode = value;
           render();
           if (event.detail === 0) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -137,11 +186,19 @@
         modes.append(control);
       }
       const remove = button('⌫', () => {
-        if (!input.readOnly) setValue(Array.from(input.value.trimEnd()).slice(0, -1).join(''));
+        if (input.readOnly) return;
+        if (reading) {
+          reading = Array.from(reading).slice(0, -1).join('');
+          renderChoices();
+        } else setValue(Array.from(input.value.trimEnd()).slice(0, -1).join(''));
       }, 'hive-control hive-key-delete');
       remove.setAttribute('aria-label', '刪除 Delete');
       modes.append(remove);
       panel.replaceChildren(modes);
+      if (findCharacters) {
+        panel.prepend(choices);
+        renderChoices();
+      }
       const rows = mode === 'zhuyin' ? zhuyinRows : [...pinyinRows, toneMarks];
       for (const symbols of rows) {
         const row = create('div', 'hive-keyboard-row');
@@ -162,8 +219,13 @@
         panel.append(spaceRow);
       }
     }
-    return {get mode() { return panel.hidden ? null : mode; }};
+    return {
+      toggle,
+      close: () => { if (!panel.hidden) setOpen(false); },
+      get hasDraft() { return Boolean(reading); },
+      get mode() { return panel.hidden ? null : mode; }
+    };
   }
 
-  window.IMIHiveKeyboard = Object.freeze({mount, parseReading, readingsByGroup});
+  window.IMIHiveKeyboard = Object.freeze({mount, parseReading, readingsByGroup, pinyinForZhuyin});
 })();

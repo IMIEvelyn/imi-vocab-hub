@@ -41,10 +41,37 @@
 .listen-capacity::after { position: absolute; inset: 1px; border-radius: inherit; background: repeating-linear-gradient(to right, transparent 0 calc(20% - 1px), #fff4db calc(20% - 1px) 20%); content: ''; }
 .listen-time-bar { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--hive-honey-light),var(--hive-honey-deep)); }
 .listen-clock { color: #553921; font: 700 .85rem/1.1 system-ui,sans-serif; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: end; }
-.hive-game .listen-form { grid-template-columns: auto minmax(0, 1fr) auto; }
-.listen-form > button:first-child { min-width: 44px; padding-inline: 8px; background: #fff3d1; }
-.listen-first { animation: listen-speaker 1.6s ease-in-out infinite alternate; }
-@keyframes listen-speaker { to { box-shadow: 0 0 0 3px #f6ca64; } }
+.hive-game .listen-form { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.listen-form .listen-speaker { position: relative; min-width: 44px; padding-inline: 8px; background: #fff3d1; }
+.listen-first { box-shadow: 0 0 0 2px #ba7a25; animation: listen-speaker 1.4s ease-in-out infinite alternate; }
+.listen-speaker .finger-guide { inset: auto auto calc(100% - 5px) 50%; width: 36px; height: 36px; margin-left: -10px; rotate: 180deg; transition: none; }
+.listen-first .finger-guide { opacity: 1; animation: finger-bounce .65s ease-in-out infinite alternate; }
+@keyframes listen-speaker { to { box-shadow: 0 0 0 4px #f6ca64; background: #ffe39c; } }
+.listen-review {
+  position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px; padding: clamp(8px, 2vw, 18px); background: #fcf3e1; text-align: center;
+}
+.listen-review-heading { margin: 0; color: #493d2e; font-size: clamp(15px, 4vw, 21px); }
+.listen-review-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  grid-auto-rows: minmax(min-content, auto); align-content: start; gap: 8px;
+  margin: 0; padding: 2px; min-height: 0; overflow: auto; overscroll-behavior: contain; list-style: none;
+}
+.listen-review-card { display: grid; align-content: center; gap: 2px; padding: 7px; border: 1px solid #decca9; border-radius: 10px; background: #fffdf7; overflow-wrap: anywhere; }
+.listen-review-term { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 3px; }
+.listen-review-card .review-unit { gap: 2px; min-height: 0; padding: 3px 0; }
+.listen-review-card .review-hz { font-size: clamp(23px, 5vw, 32px); }
+.listen-review-card .review-annotation { min-width: 0; padding-right: 8px; font-size: .72rem; }
+.listen-review-card .review-tone { font-size: .7rem; }
+.listen-review-card .review-tone.light { right: 8px; top: -8px; }
+.listen-review-pinyin { color: #4f4234; font-size: .86rem; }
+.listen-review-foreign { color: #326c43; font-size: .86rem; }
+.listen-review > .hive-control { justify-self: center; min-height: 44px; background: #f2cc73; }
+.listen-entry .hive-answer-candidates {
+  justify-content: flex-start; align-items: center; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 2px;
+}
+.hive-candidate-reading { flex: none; padding: 0 5px; color: #fff8e9; font-size: .9rem; }
+.hive-control.hive-candidate-character { flex: 0 0 auto; min-width: 38px; min-height: 34px; padding: 3px 5px; border-radius: 7px; font-size: 1.1rem; }
 .listen-message { margin: 0; color: #75461e; font-size: .9rem; }
 .listen-welcome { pointer-events: none; }
 .hive-awaiting-name .listen-board .listen-scroll { visibility: hidden; }
@@ -54,5 +81,5 @@
   .hive-picker-three [href*="activity=listening"] { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .listen-open .listen-face, .listen-first { animation: none; }
+  .listen-open .listen-face, .listen-first, .listen-first .finger-guide { animation: none; }
 }

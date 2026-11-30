@@ -22,7 +22,7 @@ body.imi-teacher{padding:20px;background-color:#fff8ee;color:#30303d;align-items
 .imi-teacher .tu-activity-settings{min-width:0;margin:0 0 12px;padding:10px;border:1px solid #e3dbe8;border-radius:10px}
 .imi-teacher .tu-activity-settings legend{padding:0 4px;font-size:.88rem;font-weight:700}
 .imi-teacher .tu-activity-settings label{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;cursor:pointer}
-.imi-teacher .tu-activity-settings input{order:-1;width:16px;height:16px;margin:0;accent-color:#746181}
+.imi-teacher .tu-activity-settings input[type="checkbox"]{order:-1;width:16px;height:16px;margin:0;accent-color:#746181}
 .imi-teacher button.tu-button,.imi-teacher a.tu-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d7ccdf;border-radius:10px;padding:9px 12px;background:#fff;color:#51445e;font:15px/1.4 inherit;min-height:44px;cursor:pointer;text-decoration:none}
 .imi-teacher button.tu-primary{background:#786582;color:#fff;border-color:#786582}
 .imi-teacher button:disabled{opacity:.5;cursor:not-allowed}
@@ -172,3 +172,5 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-listening-time label{display:block}
 .imi-teacher .tu-listening-presets{margin-top:6px;gap:4px}
 .imi-teacher .tu-listening-presets button{padding:5px 9px}
+
+.imi-teacher .tu-listening-presets button[aria-pressed=true]{background:#786582;color:#fff;border-color:#786582}

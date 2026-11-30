@@ -353,10 +353,12 @@ function makeActivitySettings(){
   duration.placeholder='不限時';
   const presets=el('div',undefined,'tu-row tu-listening-presets');
   for(const [value,label] of [['','不限時'],['3','3 分鐘'],['5','5 分鐘'],['10','10 分鐘']]){
-    presets.append(button(label,()=>{
+    const preset=button(label,()=>{
       duration.value=value;
       duration.dispatchEvent(new Event('input',{bubbles:true}));
-    }));
+    });
+    preset.dataset.minutes=value;
+    presets.append(preset);
   }
   timerSettings.append(presets);
   timerSettings.hidden=true;
@@ -387,7 +389,20 @@ function makeActivitySettings(){
     timerSettings.hidden=!listening.checked;
     stale();
   });
-  duration.addEventListener('input',stale);
+  function syncPresets(){
+    for(const preset of presets.children){
+      const value=preset.dataset.minutes;
+      const selected=!duration.validity.badInput && (value===''
+        ? duration.value===''
+        : duration.valueAsNumber===Number(value));
+      preset.setAttribute('aria-pressed',String(selected));
+    }
+  }
+  duration.addEventListener('input',()=>{
+    syncPresets();
+    stale();
+  });
+  syncPresets();
   return activities;
 }
 function activitySettings(){

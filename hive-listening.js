@@ -13,6 +13,43 @@
       minutes * 60000 >= 1 && Number.isSafeInteger(Math.round(minutes * 60000));
   }
 
+  function prepareWords(raw) {
+    const fallback = window.pinyinPro && (word => window.pinyinPro.pinyin(word, {type:'array',toneType:'none'}));
+    const readings = IMIHiveKeyboard.readingsByGroup(raw, fallback);
+    const answers = new Set();
+    const words = [];
+    for (const word of IMIStudentVocabulary.read(raw)) {
+      if (!word.tiles.length) continue;
+      const pronunciation = readings.get(word.tiles[0].wordId);
+      const answer = word.str.normalize();
+      const cue = pronunciation.zhuyin || pronunciation.pinyin || JSON.stringify(word.speechPlan);
+      const identity = JSON.stringify([cue,answer]);
+      if (answers.has(identity)) continue;
+      answers.add(identity);
+      words.push({...word,answer,cue,characters:pronunciation.characters});
+    }
+    return words;
+  }
+
+  function candidateFinder(words) {
+    const index = {pinyin:new Map(),zhuyin:new Map()};
+    for (const word of words) {
+      for (const {char,pinyin,zhuyin} of word.characters) {
+        for (const [mode,reading] of [['pinyin',pinyin],['zhuyin',zhuyin]]) {
+          if (!reading) continue;
+          if (!index[mode].has(reading)) index[mode].set(reading,new Set());
+          index[mode].get(reading).add(char);
+        }
+      }
+    }
+    return (mode,reading) => {
+      const lesson = [...(index[mode].get(reading) || [])];
+      const pronunciations = mode==='pinyin' ? [reading] : IMIHiveKeyboard.pinyinForZhuyin(reading);
+      const common = new Set(pronunciations.flatMap(value=>[...(window.IMIListeningHomophones?.get(value) || '')]));
+      return lesson.concat([...common].filter(char=>!lesson.includes(char)).slice(0,2));
+    };
+  }
+
   // Row ends share an edge across both stagger directions.
   function arrange(words) {
     const count = words.reduce((sum, word) => sum + word.tiles.length, 0);
@@ -78,7 +115,7 @@
   function mount(data, ui, hasBack) {
     const {node,button,materialCard,addActivityLink,requireStudentName} = ui;
     const byId = id => document.getElementById(id);
-    const words = IMIStudentVocabulary.read(data.vText).filter(word => word.tiles.length);
+    const words = prepareWords(data.vText);
     if (!words.length) throw Error('找不到可使用的詞彙。');
     const duration = validDuration(data.listening.durationMinutes) ? Math.round(data.listening.durationMinutes * 60000) : 0;
     const layout = arrange(words);
@@ -134,13 +171,25 @@
     landscape.append(canvas);
     scroller.append(landscape);
     const welcome = node('div', 'hive-welcome-host listen-welcome');
-    board.append(scroller,welcome);
+    const review = node('section','listen-review');
+    const reviewHeading = node('h2','listen-review-heading','複習字卡 · Review');
+    reviewHeading.id = 'listenReviewHeading';
+    reviewHeading.tabIndex = -1;
+    review.setAttribute('aria-labelledby',reviewHeading.id);
+    const reviewCards = node('ul','listen-review-cards');
+    const begin = button('✓ 開始 Start');
+    review.append(reviewHeading,reviewCards,begin);
+    review.hidden = true;
+    board.append(scroller,welcome,review);
     const play = node('section', 'listen-play');
     play.append(header,material,timer,board);
 
     const entry = node('section','hive-entry listen-entry');
     const form = node('form','hive-form listen-form');
     const speaker = button('🔊');
+    const speakerFinger = finger.cloneNode(true);
+    speaker.classList.add('listen-speaker');
+    speaker.append(speakerFinger);
     speaker.setAttribute('aria-label','播放／重聽 · Listen');
     const input = node('input','hive-input');
     input.placeholder = '打字 Typing';
@@ -157,6 +206,31 @@
     entry.append(form,message);
     game.append(play,entry);
     document.body.append(game);
+    const keyboard = IMIHiveKeyboard.mount(input,form,entry,{findCharacters:candidateFinder(words)});
+
+    const reviewList = document.createDocumentFragment();
+    for (const word of words) {
+      const card = node('li','listen-review-card');
+      const term = node('div','listen-review-term');
+      for (const tile of word.tiles) {
+        const unit = node('span','review-unit');
+        unit.append(node('span','review-hz',tile.zh));
+        if (zhuyinVisible && tile.zy.length) {
+          const annotation = node('span','review-annotation');
+          const symbols = node('span','review-symbols');
+          symbols.append(...tile.zy.map(symbol=>node('span','',symbol)));
+          annotation.append(symbols);
+          if (tile.tone) annotation.append(node('span','review-tone'+(tile.tone==='˙'?' light':''),tile.tone));
+          unit.append(annotation);
+        }
+        term.append(unit);
+      }
+      const pinyin = pinyinVisible ? word.tiles.map(tile=>tile.py).filter(Boolean).join(' ') : '';
+      if (pinyin) card.append(node('div','listen-review-pinyin',pinyin));
+      card.append(term);
+      if (transVisible && word.native) card.append(node('div','listen-review-foreign',word.native));
+      reviewList.append(card);
+    }
 
     const groups = layout.groups.map(group => group.map(card => {
       const element = node('span', 'listen-tile');
@@ -173,15 +247,17 @@
 
     let phase='ready', studentName='', index=0, states=[], starsEarned=0, usedHint=false, hinted=false, rescued=false;
     let scene, picture, composing=false, audioGuard, speechSerial=0, hintTimer;
-    let remaining=duration, deadline=null, ticker;
+    let remaining=duration, deadline=null, ticker, audioStarted=false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const delay = milliseconds => new Promise(resolve => setTimeout(resolve,reduced.matches ? 0 : milliseconds));
 
     function viewport() {
       const visual = window.visualViewport;
       if (visual && Math.abs(visual.scale - 1) > .02) return;
-      game.style.setProperty('--hive-height', (visual?.height ?? innerHeight) + 'px');
+      const height=visual?.height ?? innerHeight;
+      game.style.setProperty('--hive-height',height + 'px');
       game.style.setProperty('--hive-top', (visual?.offsetTop ?? 0) + 'px');
+      game.classList.toggle('hive-compact',height<500);
     }
     viewport();
     window.visualViewport?.addEventListener('resize',viewport);
@@ -191,13 +267,14 @@
       const scale=Math.min(1,board.clientWidth / 800,board.clientHeight / 470);
       welcome.style.setProperty('--welcome-scale',scale);
       welcome.style.height = board.clientHeight / Math.max(scale,.01) + 'px';
-      if (phase==='first' || phase==='answer') centerGroup();
+      if (phase==='first' || phase==='prompt' || phase==='answer') centerGroup();
     }).observe(board);
 
     function refresh() {
       input.readOnly = phase !== 'answer';
       submit.disabled = phase !== 'answer';
-      speaker.disabled = phase !== 'first' && phase !== 'answer';
+      keyboard.toggle.disabled = phase !== 'answer';
+      speaker.disabled = phase !== 'first' && phase !== 'prompt' && phase !== 'answer';
       speaker.classList.toggle('listen-first', phase === 'first');
       hint.disabled = phase !== 'answer' || hinted || starsEarned < 1;
       tally.textContent = '⭐ ' + starsEarned + ' / ' + words.length;
@@ -239,41 +316,66 @@
       window.IMISpeech.stop();
     }
     function speak() {
-      if (phase!=='first' && phase!=='answer') return;
-      if (phase==='first') LearningRecord.start();
-      phase='answer';
+      if (phase!=='first' && phase!=='prompt' && phase!=='answer') return;
+      if (phase==='first') phase='prompt';
       show('');
       refresh();
-      runTime();
-      if (phase!=='answer') return;
+      const word=words[index];
       const token=++speechSerial;
       clearTimeout(audioGuard);
+      const current=()=>token===speechSerial && (phase==='prompt' || phase==='answer');
+      const onStart=()=>{
+        if (!current()) return;
+        audioStarted=true;
+        LearningRecord.start();
+        phase='answer';
+        refresh();
+        runTime();
+      };
       const onError=()=>{
-        if(token!==speechSerial || phase!=='answer') return;
+        if (!current()) return;
         clearTimeout(audioGuard);
         rescued=true;
-        show('🔊 '+words[index].str);
+        phase='answer';
+        refresh();
+        if (audioStarted) runTime();
+        if (phase==='answer') show('🔊 '+word.str);
       };
       audioGuard=setTimeout(()=>{
         window.IMISpeech.stop();
         onError();
-      },Math.max(10000,Array.from(words[index].str).length*2000));
-      const word=words[index];
+      },Math.max(10000,Array.from(word.str).length*2000));
       try {
         playAudio(word.speechPlan || word.ttsStr || word.str,{
-          end:()=>{if(token===speechSerial) clearTimeout(audioGuard);},
+          start:onStart,
+          end:()=>{
+            if (!current()) return;
+            clearTimeout(audioGuard);
+            if (phase==='prompt') onStart();
+          },
           error:onError
         });
       } catch { onError(); }
     }
     speaker.onclick=speak;
 
-    function focusGroup() {
-      for (const {element} of groups[index]) element.classList.add('listen-active');
-      centerGroup();
+    begin.onclick=()=>{
+      if (phase!=='review') return;
+      review.hidden=true;
+      reviewCards.replaceChildren();
+      scroller.hidden=false;
+      phase='first';
+      focusGroup();
+      refresh();
+      speaker.focus({preventScroll:true});
+    };
+
+    function focusGroup(groupIndex=index) {
+      for (const {element} of groups[groupIndex]) element.classList.add('listen-active');
+      centerGroup(groupIndex);
     }
-    function centerGroup() {
-      const active=groups[index];
+    function centerGroup(groupIndex=index) {
+      const active=groups[groupIndex];
       const first=active[0].element;
       const left=Math.min(...active.map(({element})=>element.offsetLeft));
       const right=Math.max(...active.map(({element})=>element.offsetLeft+element.offsetWidth));
@@ -306,8 +408,9 @@
       index=0;
       states=[];
       starsEarned=0;
-      usedHint=hinted=rescued=composing=false;
+      usedHint=hinted=rescued=composing=audioStarted=false;
       stars=0;
+      keyboard.close();
       input.value='';
       show('');
       renderTime();
@@ -327,9 +430,13 @@
       welcome.hidden=false;
       runStartSequence(welcome,()=>{
         welcome.hidden=true;
-        phase='first';
-        focusGroup();
+        phase='review';
+        scroller.hidden=true;
+        reviewCards.append(reviewList.cloneNode(true));
+        reviewCards.scrollTop=0;
+        review.hidden=false;
         refresh();
+        reviewHeading.focus({preventScroll:true});
       },{skipGreeting:previous?.incomplete===true});
     }
     byId('restartBtn').onclick=()=>{
@@ -375,8 +482,13 @@
       if(phase!=='answer' || composing) return;
       updateTime();
       if(phase!=='answer') return;
-      const word=words[index];
-      if(input.value.trim().normalize()!==word.str.normalize()){
+      if (keyboard.hasDraft) {
+        show('選一個字 · Choose a character');
+        return;
+      }
+      const answer=input.value.trim().normalize(), cue=words[index].cue;
+      const matched=words.findIndex((word,position)=>!states[position] && word.cue===cue && word.answer===answer);
+      if (matched===-1) {
         show('再試一次 · Try again');
         return;
       }
@@ -384,10 +496,17 @@
       phase='reveal';
       stopAudio();
       show('');
+      if (matched!==index) {
+        for (const {element,face} of groups[index]) {
+          element.classList.remove('listen-active','listen-open');
+          face.textContent='';
+        }
+        focusGroup(matched);
+      }
       if(!hinted && !rescued) starsEarned++;
-      LearningRecord.completedWord(word,starsEarned);
+      LearningRecord.completedWord(words[matched],starsEarned);
       refresh();
-      const group=groups[index];
+      const group=groups[matched];
       const flipInterval=Math.min(70,310/Math.max(1,group.length-1));
       for(const [position,{element,face,card}] of group.entries()){
         face.textContent=card.tile.zh;
@@ -395,10 +514,10 @@
         element.classList.add('listen-open');
       }
       await delay(620);
-      for(const {element} of groups[index]) element.hidden=true;
-      states[index]=hinted || rescued ? 'hint' : 'clear';
+      for(const {element} of group) element.hidden=true;
+      states[matched]=hinted || rescued ? 'hint' : 'clear';
       paint(canvas,layout,picture,states,false);
-      index++;
+      while (states[index]) index++;
       if(index===words.length){
         finish(false);
         return;
@@ -407,7 +526,7 @@
       hinted=rescued=false;
       focusGroup();
       await delay(180);
-      phase='answer';
+      phase='prompt';
       speak();
     });
 
