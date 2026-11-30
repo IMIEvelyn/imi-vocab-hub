@@ -98,7 +98,7 @@ const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textCo
 imp.append(toggle);manual.append(imp);
 const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);
 sourceInput.replaceWith(input);
-input.placeholder='請貼上 JSON 或專屬詞彙工具產生的欄位資料';
+input.placeholder='請貼上專屬詞彙工具產生的7欄／8欄資料';
 input.setAttribute('aria-label','詞彙資料輸入區');
 manual.append(input);
 setupMaterialModes(mode,source,auto,manual,generationStatus,input);
