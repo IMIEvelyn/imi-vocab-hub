@@ -214,7 +214,7 @@
     welcomeHost.hidden = true;
     const stackEdge = node('div', 'hive-stack-edge');
     stackEdge.setAttribute('aria-hidden', 'true');
-    board.append(gardenMascots(), stackEdge, welcomeHost);
+    board.append(gardenMascots(), stackEdge, welcomeHost, byId('bigStarFeedback'));
     const entry = node('section', 'hive-entry');
     const marquee = node('div', 'hive-marquee');
     marquee.setAttribute('aria-label', '教材詞彙');
@@ -305,9 +305,6 @@
       const top = Math.max(0, Math.floor(viewport?.offsetTop ?? 0));
       game.style.setProperty('--hive-height', height + 'px');
       game.style.setProperty('--hive-top', top + 'px');
-      const star = byId('bigStarFeedback');
-      star.style.setProperty('--hive-star-top', top + 'px');
-      star.style.setProperty('--hive-star-height', height + 'px');
       game.classList.toggle('hive-compact', height < 300);
       const welcomeScale = Math.min(1, game.clientWidth / 900, board.clientWidth / 800, board.clientHeight / 470);
       welcomeHost.style.setProperty('--welcome-scale', welcomeScale);

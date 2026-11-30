@@ -137,13 +137,25 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-form .hive-control { padding-inline: clamp(12px, 3vw, 25px); background: #f2cc73; }
 .hive-form .hive-control:disabled { opacity: .65; cursor: default; }
 .hive-message { position: absolute; inset: 0 0 auto; z-index: 1; width: max-content; max-width: 90%; margin: 8px auto; padding: 5px 12px; border-radius: 10px; background: #fffdf7; color: #754519; font-weight: 700; }
+/* Keep the feedback within the board as keyboards change the viewport. */
 .imi-hive-typing #bigStarFeedback {
-  top: calc(var(--hive-star-top, 0px) + var(--hive-star-height, 100dvh) / 2);
-  max-width: calc(100vw - 10px);
-  max-height: calc(var(--hive-star-height, 100dvh) - 8px);
+  position: absolute;
+  width: min(200px, 92cqw, 92cqh);
+  height: auto;
+  aspect-ratio: 1;
 }
 .imi-hive-typing #bigStarFeedback:not(.show) { visibility: hidden; }
-.imi-hive-typing .replay-audio-btn { border: 0; }
+.imi-hive-typing .star-bg { font-size: min(154px, 74cqw, 74cqh); }
+.imi-hive-typing .star-text-box { max-width: 94%; overflow-wrap: anywhere; }
+.imi-hive-typing .star-text-zh { font-size: clamp(13px, 15cqh, 32px); }
+.imi-hive-typing .star-text-en { font-size: clamp(10px, 8cqh, 17px); margin-top: 2px; }
+.imi-hive-typing .replay-audio-btn {
+  border: 0;
+  bottom: 0;
+  width: clamp(24px, 30cqh, 44px);
+  height: clamp(24px, 30cqh, 44px);
+  font-size: clamp(13px, 13cqh, 21px);
+}
 .hive-audio-rescue { position: absolute; z-index: 3; bottom: 0; left: 66%; padding: 6px 8px; border-radius: 8px; background: #fffdf7; color: #493d2e; }
 .hive-compact { gap: 3px; padding-block: 3px; }
 .hive-compact .hive-entry { padding-block: 2px 4px; gap: 2px; }
@@ -229,7 +241,12 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-compact .hive-tally { padding-inline: 4px; }
 .hive-compact .hive-input,
 .hive-compact .hive-form .hive-control { min-height: 32px; padding-block: 3px; }
-.hive-compact .hive-keyboard { gap: 2px; }
+.hive-compact .hive-keyboard {
+  gap: 2px;
+  box-sizing: border-box;
+  max-height: max(56px, calc(var(--hive-height, 100dvh) - 218px));
+  overflow-y: auto;
+}
 .hive-compact .hive-keyboard-modes .hive-control { min-height: 22px; }
 
 
@@ -274,25 +291,27 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-material-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; }
 .hive-material-tags .info-tag { display: inline-block; margin: 0; font-size: .8rem; padding: 3px 8px; }
 .hive-material-compact {
-  display: flex;
-  min-height: 24px;
-  align-items: center;
-  gap: 7px;
   border-width: 1px;
-  border-radius: 10px;
-  padding: 1px 6px;
-  font-size: .77rem;
+  border-radius: 8px;
+  padding: 2px 5px;
+  font-size: .75rem;
+  line-height: 1.2;
   color: #374151;
+  text-align: start;
 }
-.hive-material-compact .hive-material-title { flex: 1 1 32%; text-align: start; }
-.hive-material-compact .hive-material-tags { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; min-width: 0; }
+.hive-material-compact .hive-material-tags { display: contents; }
 .hive-material-compact :is(.hive-material-title, .info-tag) {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.hive-material-compact .info-tag { display: block; font-size: inherit; padding-inline: 3px; }
+.hive-material-compact .info-tag {
+  margin-inline-start: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+}
 .hive-material-compact .info-tag[hidden] { display: none; }
 
 .hive-name-gate {

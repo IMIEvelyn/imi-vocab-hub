@@ -81,10 +81,10 @@ body {
   .marquee-item { margin: 0 30px; font-weight: bold; color: #666; font-size: 26px; letter-spacing: 2px; }
   .marquee-item > .marquee-translation { color: #4CAF50; font-size: 20px; margin-left: 8px; }
 
- /* 🌟 電腦版大星星回饋層 (全面放大 1.5 倍) */
+ /* 星星回饋 */
   #bigStarFeedback { 
     position: fixed; top: 50%; left: 50%;
-    width: 380px; height: 380px; /* 💡 包裹框放大 */
+    width: 240px; height: 240px;
     transform: translate(-50%, -50%) scale(0); 
     z-index: 10005; opacity: 0; pointer-events: none; 
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -92,21 +92,21 @@ body {
   }
   #bigStarFeedback.show { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto; cursor: pointer; }
   
-  /* 🔊 再聽一次按鈕 (配合比例同步放大) */
+  /* 再聽一次按鈕 */
   .replay-audio-btn {
     position: absolute; left: 50%; bottom: 0px; transform: translateX(-50%); 
     background: #ffffff; border-radius: 50%; 
-    width: 80px; height: 80px; display: flex; align-items: center; justify-content: center;
-    font-size: 40px; cursor: pointer;
+    width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer;
     box-shadow: 0 5px 15px rgba(0,0,0,0.2); transition: all 0.2s; z-index: 10;
   }
   .replay-audio-btn:hover { transform: translateX(-50%) scale(1.1); }
   .replay-audio-btn:active { transform: translateX(-50%) scale(0.9); }
   
-  .star-bg { font-size: 340px; filter: drop-shadow(0 0 40px rgba(255, 202, 40, 0.8)); position: absolute; z-index: 1; } /* 💡 星星本體巨大化 */
+  .star-bg { font-size: 194px; filter: drop-shadow(0 0 16px rgba(255, 202, 40, 0.7)); position: absolute; z-index: 1; }
   .star-text-box { z-index: 2; text-align: center; }
-  .star-text-zh { font-size: 70px; font-weight: bold; color: #FFF; text-shadow: 0 3px 10px rgba(0,0,0,0.6), 0 0 5px rgba(0,0,0,0.8); letter-spacing: 2px; line-height: 1.2; } /* 💡 漢字放大 */
-  .star-text-en { font-size: 30px; font-weight: bold; color: #FFFDE7; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 5px; } /* 💡 外語放大 */
+  .star-text-zh { font-size: 42px; font-weight: bold; color: #FFF; text-shadow: 0 3px 10px rgba(0,0,0,0.6), 0 0 5px rgba(0,0,0,0.8); letter-spacing: 2px; line-height: 1.2; }
+  .star-text-en { font-size: 20px; font-weight: bold; color: #FFFDE7; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 5px; }
 
   /* 系統提示框樣式 */
   .system-toast { 
@@ -384,14 +384,11 @@ body {
     .final-star-item { font-size: 35px; }
     .final-star-text { font-size: 22px; margin: 0 0 20px 0;}
       
-    /* 🛡️ 星星系統手機版專屬防護罩 (鎖死原始尺寸，拒絕干擾) */
-    #bigStarFeedback { width: 250px; height: 250px; }
-    .star-bg { font-size: 180px; }
-    .star-text-zh { font-size: 45px; }
-    .star-text-en { font-size: 22px; }
-    .replay-audio-btn { width: 60px; height: 60px; font-size: 30px; bottom: -10px; }
-    
-    .star-bg { font-size: 180px; }
+    #bigStarFeedback { width: 166px; height: 166px; }
+    .star-bg { font-size: 132px; }
+    .star-text-zh { font-size: 29px; }
+    .star-text-en { font-size: 15px; }
+    .replay-audio-btn { width: 44px; height: 44px; font-size: 21px; }
 
     .student-header { width: 850px; max-width: 850px; flex-shrink: 0; box-sizing: border-box; padding: 25px 30px; display: flex; flex-direction: column; align-items: center; margin: 0 0 20px 0; }
     .course-title { font-size: 50px; margin-bottom: 20px; line-height: 1.2; text-align: center; white-space: normal; }
@@ -608,9 +605,17 @@ body {
 #achievementCard h1 { font-size: clamp(28px,6vw,40px); line-height: 1.2; margin: 8px 0; color: #388e3c; }
 #achievementCard .result-material { font-size: 16px; font-weight: bold; color: #374151; margin: 0 0 10px; padding-inline: 34px; overflow-wrap: anywhere; }
 #achievementCard .result-congratulations { font-size: 19px; margin: 8px 0 14px; color: #374151; }
-#achievementCard .final-stars { gap: 5px; min-height: 0; margin: 10px 0; }
-#achievementCard .final-star-item { font-size: clamp(26px,6vw,38px); line-height: 1.2; }
-#achievementCard .final-star-text { font-size: clamp(21px,5vw,27px); margin: 12px 0 18px; color: #966a16; text-shadow: none; }
+#achievementCard .final-stars {
+  gap: 3px;
+  min-height: 0;
+  max-height: clamp(24px, 10dvh, 68px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  margin: 4px 0;
+  padding: 3px;
+}
+#achievementCard .final-star-item { font-size: clamp(12px, 3vw, 17px); line-height: 1.15; }
+#achievementCard .final-star-text { font-size: clamp(15px, 3.7vw, 20px); margin: 5px 0 8px; color: #966a16; text-shadow: none; }
 .result-identification { border-top: 1px solid #e2e8df; padding-top: 14px; }
 #resultStudent { font-size: clamp(24px,6vw,32px); margin: 0 0 8px; line-height: 1.3; overflow-wrap: anywhere; }
 #achievementCard #resultClass { font-size: 16px; color: #374151; margin: 6px 0; overflow-wrap: anywhere; }
@@ -633,9 +638,6 @@ body {
   #achievementCard { padding: 14px 14px 13px; }
   #achievementCard h1 { font-size: 29px; margin: 5px 0; }
   #achievementCard .result-congratulations { font-size: 17px; margin: 5px 0 8px; }
-  #achievementCard .final-stars { margin: 6px 0; }
-  #achievementCard .final-star-item { font-size: 29px; }
-  #achievementCard .final-star-text { font-size: 22px; margin: 8px 0 10px; }
   .result-identification { padding-top: 9px; }
   #resultStudent { font-size: 26px; }
   #achievementCard .result-signature { margin-top: 10px; }
@@ -778,7 +780,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-typing-8">
-<link rel="stylesheet" href="hive-typing.css?v=8">
+<link rel="stylesheet" href="hive-typing.css?v=9">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
 
@@ -2811,7 +2813,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
 <script src="hive-typing-keyboard.js?v=3"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=11"></script>
+<script src="hive-typing.js?v=12"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
