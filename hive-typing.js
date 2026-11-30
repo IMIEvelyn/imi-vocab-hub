@@ -193,6 +193,7 @@
     const game = node('main', 'hive-game');
     const stackLimit = 5;
     game.setAttribute('aria-label', '打字練習');
+    game.tabIndex = -1;
     const script = IMIChineseFont.detect(vocabulary.map(word => ({word: word.str})));
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');
@@ -344,7 +345,7 @@
     resize();
 
     const boardCards = [];
-    let remaining, queue, messageTimer, composing = false;
+    let remaining, queue, pendingWords, messageTimer, composing = false;
     let hintTimer, hintUsed = false;
     let playing = false, closeStar, activeDrop = null;
     let studentName = '';
@@ -436,12 +437,14 @@
         positionCards();
         if (card.level + 1 >= stackLimit) {
           playing = false;
+          clearPendingAnswer();
           refreshInput();
           input.blur();
           triggerWin(true);
           return;
         }
         waitToDrop = interval;
+        if (pendingWords) resolveAnswer(pendingWords);
         refreshInput();
         scheduleDrop();
       }
@@ -543,6 +546,7 @@
       byId('btnPy').style.opacity = '';
       byId('btnZy').style.opacity = '';
       input.value = '';
+      clearPendingAnswer();
       resetCandidates();
       message.hidden = true;
       LearningRecord.begin(vocabulary, studentName);
@@ -573,6 +577,7 @@
     function afterMatch() {
       if (!remaining.length) {
         playing = false;
+        clearPendingAnswer();
         clearBoard();
         refreshInput();
         input.blur();
@@ -588,7 +593,11 @@
       scheduleDrop();
     }
 
-    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionstart', () => {
+      composing = true;
+      clearPendingAnswer();
+      resetCandidates();
+    });
     input.addEventListener('compositionend', () => { composing = false; });
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
@@ -598,29 +607,43 @@
       candidates.replaceChildren();
     }
 
+    function clearPendingAnswer() {
+      if (!pendingWords) return;
+      pendingWords = undefined;
+      message.hidden = true;
+    }
+
     input.addEventListener('input', () => {
+      clearPendingAnswer();
       resetCandidates();
       resetHint();
-    });
-    entry.addEventListener('click', event => {
-      if (event.target.closest('.hive-keyboard, .hive-keyboard-toggle')) resetCandidates();
     });
 
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (submit.disabled || composing) return;
+      if (!playing || composing || !remaining.length) return;
+      clearPendingAnswer();
       resetCandidates();
-      const cards = settledCards();
-      const reading = keyboard.mode && IMIHiveKeyboard.parseReading(input.value, keyboard.mode);
+      const mode = keyboard.mode;
+      const reading = mode && IMIHiveKeyboard.parseReading(input.value, mode);
       const answer = input.value.trim().normalize();
-      const words = remaining.filter(word => keyboard.mode
-        ? reading && groupReadings.get(word.tiles[0].wordId)?.[keyboard.mode] === reading
+      const words = remaining.filter(word => mode
+        ? reading && groupReadings.get(word.tiles[0].wordId)?.[mode] === reading
         : word.str.normalize() === answer);
-      const ready = words.filter(word => matchingCards(word, cards).length);
+      if (!words.length) showMessage('請再試一次');
+      else if (!resolveAnswer(words)) {
+        pendingWords = words;
+        showMessage('已送出 · Sent');
+      }
+    });
+
+    function resolveAnswer(words) {
+      const cards = settledCards();
+      const ready = words.filter(word => remaining.includes(word) && matchingCards(word, cards).length);
       const distinct = [...new Map(ready.map(word => [word.str, word])).values()];
-      if (!distinct.length) {
-        if (remaining.length) showMessage(words.length ? '等字卡落下' : '請再試一次');
-      } else if (distinct.length === 1) {
+      if (!distinct.length) return false;
+      clearPendingAnswer();
+      if (distinct.length === 1) {
         acceptAnswer(distinct[0]);
       } else {
         for (const word of distinct) {
@@ -631,7 +654,8 @@
         candidates.hidden = false;
         candidates.firstElementChild.focus({preventScroll:true});
       }
-    });
+      return true;
+    }
 
     function acceptAnswer(word) {
       if (!playing || !remaining.includes(word)) return;

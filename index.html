@@ -600,6 +600,13 @@ body {
 .result-shell { width: 100%; max-width: 520px; margin: auto; flex-shrink: 0; min-width: 0; }
 #closeRoundResult, #openRoundResult { min-height: 44px; border: 1px solid #d7e1e7; background: #fffdf7; color: #374151; font: inherit; font-weight: 700; cursor: pointer; }
 #closeRoundResult { position: sticky; top: 0; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 6px -44px auto; border-radius: 50%; font-size: 24px; line-height: 1; }
+#closeTypingReminder { box-sizing: border-box; width: min(calc(100% - 24px), 360px); max-width: none; padding: 19px; border: 1px solid #ddcda9; border-radius: 18px; color: #493d2e; background: #fffdf7; box-shadow: 0 14px 40px #493d2e38; text-align: center; }
+#closeTypingReminder::backdrop { background: #33281e65; }
+#closeTypingReminder h2 { margin: 0; font-size: 1.2rem; }
+#closeTypingReminder p { margin: 4px 0 14px; font-size: 1rem; }
+#closeTypingReminder .hive-control { display: grid; width: 100%; min-height: 44px; margin-top: 7px; white-space: normal; }
+#closeTypingReminder .hive-control span[lang="en"] { font-size: .86em; font-weight: 500; }
+#returnToTypingResult { background: #f2cc73; }
 #openRoundResult { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); padding: 7px 14px; border-radius: 14px; }
 #achievementCard { width: 100%; max-width: none; border: 4px solid transparent; border-radius: 30px; padding: 22px 18px 18px; background: linear-gradient(#fff,#fff) padding-box, linear-gradient(115deg,#f6adba,#ffd0a3,#ffe797,#c8e6b1,#b2ddf2,#dac4ef) border-box; box-shadow: 0 15px 40px rgba(65,84,62,.12); color: #26332f; }
 #achievementCard h1 { font-size: clamp(28px,6vw,40px); line-height: 1.2; margin: 8px 0; color: #388e3c; }
@@ -780,7 +787,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-typing-8">
-<link rel="stylesheet" href="hive-typing.css?v=10">
+<link rel="stylesheet" href="hive-typing.css?v=11">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
 
@@ -951,6 +958,14 @@ body {
       </div>
     </div>
   </div>
+
+<dialog id="closeTypingReminder" aria-labelledby="closeTypingTitle" aria-describedby="closeTypingEnglish">
+  <h2 id="closeTypingTitle">下載結果了嗎？</h2>
+  <p id="closeTypingEnglish" lang="en">Have you downloaded your results?</p>
+  <button id="returnToTypingResult" class="hive-control" type="button" autofocus><span>返回下載</span><span lang="en">Go back to download</span></button>
+  <button id="dismissTypingResult" class="hive-control" type="button"><span>關閉成果頁</span><span lang="en">Close results</span></button>
+  <button id="retryTypingResult" class="hive-control" type="button"><span>再練習一次</span><span lang="en">Practice again</span></button>
+</dialog>
 
 <section id="imagePreview" role="dialog" aria-modal="true" aria-labelledby="pictureTitle" hidden><div class="picture-page"><header class="picture-toolbar"><button id="pictureBack" type="button" aria-label="Back 返回成果"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg>Back 返回</button><h2 id="pictureTitle"><span>Picture</span><small>圖片</small></h2><button id="pictureShare" type="button" aria-label="Share 分享圖片"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>Share 分享</button></header><p class="picture-hint">Hold to save<br>長按儲存</p><img id="picturePreviewImage" alt="學生成果圖片 Student result" draggable="false"><div class="picture-subactions"><a id="pictureSave" class="picture-save" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:14px;background:#e0f1fa;color:#26332f;text-decoration:none;min-height:44px" download><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg>Save 儲存</a></div><p id="pictureStatus" class="picture-status" role="status" aria-live="polite"></p></div></section>
 <section id="reviewOverlay" role="dialog" aria-modal="true" aria-labelledby="reviewTitle" hidden>
@@ -2147,7 +2162,7 @@ function toggleTranslation() {
 
       // 2. 在星星全亮後才喚醒花束
       setTimeout(() => {
-        if (!LearningRecord.isShowingRound(completedRoundId) || !document.getElementById('openRoundResult').hidden) return;
+        if (!LearningRecord.isShowingRound(completedRoundId) || document.getElementById('winModal').dataset.dismissed) return;
         const flower = document.createElement('div');
         flower.id = 'resultBouquet';
         flower.innerText = '💐';
@@ -2316,6 +2331,7 @@ const LearningRecord = (() => {
       totalWords: vocabulary.length, completedWords: 0, stars: 0,
       vocabulary, events: [], readyForExport: false
     };
+    delete document.getElementById('winModal').dataset.dismissed;
     document.getElementById('openRoundResult').hidden = true;
   }
   function start() {
@@ -2381,6 +2397,9 @@ const LearningRecord = (() => {
     return !!(lastCompleted && lastCompleted.studentName && lastCompleted.nameConfirmedAt && !nameEditing);
   }
   function canRestart() {
+    if (current?.metadata.activityName === '打字練習') {
+      return !!(current.completedAt && current.id === lastCompleted?.id && lastCompleted.nameConfirmedAt);
+    }
     return !!(canUseResult() && current?.completedAt);
   }
   function renderGate() {
@@ -2478,6 +2497,7 @@ const LearningRecord = (() => {
     if (!isShowingRound(id)) return false;
     document.getElementById('openRoundResult').hidden = true;
     const dialog = document.getElementById('winModal');
+    delete dialog.dataset.dismissed;
     dialog.style.display = 'flex';
     dialog.scrollTop = 0;
     document.getElementById('closeRoundResult').focus({preventScroll:true});
@@ -2487,10 +2507,25 @@ const LearningRecord = (() => {
     const dialog = document.getElementById('winModal');
     if (dialog.style.display === 'none' || dialog.inert) return;
     dialog.style.display = 'none';
+    dialog.dataset.dismissed = 'true';
     document.getElementById('resultBouquet')?.remove();
     const reopen = document.getElementById('openRoundResult');
-    reopen.hidden = !current?.completedAt;
-    if (!reopen.hidden) reopen.focus({preventScroll:true});
+    if (current?.metadata.activityName === '打字練習') {
+      document.querySelector('.hive-game')?.focus({preventScroll:true});
+    } else if (current?.completedAt) {
+      reopen.hidden = false;
+      reopen.focus({preventScroll:true});
+    }
+  }
+  function requestCloseResult() {
+    const result = document.getElementById('winModal');
+    if (result.style.display === 'none' || result.inert) return;
+    if (current?.metadata.activityName === '打字練習') {
+      const reminder = document.getElementById('closeTypingReminder');
+      if (!reminder.open) reminder.showModal();
+    } else {
+      closeResult();
+    }
   }
   function init() {
     readName();
@@ -2505,10 +2540,24 @@ const LearningRecord = (() => {
       confirmName(input.value);
     });
     document.getElementById('editStudentName').addEventListener('click', editName);
-    document.getElementById('closeRoundResult').addEventListener('click', closeResult);
-    document.getElementById('openRoundResult').addEventListener('click', () => openResult(current?.id));
+    document.getElementById('closeRoundResult').addEventListener('click', requestCloseResult);
+    document.getElementById('openRoundResult').addEventListener('click', () => {
+      if (current?.metadata.activityName !== '打字練習') openResult(current?.id);
+    });
     document.getElementById('winModal').addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !event.defaultPrevented) closeResult();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      requestCloseResult();
+    });
+    const reminder = document.getElementById('closeTypingReminder');
+    document.getElementById('returnToTypingResult').addEventListener('click', () => reminder.close());
+    document.getElementById('dismissTypingResult').addEventListener('click', () => {
+      reminder.close();
+      closeResult();
+    });
+    document.getElementById('retryTypingResult').addEventListener('click', () => {
+      reminder.close();
+      document.getElementById('restartBtn').click();
     });
   }
   return Object.freeze({
@@ -2811,9 +2860,9 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
-<script src="hive-typing-keyboard.js?v=4"></script>
+<script src="hive-typing-keyboard.js?v=5"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=13"></script>
+<script src="hive-typing.js?v=14"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>

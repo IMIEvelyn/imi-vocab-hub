@@ -84,6 +84,12 @@
       return control;
     };
     let mode = 'pinyin';
+    function setValue(value) {
+      if (input.value === value) return;
+      input.value = value;
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
     const panel = create('div', 'hive-keyboard');
     panel.id = 'hiveInputKeyboard';
     panel.hidden = true;
@@ -94,7 +100,7 @@
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
       input.inputMode = panel.hidden ? 'text' : 'none';
       if (!panel.hidden) input.blur();
-      input.value = '';
+      setValue('');
       render();
     }, 'hive-control hive-keyboard-toggle');
     toggle.setAttribute('aria-label', '站內鍵盤 Keyboard');
@@ -110,19 +116,19 @@
     function insert(character, tone = false) {
       if (input.readOnly) return;
       if (!tone) {
-        input.value += character;
+        setValue(input.value + character);
         return;
       }
       const current = input.value.split(separators).at(-1);
       if (!current || /[1-5ˉˊˇˋ˙]$/u.test(current)) return;
-      input.value += character + ' ';
+      setValue(input.value + character + ' ');
     }
 
     function render() {
       const modes = create('div', 'hive-keyboard-modes');
       for (const [value, title] of [['pinyin', '拼音 Pinyin'], ['zhuyin', '注音 Zhuyin']]) {
         const control = button(title, event => {
-          if (mode !== value) input.value = '';
+          if (mode !== value) setValue('');
           mode = value;
           render();
           if (event.detail === 0) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -131,7 +137,7 @@
         modes.append(control);
       }
       const remove = button('⌫', () => {
-        if (!input.readOnly) input.value = Array.from(input.value.trimEnd()).slice(0, -1).join('');
+        if (!input.readOnly) setValue(Array.from(input.value.trimEnd()).slice(0, -1).join(''));
       }, 'hive-control hive-key-delete');
       remove.setAttribute('aria-label', '刪除 Delete');
       modes.append(remove);
