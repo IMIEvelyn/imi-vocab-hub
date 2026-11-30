@@ -24,43 +24,50 @@
     return link;
   }
 
-  function activityCard(label, english, activity, filename) {
-    const card = activityLink('', activity);
-    card.classList.add('hive-activity-card');
-    const caption = node('span', 'hive-activity-caption');
+  function activityLabel(label, english, activity) {
+    const labelGroup = node('span', 'hive-activity-caption');
     const translation = node('span', '', english);
     translation.lang = 'en';
-    caption.append(node('strong', '', label), translation);
+    labelGroup.append(node('strong', '', label), translation);
+
+    const ribbon = node('span', 'hive-notebook-ribbon');
+    ribbon.setAttribute('aria-hidden', 'true');
+    if (activity === 'pairing') {
+      const tiles = node('span', 'hive-notebook-tiles');
+      tiles.append(node('b', '', '花'), node('b', '', '園'));
+      ribbon.append(tiles);
+    } else if (activity === 'typing') {
+      const keyboard = node('img');
+      keyboard.src = 'assets/hive-keyboard-thumb.webp';
+      keyboard.alt = '';
+      ribbon.append(keyboard);
+    } else {
+      ribbon.append(node('span', activity === 'listening' ? 'hive-speaker-mark' : 'hive-book-pages'));
+    }
+    return [ribbon, labelGroup];
+  }
+
+  function activityCard(label, english, activity) {
+    const card = activityLink('', activity);
+    card.classList.add('hive-activity-card', 'hive-notebook-note', 'hive-note-' + activity);
     const arrow = node('span', 'hive-activity-arrow', '›');
     arrow.setAttribute('aria-hidden', 'true');
-    const illustration = node('span', 'hive-lobby-illustration');
-    if (activity === 'listening') {
-      const badge = node('span', 'hive-lobby-hex hive-lobby-sound');
-      badge.append(node('i', 'hive-speaker-mark'));
-      illustration.append(badge);
-    } else if (activity === 'pairing') {
-      illustration.append(node('span', 'hive-lobby-hex hive-lobby-first', '花'), node('span', 'hive-lobby-hex hive-lobby-second', '園'));
-    } else {
-      illustration.append(activityIcon(activity, filename));
-    }
-    illustration.setAttribute('aria-hidden', 'true');
-    card.append(illustration, caption, arrow);
+    card.append(...activityLabel(label, english, activity), arrow);
     return card;
   }
 
-  function activityIcon(activity, filename, forEntry = false) {
-    const visual = node('span', 'hive-activity-visual hive-visual-' + activity);
-    visual.setAttribute('aria-hidden', 'true');
-    if (activity === 'listening') {
-      visual.append(node('span', 'hive-visual-hex', '🔊'));
-      if (forEntry) visual.append(node('span', 'hive-visual-keyboard', '⌨'));
-    } else {
-      const thumbnail = node('img', 'hive-activity-thumbnail');
-      thumbnail.src = 'assets/' + filename;
-      thumbnail.alt = '';
-      visual.append(thumbnail);
-    }
-    return visual;
+  function notebookHeading(data) {
+    const header = node('header', 'hive-notebook-heading');
+    header.append(node('h1', '', data.mName || 'IMI 華語練習'));
+    const details = [data.cName, data.tName].filter(value => value?.trim()).join('　·　');
+    if (details) header.append(node('p', '', details));
+    return header;
+  }
+
+  function notebookArtwork() {
+    const artwork = node('div', 'hive-notebook-art');
+    artwork.append(gardenMascots());
+    return artwork;
   }
 
   function gardenMascots() {
@@ -197,8 +204,8 @@
 
   function showLobby(data, available, reviewing) {
     const chooser = node('main', 'hive-picker hive-garden-lobby');
-    chooser.append(materialCard(data));
     if (reviewing) {
+      chooser.append(materialCard(data));
       addActivityLink(chooser);
       const heading = node('h2', 'listen-review-heading', '詞彙複習 · Vocabulary Review');
       const view = makeReviewCards(IMIStudentVocabulary.read(data.vText), {
@@ -208,25 +215,14 @@
       chooser.append(heading, view.cards, view.status);
       window.addEventListener('pagehide', view.reset);
     } else {
-      const trail = node('nav', 'hive-garden-trail');
+      chooser.classList.add('hive-notebook');
+      const trail = node('nav', 'hive-notebook-activities');
       trail.setAttribute('aria-label', '練習活動');
-      trail.dataset.count = available.length;
       if (available.includes('pairing')) trail.append(activityCard('詞序配對','Vocabulary Matching','pairing'));
-      if (available.includes('typing')) trail.append(activityCard('打字練習','Typing Practice','typing','hive-keyboard-thumb.webp'));
+      if (available.includes('typing')) trail.append(activityCard('打字練習','Typing Practice','typing'));
       if (available.includes('listening')) trail.append(activityCard('聽音辨字','Listen and Type','listening'));
-      const clearing = node('div', 'hive-garden-clearing');
-      const book = activityLink('', 'review');
-      book.classList.add('hive-review-book');
-      const english = node('span', '', 'Vocabulary Review');
-      english.lang = 'en';
-      const pages = node('span', 'hive-book-pages');
-      pages.setAttribute('aria-hidden', 'true');
-      const caption = node('span', 'hive-review-caption');
-      caption.append(node('strong', '', '詞彙複習'), english);
-      book.append(pages, caption, node('span', 'hive-activity-arrow', '›'));
-      book.lastElementChild.setAttribute('aria-hidden', 'true');
-      clearing.append(book, gardenMascots());
-      chooser.append(trail, clearing);
+      trail.append(activityCard('詞彙複習','Vocabulary Review','review'));
+      chooser.append(notebookHeading(data), trail, notebookArtwork());
     }
     document.title = (data.mName || 'IMI 華語練習') + (reviewing ? ' · 詞彙複習' : '');
     byId('gameContainer').style.display = 'none';
@@ -974,14 +970,14 @@
     refreshInput();
     updateMarquee();
 
-    requireStudentName(game, board, 'typing', value => {
+    requireStudentName(game, board, data, 'typing', value => {
       studentName = value;
       startRound();
     });
   }
 
-  function requireStudentName(game, board, activity, onConfirm) {
-    const nameGate = node('form', 'hive-name-gate');
+  function requireStudentName(game, board, data, activity, onConfirm) {
+    const nameGate = node('form', 'hive-name-gate hive-notebook');
     const nameLabel = node('label', '', '名字 Name');
     nameLabel.htmlFor = 'hiveStudentName';
     const name = node('input', 'hive-input');
@@ -1000,11 +996,10 @@
     name.setAttribute('aria-describedby', nameError.id);
     nameGate.noValidate = true;
     const typing = activity === 'typing';
-    const intro = node('div', 'hive-entry-intro');
-    const title = node('h1', '', typing ? '打字練習' : '聽音辨字');
-    const caption = node('p', '', typing ? '打字練習Look and type' : '聽打練習 · Listen and type');
-    intro.append(activityIcon(activity, 'hive-keyboard-thumb.webp', true), title, caption);
-    nameGate.append(intro, nameLabel, name, confirm, nameError);
+    const intro = node('div', 'hive-notebook-note hive-note-' + activity);
+    intro.append(...activityLabel(typing ? '打字練習' : '聽音辨字', typing ? 'Look and type' : 'Listen and type', activity));
+    nameGate.classList.add('hive-note-' + activity);
+    nameGate.append(notebookHeading(data), intro, nameLabel, name, confirm, nameError, notebookArtwork());
     name.addEventListener('input', () => {
       nameError.hidden = true;
       name.removeAttribute('aria-invalid');

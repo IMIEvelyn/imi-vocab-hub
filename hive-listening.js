@@ -520,7 +520,7 @@
     });
     renderTime();
     refresh();
-    requireStudentName(game,board,'listening',name=>restart(name));
+    requireStudentName(game,board,data,'listening',name=>restart(name));
   }
 
   window.IMIHiveListening=Object.freeze({mount,validDuration});

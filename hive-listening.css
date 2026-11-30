@@ -82,16 +82,6 @@
 
 .listen-play:has(.listen-time[hidden]) { grid-template-rows: auto auto minmax(0, 1fr); }
 .listen-review:has(.hive-review-status:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
-.hive-awaiting-name .listen-board {
-  background: radial-gradient(ellipse at 28% 72%, #ffe9ad 0, transparent 46%), #fff5db;
-}
-.hive-awaiting-name .listen-board::before, .hive-awaiting-name .listen-board::after {
-  content: ''; position: absolute; width: min(20vw, 100px); aspect-ratio: 1; opacity: .25;
-  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
-  background: #e5b560;
-}
-.hive-awaiting-name .listen-board::before { inset: 12% auto auto 11%; box-shadow: none; }
-.hive-awaiting-name .listen-board::after { inset: auto 12% 11% auto; }
 @media (min-width: 768px) and (pointer: fine) {
   .hive-game.hive-listening { width: min(100%, 1200px); }
   .listen-landscape { width: var(--listen-desktop-width, 100%); min-width: 0; }
