@@ -174,3 +174,6 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-listening-presets button{padding:5px 9px}
 
 .imi-teacher .tu-listening-presets button[aria-pressed=true]{background:#786582;color:#fff;border-color:#786582}
+
+.imi-teacher .tu-listening-time-error{margin:5px 0 0}
+.imi-teacher #tuListeningMinutes[aria-invalid=true]{border-color:#ad303a}

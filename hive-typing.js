@@ -27,11 +27,30 @@
   function activityCard(label, english, activity, filename) {
     const card = activityLink('', activity);
     card.classList.add('hive-activity-card');
-    const thumbnail = node('img', 'hive-activity-thumbnail');
-    thumbnail.src = 'assets/' + filename;
-    thumbnail.alt = '';
-    card.append(node('strong', '', label), node('span', '', english), thumbnail);
+    const caption = node('span', 'hive-activity-caption');
+    const translation = node('span', '', english);
+    translation.lang = 'en';
+    caption.append(node('strong', '', label), translation);
+    const arrow = node('span', 'hive-activity-arrow', '›');
+    arrow.setAttribute('aria-hidden', 'true');
+    card.classList.add('hive-wooden-sign');
+    card.append(activityIcon(activity, filename), caption, arrow);
     return card;
+  }
+
+  function activityIcon(activity, filename, forEntry = false) {
+    const visual = node('span', 'hive-activity-visual hive-visual-' + activity);
+    visual.setAttribute('aria-hidden', 'true');
+    if (activity === 'listening') {
+      visual.append(node('span', 'hive-visual-hex', '🔊'));
+      if (forEntry) visual.append(node('span', 'hive-visual-keyboard', '⌨'));
+    } else {
+      const thumbnail = node('img', 'hive-activity-thumbnail');
+      thumbnail.src = 'assets/' + filename;
+      thumbnail.alt = '';
+      visual.append(thumbnail);
+    }
+    return visual;
   }
 
   function gardenMascots() {
@@ -64,22 +83,150 @@
       const text = icon + ' ' + value;
       const tag = node('span', 'info-tag', text);
       tag.title = label + ' ' + value;
+      if (label === '學生／班級') tag.classList.add('hive-material-class');
       tags.append(tag);
     }
     if (tags.children.length > 1 || compact) card.append(tags);
     return card;
   }
 
-  function route(data) {
+  function showIdentity(material, teacherEntry, name) {
+    const identity = LearningRecord.resolveIdentity(teacherEntry, name);
+    const classTag = material.querySelector('.hive-material-class');
+    const student = material.querySelector('.hive-material-student');
+    if (classTag) classTag.hidden = !identity.className;
+    student.textContent = '👤 ' + identity.studentName;
+    student.title = identity.studentName;
+    student.hidden = false;
+    return identity.studentName;
+  }
+
+  function availableActivities(data) {
     const {typing,listening} = data;
-    for (const config of [typing,listening]) {
+    return [(typing?.pairing || listening?.pairing) && 'pairing', typing && 'typing', listening && 'listening'].filter(Boolean);
+  }
+
+  function leaveActivity(data) {
+    if (availableActivities(data).length > 1) {
+      location.replace(activityLink('', '').href);
+      return;
+    }
+    window.IMISpeech?.stop();
+    const ended = node('main', 'hive-ended');
+    const message = node('h1', '', '練習已結束 · Practice ended');
+    message.tabIndex = -1;
+    ended.append(message);
+    document.querySelector('.hive-game').replaceWith(ended);
+    message.focus({preventScroll:true});
+    window.close();
+  }
+
+  function makeReviewCards(words, {pinyin, zhuyin, foreign}) {
+    const cards = node('ul', 'listen-review-cards');
+    const status = node('p', 'hive-review-status');
+    status.hidden = true;
+    status.setAttribute('role', 'status');
+    let playing, generation = 0;
+    function reset() {
+      generation++;
+      if (playing) {
+        playing.removeAttribute('data-playing');
+        window.IMISpeech.stop();
+        playing = null;
+      }
+      status.hidden = true;
+    }
+    for (const word of words) {
+      const card = node('li','listen-review-card');
+      const term = node('div','listen-review-term');
+      for (const tile of word.tiles) {
+        const unit = node('span','review-unit');
+        unit.append(node('span','review-hz',tile.zh));
+        if (zhuyin && tile.zy.length) {
+          const annotation = node('span','review-annotation');
+          const symbols = node('span','review-symbols');
+          symbols.append(...tile.zy.map(symbol=>node('span','',symbol)));
+          annotation.append(symbols);
+          if (tile.tone) annotation.append(node('span','review-tone'+(tile.tone==='˙'?' light':''),tile.tone));
+          unit.append(annotation);
+        }
+        term.append(unit);
+      }
+      const reading = pinyin ? word.tiles.map(tile=>tile.py).filter(Boolean).join(' ') : '';
+      if (reading) card.append(node('div','listen-review-pinyin',reading));
+      card.append(term);
+      if (foreign && word.native) card.append(node('div','listen-review-foreign',word.native));
+      const speaker = button('🔊');
+      speaker.classList.add('hive-review-speaker');
+      speaker.setAttribute('aria-label', '播放 ' + word.str);
+      speaker.onclick = () => {
+        reset();
+        const token = generation;
+        playing = speaker;
+        speaker.setAttribute('data-playing', '');
+        const finish = failed => {
+          if (token !== generation) return;
+          speaker.removeAttribute('data-playing');
+          playing = null;
+          if (failed) {
+            status.textContent = '請再點一次喇叭 · Tap to retry';
+            status.hidden = false;
+          }
+        };
+        try {
+          playAudio(word.speechPlan || word.ttsStr || word.str, {end:()=>finish(false),error:()=>finish(true)});
+        } catch (_) {
+          finish(true);
+        }
+      };
+      card.append(speaker);
+      cards.append(card);
+    }
+    return {cards,status,reset};
+  }
+
+  function showLobby(data, available, reviewing) {
+    const chooser = node('main', 'hive-picker hive-garden-lobby');
+    chooser.append(materialCard(data));
+    if (reviewing) {
+      addActivityLink(chooser);
+      const heading = node('h2', 'listen-review-heading', '詞彙複習 · Vocabulary Review');
+      const view = makeReviewCards(IMIStudentVocabulary.read(data.vText), {
+        pinyin:!studentTestMode, zhuyin:!studentTestMode, foreign:studentForeignEnabled
+      });
+      chooser.classList.add('hive-review-page');
+      chooser.append(heading, view.cards, view.status);
+      window.addEventListener('pagehide', view.reset);
+    } else {
+      const trail = node('nav', 'hive-garden-trail');
+      trail.setAttribute('aria-label', '練習活動');
+      trail.dataset.count = available.length;
+      if (available.includes('pairing')) trail.append(activityCard('詞序配對','Vocabulary Matching','pairing','hive-matching-thumb.webp'));
+      if (available.includes('typing')) trail.append(activityCard('打字練習','Typing Practice','typing','hive-keyboard-thumb.webp'));
+      if (available.includes('listening')) trail.append(activityCard('聽音辨字','Listen and Type','listening'));
+      const clearing = node('div', 'hive-garden-clearing');
+      const book = activityLink('', 'review');
+      book.classList.add('hive-review-book');
+      const english = node('span', '', 'Vocabulary Review');
+      english.lang = 'en';
+      book.append(node('strong', '', '詞彙複習'), english, node('span', 'hive-book-speaker', '🔊'));
+      clearing.append(book, gardenMascots());
+      chooser.append(trail, clearing);
+    }
+    document.title = (data.mName || 'IMI 華語練習') + (reviewing ? ' · 詞彙複習' : '');
+    byId('gameContainer').style.display = 'none';
+    document.body.append(chooser);
+  }
+
+  function route(data) {
+    for (const config of [data.typing,data.listening]) {
       if (config !== undefined && (!config || typeof config.pairing !== 'boolean')) {
         throw Error('練習活動設定不完整，請向老師取得完整連結。');
       }
     }
-    const pairing = typing?.pairing || listening?.pairing;
-    const available = [pairing && 'pairing', typing && 'typing', listening && 'listening'].filter(Boolean);
+    const available = availableActivities(data);
     const requested = new URLSearchParams(location.search).get('activity');
+    const reviewing = requested === 'review' && available.length > 1;
     const activity = available.includes(requested) ? requested : available.length === 1 ? available[0] : '';
     if (activity === 'pairing') return false;
     if (activity === 'typing') {
@@ -87,18 +234,9 @@
       mount(data);
     } else if (activity === 'listening') {
       LearningRecord.setMetadata(data, '聽音辨字');
-      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName}, available.length > 1);
+      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards}, available.length > 1);
     } else {
-      const chooser = node('main', 'hive-picker');
-      chooser.classList.toggle('hive-picker-three', available.length === 3);
-      chooser.append(materialCard(data));
-      if (pairing) chooser.append(activityCard('詞序配對','Vocabulary Matching','pairing','hive-matching-thumb.webp'));
-      if (typing) chooser.append(activityCard('打字練習','Typing Practice','typing','hive-keyboard-thumb.webp'));
-      if (listening) chooser.append(activityCard('聽音辨字','Listen and Type','listening','listening/garden.webp'));
-      chooser.append(gardenMascots());
-      document.title = data.mName || 'IMI 華語練習';
-      byId('gameContainer').style.display = 'none';
-      document.body.append(chooser);
+      showLobby(data, available, reviewing);
     }
     return true;
   }
@@ -198,7 +336,7 @@
     document.body.classList.add('imi-hive-typing');
     byId('gameContainer').style.display = 'none';
 
-    const game = node('main', 'hive-game');
+    const game = node('main', 'hive-game hive-typing-game');
     const stackLimit = 5;
     game.setAttribute('aria-label', '打字練習');
     game.tabIndex = -1;
@@ -270,7 +408,7 @@
     const hasForeign = studentForeignEnabled && vocabulary.some(word => word.native);
     transVisible = hasForeign;
     byId('btnTrans').style.display = hasForeign ? '' : 'none';
-    const langButton = button(data.lang || '外語');
+    const langButton = button('🙈 ' + (data.lang || '外語'));
     function updateMarquee() {
       langButton.setAttribute('aria-pressed', String(transVisible));
 
@@ -345,11 +483,23 @@
       header.append(tally);
     }
     const material = materialCard(data, true);
-    const materialStudent = material.querySelector('.hive-material-student');
     const playArea = node('div', 'hive-play-area');
     const playContent = node('div', 'hive-play-content');
     playContent.append(header, material, board);
     playArea.append(playContent);
+    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    controls.hidden = !hasForeign && (studentTestMode || (!annotationAvailable.py && !annotationAvailable.zy));
+    function placeDisplayControls() {
+      for (const [id, label] of [['btnPy','ā 拼音'],['btnZy','ㄅ 注音']]) {
+        if (mobile.matches) byId(id).dataset.compactLabel = label;
+        else delete byId(id).dataset.compactLabel;
+      }
+      if (mobile.matches) material.after(controls);
+      else header.insertBefore(controls, header.lastElementChild);
+      syncAnnotationVisibility();
+    }
+    mobile.addEventListener('change', placeDisplayControls);
+    placeDisplayControls();
     game.append(playArea, entry);
     document.body.append(game);
     syncAnnotationVisibility();
@@ -371,6 +521,7 @@
       game.style.setProperty('--hive-height', height + 'px');
       game.style.setProperty('--hive-top', top + 'px');
       game.classList.toggle('hive-compact', height < 300);
+      game.classList.toggle('hive-short-entry', height < 500);
       if (keyboardOpening) playArea.scrollTop = playArea.scrollHeight;
       resizeWelcome();
     }
@@ -596,10 +747,8 @@
       clearPendingAnswer();
       resetCandidates();
       message.hidden = true;
+      studentName = showIdentity(material, data.cName, studentName);
       LearningRecord.begin(vocabulary, studentName);
-      materialStudent.textContent = '👤 ' + studentName;
-      materialStudent.title = studentName;
-      materialStudent.hidden = false;
       tallyStars();
       resetHint();
       updateMarquee();
@@ -811,13 +960,13 @@
     refreshInput();
     updateMarquee();
 
-    requireStudentName(game, board, value => {
+    requireStudentName(game, board, 'typing', value => {
       studentName = value;
       startRound();
     });
   }
 
-  function requireStudentName(game, board, onConfirm) {
+  function requireStudentName(game, board, activity, onConfirm) {
     const nameGate = node('form', 'hive-name-gate');
     const nameLabel = node('label', '', '名字 Name');
     nameLabel.htmlFor = 'hiveStudentName';
@@ -836,7 +985,12 @@
     nameError.hidden = true;
     name.setAttribute('aria-describedby', nameError.id);
     nameGate.noValidate = true;
-    nameGate.append(nameLabel, name, confirm, nameError);
+    const typing = activity === 'typing';
+    const intro = node('div', 'hive-entry-intro');
+    const title = node('h1', '', typing ? '打字練習' : '聽音辨字');
+    const caption = node('p', '', typing ? '打字練習Look and type' : '聽打練習 · Listen and type');
+    intro.append(activityIcon(activity, 'hive-keyboard-thumb.webp', true), title, caption);
+    nameGate.append(intro, nameLabel, name, confirm, nameError);
     name.addEventListener('input', () => {
       nameError.hidden = true;
       name.removeAttribute('aria-invalid');
@@ -858,5 +1012,5 @@
     board.append(nameGate);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity});
 })();

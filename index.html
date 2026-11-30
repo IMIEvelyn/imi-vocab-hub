@@ -786,9 +786,9 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=hive-listening-2">
-<link rel="stylesheet" href="hive-typing.css?v=12">
-<link rel="stylesheet" href="hive-listening.css?v=2">
+<link rel="stylesheet" href="teacher.css?v=hive-listening-3">
+<link rel="stylesheet" href="hive-typing.css?v=13">
+<link rel="stylesheet" href="hive-listening.css?v=3">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
 
@@ -1702,7 +1702,7 @@ function generateLink() {
       const button = document.getElementById(id);
       button.style.display = allowed ? 'flex' : 'none';
       button.classList.toggle('off', !on);
-      button.textContent = (on ? '👁️ ' : '🙈 ') + label;
+      button.textContent = button.dataset.compactLabel || (on ? '👁️ ' : '🙈 ') + label;
       button.setAttribute('aria-pressed', String(on));
       document.body.classList.toggle(kind === 'py' ? 'hide-pinyin' : 'hide-zhuyin', !on);
     }
@@ -2334,6 +2334,11 @@ const LearningRecord = (() => {
       accent: clean(data.accent) || 'zh-TW'
     };
   }
+  function resolveIdentity(teacherEntry, confirmedName) {
+    const entry = clean(teacherEntry);
+    const name = cleanStudentName(confirmedName);
+    return entry && entry === name ? {className:'', studentName:entry} : {className:entry, studentName:name};
+  }
   function begin(words, confirmedName) {
     clearTimeout(readyTimer);
     if (lastCompleted) lastCompleted.readyForExport = true;
@@ -2346,9 +2351,12 @@ const LearningRecord = (() => {
       wordKeys.set(word, key);
       return { key, text: word.str, ttsText: word.ttsStr || word.str, speechPlan: copy(word.speechPlan || [word.ttsStr || word.str]), translation: word.native || '', tiles: copy(word.tiles || []) };
     });
+    const identity = usesTypingResults(metadata.activityName) && confirmedName
+      ? resolveIdentity(metadata.className, confirmedName)
+      : {className:metadata.className, studentName:confirmedName || studentName};
     current = {
-      schemaVersion: 2, id, roundNumber, studentName: confirmedName || studentName, nameConfirmedAt: confirmedName ? now() : null,
-      metadata: copy(metadata), timeZone: timezone(),
+      schemaVersion: 2, id, roundNumber, studentName: identity.studentName, nameConfirmedAt: confirmedName ? now() : null,
+      metadata: {...metadata, className:identity.className}, timeZone: timezone(),
       createdAt: now(), startedAt: null, completedAt: null,
       totalWords: vocabulary.length, completedWords: 0, stars: 0,
       vocabulary, events: [], readyForExport: false
@@ -2382,13 +2390,7 @@ const LearningRecord = (() => {
     current.stars = starCount;
     if (!current.nameConfirmedAt) current.studentName = studentName;
     if (typing) {
-      const completedKeys = new Set(current.events.filter(event => event.type === 'word_completed').map(event => event.wordKey));
-      let done = 0, total = 0;
-      for (const word of current.vocabulary) {
-        const count = word.tiles.length || Array.from(word.text).length;
-        total += count;
-        if (completedKeys.has(word.key)) done += count;
-      }
+      const done = current.completedWords, total = current.totalWords;
       const left = total - done;
       const percent = total ? Math.min(left ? 99 : 100, Math.round(100 * done / total)) : 0;
       current.typingScore = {done, left, percent};
@@ -2417,7 +2419,7 @@ const LearningRecord = (() => {
   function typingResultLines(record) {
     if (!record.typingScore) return [];
     const {left, done, percent} = record.typingScore;
-    return [`未完成的字 ${left} / 完成的字 ${done}`, `分數 ${percent}%`];
+    return [`未完成詞彙 ${left} / 完成詞彙 ${done}`, `分數 ${percent}%`];
   }
   function canUseResult() {
     return !!(lastCompleted && lastCompleted.studentName && lastCompleted.nameConfirmedAt && !nameEditing);
@@ -2495,14 +2497,20 @@ const LearningRecord = (() => {
       input.focus();
       return false;
     }
-    studentName = name;
+    const typed = usesTypingResults(lastCompleted.metadata.activityName);
+    const identity = resolveIdentity(typed ? metadata.className : '', name);
+    studentName = identity.studentName;
     nameEditing = false;
-    lastCompleted.studentName = name;
+    lastCompleted.studentName = studentName;
+    if (typed) lastCompleted.metadata.className = identity.className;
     lastCompleted.nameConfirmedAt = now();
     if (current) {
       if (current.id === lastCompleted.id || !usesTypingResults(current.metadata.activityName)) {
-        current.studentName = name;
-        if (current.id === lastCompleted.id) current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
+        current.studentName = studentName;
+        if (current.id === lastCompleted.id) {
+          current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
+          if (typed) current.metadata.className = identity.className;
+        }
       }
     }
     try { localStorage.setItem(NAME_KEY, name); }
@@ -2584,6 +2592,7 @@ const LearningRecord = (() => {
     document.getElementById('dismissTypingResult').addEventListener('click', () => {
       reminder.close();
       closeResult();
+      IMIHiveTyping.leaveActivity(StudentLinks.decode(URL_DATA));
     });
     document.getElementById('retryTypingResult').addEventListener('click', () => {
       reminder.close();
@@ -2592,7 +2601,7 @@ const LearningRecord = (() => {
   }
   return Object.freeze({
     init, setMetadata, begin, start, completedWord, finish, confirmName, editName,
-    canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName,
+    canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName, resolveIdentity,
     openResult, isShowingRound,
     getCurrent: () => copy(current), getLastCompleted: () => copy(lastCompleted),
     getConfirmedResult: () => canUseResult() ? copy(lastCompleted) : null
@@ -2729,7 +2738,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=3');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=garden-3');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -2894,8 +2903,8 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=17"></script>
-<script src="hive-listening.js?v=2"></script>
+<script src="hive-typing.js?v=18"></script>
+<script src="hive-listening.js?v=3"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
@@ -2944,7 +2953,7 @@ async function startImi(){
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=1');
-    await loadImiScript('teacher.js?v=hive-listening-2');
+    await loadImiScript('teacher.js?v=hive-listening-3');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

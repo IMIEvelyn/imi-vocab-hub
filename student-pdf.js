@@ -83,7 +83,9 @@ const StudentPDF = (() => {
   function firstHeader(ctx, record) {
     const title = wrap(ctx, record.metadata.materialName, W - 2 * M, 38, true);
     const name = wrap(ctx, '學生姓名：' + record.studentName, 675, 30);
-    const classroom = wrap(ctx, '班級：' + (record.metadata.className || '-'), 675, 30);
+    const classroom = record.metadata.className || !usesTypingResults(record.metadata.activityName)
+      ? wrap(ctx, '班級：' + (record.metadata.className || '-'), 675, 30)
+      : [];
     const teacher = wrap(ctx, '教師：' + record.metadata.teacherName, 675, 28);
     const typingLines = LearningRecord.typingResultLines(record);
     const statistics = typingLines.length ? typingLines : [`完成詞彙：${record.completedWords} / ${record.totalWords}`];

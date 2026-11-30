@@ -333,6 +333,14 @@ function pendingConfirmationMessage(){
   const buttons=['紅燈一鍵確認','綠燈一鍵確認'].filter(label=>pending.has(label));
   return '請先到「詞彙校正」，按下'+buttons.map(label=>'「'+label+'」').join('和')+'，再按「產生學生連結」。';
 }
+const invalidListeningMinutes='倒數時間請輸入大於 0 的分鐘數，或選擇不限時。';
+function listeningMinutes(value){
+  const raw=value.trim().replace(',', '.');
+  if(!raw)return null;
+  const minutes=Number(raw);
+  if(!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(raw)||!IMIHiveListening.validDuration(minutes))throw Error(invalidListeningMinutes);
+  return minutes;
+}
 function makeActivitySettings(){
   const activities=el('fieldset',undefined,'tu-activity-settings');
   activities.append(el('legend','練習活動（可複選）'));
@@ -347,10 +355,13 @@ function makeActivitySettings(){
   listening.type='checkbox';
   const timerSettings=el('div',undefined,'setting-item tu-listening-time');
   const duration=field(timerSettings,'tuListeningMinutes','倒數時間（分鐘）');
-  duration.type='number';
+  duration.type='text';
   duration.inputMode='decimal';
-  duration.step='any';
   duration.placeholder='不限時';
+  const timeError=el('p',invalidListeningMinutes,'tu-error tu-listening-time-error');
+  timeError.id='tuListeningMinutesError';
+  timeError.setAttribute('role','status');
+  duration.setAttribute('aria-describedby',timeError.id);
   const presets=el('div',undefined,'tu-row tu-listening-presets');
   for(const [value,label] of [['','不限時'],['3','3 分鐘'],['5','5 分鐘'],['10','10 分鐘']]){
     const preset=button(label,()=>{
@@ -360,7 +371,7 @@ function makeActivitySettings(){
     preset.dataset.minutes=value;
     presets.append(preset);
   }
-  timerSettings.append(presets);
+  timerSettings.append(timeError,presets);
   timerSettings.hidden=true;
   listeningRow.append(timerSettings);
   activities.append(pairRow,typingRow,listeningRow);
@@ -390,11 +401,13 @@ function makeActivitySettings(){
     stale();
   });
   function syncPresets(){
+    let minutes;
+    try{minutes=listeningMinutes(duration.value);}catch(_){minutes=undefined;}
+    timeError.hidden=minutes!==undefined;
+    duration.setAttribute('aria-invalid',String(minutes===undefined));
     for(const preset of presets.children){
       const value=preset.dataset.minutes;
-      const selected=!duration.validity.badInput && (value===''
-        ? duration.value===''
-        : duration.valueAsNumber===Number(value));
+      const selected=minutes===(value===''?null:Number(value));
       preset.setAttribute('aria-pressed',String(selected));
     }
   }
@@ -415,12 +428,7 @@ function activitySettings(){
     allowSpeedChange:$('tuAllowTypingSpeed').checked
   };
   if(listening){
-    const field=$('tuListeningMinutes');
-    const durationMinutes=field.value===''?null:Number(field.value);
-    if(field.validity.badInput||(durationMinutes!==null&&!IMIHiveListening.validDuration(durationMinutes))){
-      throw Error('聽音辨字的倒數時間請輸入大於 0 的分鐘數，或留空。');
-    }
-    settings.listening={pairing,durationMinutes};
+    settings.listening={pairing,durationMinutes:listeningMinutes($('tuListeningMinutes').value)};
   }
   return settings;
 }

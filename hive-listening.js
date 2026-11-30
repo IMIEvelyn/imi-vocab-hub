@@ -113,7 +113,7 @@
   }
 
   function mount(data, ui, hasBack) {
-    const {node,button,materialCard,addActivityLink,requireStudentName} = ui;
+    const {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards} = ui;
     const byId = id => document.getElementById(id);
     const words = prepareWords(data.vText);
     if (!words.length) throw Error('找不到可使用的詞彙。');
@@ -147,7 +147,7 @@
     const material = materialCard(data, true);
 
     const timer = node('div', 'listen-time');
-    timer.hidden = !duration;
+    timer.hidden = true;
     const honey = node('span', 'hive-capacity-honey');
     honey.setAttribute('aria-hidden','true');
     const capacity = node('div', 'hive-capacity listen-capacity');
@@ -165,7 +165,7 @@
     const landscape = node('div', 'listen-landscape');
     landscape.style.setProperty('--listen-width', layout.width);
     landscape.style.setProperty('--listen-height', layout.height);
-    landscape.style.minWidth = Math.ceil(layout.width * .54) + 'px';
+    landscape.style.setProperty('--listen-min-width', Math.ceil(layout.width * .54) + 'px');
     const canvas = node('canvas', 'listen-art');
     canvas.setAttribute('aria-hidden','true');
     landscape.append(canvas);
@@ -176,9 +176,8 @@
     reviewHeading.id = 'listenReviewHeading';
     reviewHeading.tabIndex = -1;
     review.setAttribute('aria-labelledby',reviewHeading.id);
-    const reviewCards = node('ul','listen-review-cards');
+    let reviewView;
     const begin = button('✓ 開始 Start');
-    review.append(reviewHeading,reviewCards,begin);
     review.hidden = true;
     board.append(scroller,welcome,review);
     const play = node('section', 'listen-play');
@@ -208,30 +207,6 @@
     document.body.append(game);
     const keyboard = IMIHiveKeyboard.mount(input,form,entry,{findCharacters:candidateFinder(words)});
 
-    const reviewList = document.createDocumentFragment();
-    for (const word of words) {
-      const card = node('li','listen-review-card');
-      const term = node('div','listen-review-term');
-      for (const tile of word.tiles) {
-        const unit = node('span','review-unit');
-        unit.append(node('span','review-hz',tile.zh));
-        if (zhuyinVisible && tile.zy.length) {
-          const annotation = node('span','review-annotation');
-          const symbols = node('span','review-symbols');
-          symbols.append(...tile.zy.map(symbol=>node('span','',symbol)));
-          annotation.append(symbols);
-          if (tile.tone) annotation.append(node('span','review-tone'+(tile.tone==='˙'?' light':''),tile.tone));
-          unit.append(annotation);
-        }
-        term.append(unit);
-      }
-      const pinyin = pinyinVisible ? word.tiles.map(tile=>tile.py).filter(Boolean).join(' ') : '';
-      if (pinyin) card.append(node('div','listen-review-pinyin',pinyin));
-      card.append(term);
-      if (transVisible && word.native) card.append(node('div','listen-review-foreign',word.native));
-      reviewList.append(card);
-    }
-
     const groups = layout.groups.map(group => group.map(card => {
       const element = node('span', 'listen-tile');
       element.style.left = 100 * card.x / layout.width + '%';
@@ -258,6 +233,7 @@
       game.style.setProperty('--hive-height',height + 'px');
       game.style.setProperty('--hive-top', (visual?.offsetTop ?? 0) + 'px');
       game.classList.toggle('hive-compact',height<500);
+      game.classList.toggle('hive-short-entry',height<500);
     }
     viewport();
     window.visualViewport?.addEventListener('resize',viewport);
@@ -267,10 +243,16 @@
       const scale=Math.min(1,board.clientWidth / 800,board.clientHeight / 470);
       welcome.style.setProperty('--welcome-scale',scale);
       welcome.style.height = board.clientHeight / Math.max(scale,.01) + 'px';
+      const artScale = Math.min(
+        Math.max(0, board.clientWidth - 28) / layout.width,
+        Math.max(0, board.clientHeight - 28) / layout.height
+      );
+      landscape.style.setProperty('--listen-desktop-width', Math.floor(layout.width * artScale) + 'px');
       if (phase==='first' || phase==='prompt' || phase==='answer') centerGroup();
     }).observe(board);
 
     function refresh() {
+      timer.hidden = !duration || !audioStarted;
       input.readOnly = phase !== 'answer';
       submit.disabled = phase !== 'answer';
       keyboard.toggle.disabled = phase !== 'answer';
@@ -362,7 +344,9 @@
     begin.onclick=()=>{
       if (phase!=='review') return;
       review.hidden=true;
-      reviewCards.replaceChildren();
+      reviewView.reset();
+      review.replaceChildren();
+      reviewView = null;
       scroller.hidden=false;
       phase='first';
       focusGroup();
@@ -421,10 +405,8 @@
       });
       loadScene(!previous?.listeningUsedHint);
       paint(canvas,layout,picture,states,false);
-      const tag=material.querySelector('.hive-material-student');
-      tag.hidden=false;
-      tag.textContent=name;
-      LearningRecord.begin(words,name);
+      studentName=showIdentity(material,data.cName,studentName);
+      LearningRecord.begin(words,studentName);
       byId('winModal').style.display='none';
       refresh();
       welcome.hidden=false;
@@ -432,8 +414,10 @@
         welcome.hidden=true;
         phase='review';
         scroller.hidden=true;
-        reviewCards.append(reviewList.cloneNode(true));
-        reviewCards.scrollTop=0;
+        reviewView=makeReviewCards(words,{
+          pinyin:pinyinVisible, zhuyin:zhuyinVisible, foreign:transVisible
+        });
+        review.replaceChildren(reviewHeading,reviewView.cards,reviewView.status,begin);
         review.hidden=false;
         refresh();
         reviewHeading.focus({preventScroll:true});
@@ -530,10 +514,13 @@
       speak();
     });
 
-    window.addEventListener('pagehide',stopAudio);
+    window.addEventListener('pagehide',()=>{
+      reviewView?.reset();
+      stopAudio();
+    });
     renderTime();
     refresh();
-    requireStudentName(game,board,name=>restart(name));
+    requireStudentName(game,board,'listening',name=>restart(name));
   }
 
   window.IMIHiveListening=Object.freeze({mount,validDuration});

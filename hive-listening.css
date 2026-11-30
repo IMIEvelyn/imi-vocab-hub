@@ -1,4 +1,3 @@
-.hive-picker.hive-picker-three { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100% - 24px, 780px); }
 .hive-listening { max-height: none; }
 .listen-play { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 6px; min-height: 0; }
 .listen-title { margin: 0; font-size: clamp(15px, 4vw, 22px); }
@@ -8,6 +7,7 @@
   position: relative;
   aspect-ratio: var(--listen-width) / var(--listen-height);
   width: min(100%, calc(var(--listen-width) * .82px));
+  min-width: var(--listen-min-width);
   flex: none;
   margin: auto;
 }
@@ -76,10 +76,27 @@
 .listen-welcome { pointer-events: none; }
 .hive-awaiting-name .listen-board .listen-scroll { visibility: hidden; }
 #resultListeningScene { display: block; width: 100%; max-height: 310px; margin: 8px auto; object-fit: contain; border-radius: 14px; }
-@media (max-width: 520px) {
-  .hive-picker.hive-picker-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hive-picker-three [href*="activity=listening"] { grid-column: 1 / -1; }
-}
 @media (prefers-reduced-motion: reduce) {
   .listen-open .listen-face, .listen-first, .listen-first .finger-guide { animation: none; }
 }
+
+.listen-play:has(.listen-time[hidden]) { grid-template-rows: auto auto minmax(0, 1fr); }
+.listen-review:has(.hive-review-status:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.hive-awaiting-name .listen-board {
+  background: radial-gradient(ellipse at 28% 72%, #ffe9ad 0, transparent 46%), #fff5db;
+}
+.hive-awaiting-name .listen-board::before, .hive-awaiting-name .listen-board::after {
+  content: ''; position: absolute; width: min(20vw, 100px); aspect-ratio: 1; opacity: .25;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  background: #e5b560;
+}
+.hive-awaiting-name .listen-board::before { inset: 12% auto auto 11%; box-shadow: none; }
+.hive-awaiting-name .listen-board::after { inset: auto 12% 11% auto; }
+@media (min-width: 768px) and (pointer: fine) {
+  .hive-game.hive-listening { width: min(100%, 1200px); }
+  .listen-landscape { width: var(--listen-desktop-width, 100%); min-width: 0; }
+  .listen-tile { container-type: inline-size; }
+  .listen-face { font-size: clamp(18px, 38cqw, 64px); }
+}
+
+.hive-awaiting-name .listen-title { visibility: hidden; }
