@@ -351,6 +351,15 @@
     let studentName = '';
     let dropTimer, dropDueAt, waitToDrop, dropCount;
     const settledCards = () => boardCards.filter(card => card.landed);
+    const answerCards = () => activeDrop?.appeared ? boardCards : settledCards();
+    const dropAppearance = new IntersectionObserver(entries => {
+      const drop = activeDrop;
+      if (!drop || !entries.some(entry => entry.target === drop.card.element && entry.intersectionRatio >= .01)) return;
+      dropAppearance.unobserve(drop.card.element);
+      drop.appeared = true;
+      if (pendingWords) resolveAnswer(pendingWords);
+    }, {root: board, threshold: .01});
+
     function positionCards() {
       const landed = settledCards();
       const remainingLevels = stackLimit - landed.reduce((highest, card) => Math.max(highest, card.level + 1), 0);
@@ -431,6 +440,7 @@
       ], {duration:slideDuration, easing:'cubic-bezier(.28,.19,.32,1)'});
       function land() {
         if (activeDrop?.animation !== animation || closeStar) return;
+        dropAppearance.unobserve(card.element);
         activeDrop = null;
         card.landed = true;
         card.element.classList.remove('hive-falling');
@@ -448,8 +458,9 @@
         refreshInput();
         scheduleDrop();
       }
-      activeDrop = {animation, card, land};
+      activeDrop = {animation, card, land, appeared: false};
       animation.onfinish = land;
+      dropAppearance.observe(card.element);
     }
 
     function pauseDrops() {
@@ -464,6 +475,7 @@
     function clearBoard() {
       clearTimeout(dropTimer);
       dropTimer = null;
+      dropAppearance.disconnect();
       activeDrop?.animation.cancel();
       activeDrop = null;
       for (const card of boardCards.splice(0)) card.element.remove();
@@ -638,7 +650,7 @@
     });
 
     function resolveAnswer(words) {
-      const cards = settledCards();
+      const cards = answerCards();
       const ready = words.filter(word => remaining.includes(word) && matchingCards(word, cards).length);
       const distinct = [...new Map(ready.map(word => [word.str, word])).values()];
       if (!distinct.length) return false;
@@ -659,11 +671,20 @@
 
     function acceptAnswer(word) {
       if (!playing || !remaining.includes(word)) return;
-      const matched = new Set(matchingCards(word, settledCards()));
+      const matched = new Set(matchingCards(word, answerCards()));
       if (!matched.size) return;
       resetCandidates();
       if (closeStar) closeStar(true, false);
       else pauseDrops();
+      if (activeDrop && matched.has(activeDrop.card)) {
+        const {card, animation} = activeDrop;
+        dropAppearance.unobserve(card.element);
+        // Keep the disappearing card at its current position when the drop is cancelled.
+        card.element.style.transform = getComputedStyle(card.element).transform;
+        animation.cancel();
+        activeDrop = null;
+        waitToDrop = interval;
+      }
       board.querySelectorAll('.hive-hinted').forEach(tile => tile.classList.remove('hive-hinted'));
       input.value = '';
       message.hidden = true;
