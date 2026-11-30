@@ -281,16 +281,6 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .imi-student-test .congrats-zhuyin,
 .imi-student-test .congrats-pinyin { display: none; }
 
-.hive-picker .hive-activity-card {
-  display: grid;
-  grid-template-rows: auto auto 1fr;
-  justify-items: center;
-  align-content: start;
-  gap: 3px;
-  padding: 10px;
-  background: #fffefa;
-  min-width: 0;
-}
 .hive-activity-card strong { font-size: clamp(17px, 4vw, 23px); }
 .hive-activity-card span { font-size: clamp(13px, 3vw, 16px); }
 .hive-activity-thumbnail { width: 100%; aspect-ratio: 7 / 4; object-fit: contain; margin-top: 6px; border-radius: 10px; background: #fff6e4; }
@@ -318,7 +308,6 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-tally:disabled { cursor: default; }
 @media (max-width: 520px) {
   .hive-picker { padding: 13px; gap: 7px; }
-  .hive-picker .hive-activity-card { padding: 7px; }
 }
 
 .hive-game .hive-form { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -467,36 +456,76 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 }
 .hive-material-tags .info-tag[hidden] { display: none; }
 .hive-material-tags .info-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Soft fields of color connect the activity signs to the garden. */
+.hive-picker.hive-garden-lobby:not(.hive-review-page) {
+  margin-block: clamp(12px, 3.8vh, 36px) 18px;
+  padding: clamp(12px, 3vw, 26px);
+  gap: clamp(12px, 3vw, 22px);
+  background: radial-gradient(ellipse at 92% 97%, #e0e6cecf 0, transparent 48%),
+              radial-gradient(ellipse at 13% 23%, #fcdfc868 0, transparent 48%), #fffaf0f2;
+  box-shadow: 0 16px 40px #6b512818;
+}
+.hive-garden-lobby:not(.hive-review-page) > .hive-material-card {
+  padding: 10px 8px 14px;
+  border: 0;
+  border-bottom: 1px solid #9b80543c;
+  border-radius: 0;
+  background: transparent;
+}
+.hive-garden-lobby:not(.hive-review-page) .hive-material-title { color: #354539; }
+.hive-garden-lobby:not(.hive-review-page) .hive-material-tags .info-tag {
+  border: 0; background: #f6f1e1; color: #536052;
+}
 .hive-garden-trail {
-  position: relative; isolation: isolate; display: grid; gap: 10px;
-  grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 24px 10px;
+  position: relative; isolation: isolate; display: grid; gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 12px 0;
 }
 .hive-garden-trail[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hive-garden-trail::before {
-  content: ''; position: absolute; z-index: -1; inset: 34% 5% 0;
-  border-top: 22px solid #e6c99180; border-radius: 50%;
+  content: ''; position: absolute; z-index: -1; inset: 40% 6% -25%;
+  border-top: 1px dashed #ac916485; border-radius: 50%;
+  background: radial-gradient(ellipse at top, #ebd9ba54, transparent 65%);
 }
-.hive-picker .hive-wooden-sign {
-  position: relative; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; align-items: center;
-  min-width: 0; justify-items: center; padding: 18px 27px 13px; gap: 5px;
-  border: 0; border-radius: 16px; background: transparent;
-  box-shadow: none; color: #422d20;
+.hive-picker .hive-activity-card {
+  --sign-color: #e9eedf;
+  position: relative; display: grid; align-items: center;
+  grid-template-rows: auto 1fr; justify-items: center;
+  min-width: 0; padding: 12px 26px 16px; gap: 9px;
+  border: 1px solid #897d6038; border-radius: 21px 15px 22px 16px;
+  color: #344236; background: linear-gradient(130deg, #fffdf7 30%, var(--sign-color));
+  box-shadow: 0 4px 10px #6e593b10;
 }
-.hive-wooden-sign::before, .hive-wooden-sign::after {
-  position: absolute; inset: 0; z-index: -2; content: '';
-  clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%);
-  background: #b58b5c;
+.hive-picker .hive-activity-card[href*="activity=typing"] { --sign-color: #f1e9db; }
+.hive-picker .hive-activity-card[href*="activity=listening"] { --sign-color: #ebe7f1; }
+.hive-picker .hive-activity-card:hover { border-color: #82785c; box-shadow: 0 5px 14px #6e593b29; }
+.hive-garden-trail[data-count="3"] .hive-activity-card:nth-child(2) { transform: translateY(-10px); }
+.hive-activity-caption { display: grid; gap: 3px; min-width: 0; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.hive-activity-caption > span, .hive-review-caption > span { color: #586354; font-weight: 500; }
+.hive-activity-arrow { color: #6c715f; font: 500 1.15rem/1 system-ui, sans-serif; }
+.hive-activity-card > .hive-activity-arrow { position: absolute; right: 12px; bottom: 15px; }
+.hive-lobby-illustration {
+  position: relative; display: grid; place-items: center;
+  width: 94px; height: 64px; flex: none;
 }
-.hive-wooden-sign::after {
-  inset: 2px; z-index: -1;
-  background: repeating-linear-gradient(4deg, #9566350e 0 1px, transparent 2px 11px), linear-gradient(#fff8da, #eac69a);
+.hive-lobby-illustration .hive-activity-visual { width: 88px; aspect-ratio: auto; }
+.hive-lobby-illustration .hive-activity-thumbnail { background: transparent; aspect-ratio: auto; }
+.hive-lobby-hex {
+  position: absolute; display: grid; place-items: center; width: 40px; aspect-ratio: 1;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  font: 700 1rem/1 system-ui, sans-serif; color: #3c5342;
 }
-.hive-picker .hive-wooden-sign:hover::after {
-  background: repeating-linear-gradient(4deg, #95663512 0 1px, transparent 2px 11px), linear-gradient(#fffbea, #f0d3a8);
+.hive-lobby-first { left: 12px; top: 5px; background: linear-gradient(135deg, #f4eafa, #dacde5); }
+.hive-lobby-second { right: 12px; bottom: 5px; background: linear-gradient(135deg, #e5efce, #c7dab0); }
+.hive-lobby-sound { width: 60px; background: linear-gradient(130deg, #f3e9f0, #dbd0e4); color: #554964; }
+.hive-speaker-mark { position: relative; display: block; width: 32px; height: 22px; }
+.hive-speaker-mark::before {
+  content: ''; position: absolute; inset: 0 auto 0 2px; width: 15px; background: currentColor;
+  clip-path: polygon(0 34%, 40% 34%, 100% 0, 100% 100%, 40% 66%, 0 66%);
 }
-.hive-garden-trail[data-count="3"] .hive-wooden-sign:nth-child(2) { transform: translateY(-18px); }
-.hive-activity-caption { display: grid; gap: 2px; min-width: 0; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-.hive-activity-arrow { font-weight: 750; color: #795535; }
+.hive-speaker-mark::after {
+  content: ''; position: absolute; inset: 2px 3px 2px auto; width: 12px;
+  border-right: 4px double currentColor; border-radius: 50%;
+}
 .hive-activity-visual {
   display: grid; place-items: center; position: relative;
   width: min(138px, 100%); aspect-ratio: 7 / 4; margin-inline: auto;
@@ -511,21 +540,30 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   position: absolute; inset: auto 11% 0 auto; color: #fff9e8; background: #31584c;
   border-radius: 5px; padding: 1px 5px; font-size: 1rem; line-height: 1.1;
 }
-.hive-garden-clearing { display: flex; justify-content: center; align-items: center; gap: clamp(8px, 3vw, 24px); }
-.hive-garden-lobby .hive-garden-clearing .hive-garden-mascots { width: min(190px, 40%); }
+.hive-garden-clearing {
+  display: flex; align-items: center; justify-content: center; gap: clamp(5px, 2vw, 18px);
+  padding: 5px 0 0;
+}
+.hive-garden-lobby .hive-garden-clearing .hive-garden-mascots {
+  width: min(225px, 43%); height: auto; display: block;
+  mix-blend-mode: multiply;
+}
 .hive-garden-lobby .hive-review-book {
-  position: relative; isolation: isolate; display: grid; gap: 3px; justify-items: center;
-  min-height: 70px; padding: 11px clamp(12px, 3vw, 25px); border: 0; background: transparent;
-  color: #4f4132; text-align: center; font-size: .9rem; white-space: normal;
+  display: flex; align-items: center; justify-content: flex-start; gap: 9px;
+  min-height: 56px; padding: 9px 10px; border: 1px solid #8b856642; border-radius: 12px;
+  background: #fffdf4e8; color: #36483a; text-align: start; font-size: .92rem; white-space: normal;
 }
-.hive-review-book::before, .hive-review-book::after {
-  position: absolute; z-index: -1; content: ''; inset: 3% 50% 2% 0;
-  border: 1px solid #d1b779; border-radius: 7px 14px 5px 4px;
-  transform: skewY(5deg); background: linear-gradient(90deg, #fffdf2 86%, #ead7a7);
-  box-shadow: 0 3px #ceab73;
+.hive-review-caption { display: grid; gap: 2px; line-height: 1.15; }
+.hive-review-caption > span { font-size: .76rem; }
+.hive-book-pages {
+  position: relative; display: block; width: 28px; height: 21px; flex: 0 0 28px; color: #706747;
 }
-.hive-review-book::after { inset-inline: 50% 0; transform: skewY(-5deg); border-radius: 14px 7px 4px 5px; background: linear-gradient(90deg, #ead7a7, #fffdf2 15%); }
-.hive-book-speaker { font-size: 1rem; }
+.hive-book-pages::before, .hive-book-pages::after {
+  position: absolute; content: ''; inset: 0 50% 1px 0;
+  border: 1px solid currentColor; border-radius: 3px 8px 1px 2px;
+  background: repeating-linear-gradient(#f9ecce 0 5px, #85724e66 5px 6px); transform: skewY(9deg);
+}
+.hive-book-pages::after { inset-inline: 50% 0; transform: skewY(-9deg); border-radius: 8px 3px 2px 1px; }
 .hive-review-page > .hive-control { justify-self: start; }
 .hive-review-page .listen-review-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 126px), 1fr)); }
 .hive-review-status { margin: 0; text-align: center; color: #89402c; font-size: .85rem; }
@@ -551,22 +589,27 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-typing-game .hive-header-controls [aria-pressed="true"] { background: #f8dfa0; border-color: #ae762d; }
 .hive-typing-game .hive-header-controls [aria-pressed="true"]::after { content: '✓'; margin-inline-start: 4px; }
 @media (max-width: 767px), (pointer: coarse) {
-  .hive-garden-trail, .hive-garden-trail[data-count="2"] { grid-template-columns: minmax(0, 1fr); padding-block: 0; }
+  .hive-garden-trail, .hive-garden-trail[data-count="2"] { grid-template-columns: minmax(0, 1fr); padding-block: 0; gap: 8px; }
   .hive-garden-trail::before {
-    inset: 0 28% -8%; border: 0; border-inline-start: 22px solid #e6c99180;
-    transform: rotate(-15deg); border-radius: 50%;
+    inset: 0 30% -6%; border: 0; border-inline-start: 1px dashed #ac916485; transform: rotate(-9deg);
   }
-  .hive-picker .hive-wooden-sign {
-    width: min(100%, 425px); box-sizing: border-box; min-height: 93px; grid-template-rows: auto;
-    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr) auto;
-    padding: 8px clamp(21px, 8vw, 38px); gap: 7px;
+  .hive-picker .hive-activity-card {
+    width: min(calc(100% - 10px), 465px); box-sizing: border-box; min-height: 72px;
+    grid-template: auto / 76px minmax(0, 1fr) auto; justify-items: start;
+    padding: 6px 12px; gap: 9px;
   }
-  .hive-garden-trail .hive-wooden-sign:nth-child(odd) { justify-self: start; }
-  .hive-garden-trail .hive-wooden-sign:nth-child(even) { justify-self: end; }
-  .hive-garden-trail[data-count="3"] .hive-wooden-sign:nth-child(2) { transform: none; }
-  .hive-picker .hive-wooden-sign { width: min(94%, 425px); }
-  .hive-wooden-sign .hive-activity-caption { text-align: start; justify-self: start; }
-  .hive-garden-lobby .hive-garden-clearing .hive-garden-mascots { width: min(125px, 34%); }
+  .hive-garden-trail .hive-activity-card:nth-child(odd) { justify-self: start; }
+  .hive-garden-trail .hive-activity-card:nth-child(even) { justify-self: end; }
+  .hive-garden-trail[data-count="3"] .hive-activity-card:nth-child(2) { transform: none; }
+  .hive-activity-card .hive-activity-caption { text-align: start; }
+  .hive-activity-card > .hive-activity-arrow { position: static; }
+  .hive-lobby-illustration { width: 76px; height: 52px; }
+  .hive-lobby-illustration .hive-activity-visual { width: 72px; }
+  .hive-lobby-hex { width: 34px; }
+  .hive-lobby-first { left: 8px; top: 2px; }
+  .hive-lobby-second { right: 8px; bottom: 2px; }
+  .hive-lobby-sound { width: 48px; }
+  .hive-garden-lobby .hive-garden-clearing .hive-garden-mascots { width: min(155px, 42%); }
   .hive-typing-game:not(.hive-awaiting-name) .hive-play-content:has(> .hive-header-controls:not([hidden])) {
     grid-template-rows: auto auto auto minmax(var(--hive-board-min, 0px), 1fr);
   }

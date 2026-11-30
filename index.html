@@ -787,7 +787,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-listening-3">
-<link rel="stylesheet" href="hive-typing.css?v=13">
+<link rel="stylesheet" href="hive-typing.css?v=14">
 <link rel="stylesheet" href="hive-listening.css?v=3">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
@@ -1200,9 +1200,13 @@ window.IMIStudentLinks=StudentLinks;
         parseAndStart(dataObj.vText);
       } catch(e) {
         console.error(e); 
-        StudentLinks.notice("學生連結無法讀取：" + (e.message || "請重新複製完整連結。"), true);
-        document.getElementById('teacherPanel').style.display = 'flex'; 
         document.getElementById('gameContainer').style.display = 'none';
+        document.querySelector('.hive-game')?.remove();
+        const notice = document.createElement('main');
+        notice.className = 'hive-ended';
+        notice.setAttribute('role', 'alert');
+        notice.textContent = '學生連結無法讀取：' + (e.message || '請重新複製完整連結。');
+        document.body.append(notice);
       }
     } else {
       document.getElementById('teacherPanel').style.display = 'flex';
@@ -2903,7 +2907,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=18"></script>
+<script src="hive-typing.js?v=19"></script>
 <script src="hive-listening.js?v=3"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

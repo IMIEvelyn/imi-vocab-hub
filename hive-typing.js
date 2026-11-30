@@ -33,8 +33,18 @@
     caption.append(node('strong', '', label), translation);
     const arrow = node('span', 'hive-activity-arrow', '›');
     arrow.setAttribute('aria-hidden', 'true');
-    card.classList.add('hive-wooden-sign');
-    card.append(activityIcon(activity, filename), caption, arrow);
+    const illustration = node('span', 'hive-lobby-illustration');
+    if (activity === 'listening') {
+      const badge = node('span', 'hive-lobby-hex hive-lobby-sound');
+      badge.append(node('i', 'hive-speaker-mark'));
+      illustration.append(badge);
+    } else if (activity === 'pairing') {
+      illustration.append(node('span', 'hive-lobby-hex hive-lobby-first', '花'), node('span', 'hive-lobby-hex hive-lobby-second', '園'));
+    } else {
+      illustration.append(activityIcon(activity, filename));
+    }
+    illustration.setAttribute('aria-hidden', 'true');
+    card.append(illustration, caption, arrow);
     return card;
   }
 
@@ -201,7 +211,7 @@
       const trail = node('nav', 'hive-garden-trail');
       trail.setAttribute('aria-label', '練習活動');
       trail.dataset.count = available.length;
-      if (available.includes('pairing')) trail.append(activityCard('詞序配對','Vocabulary Matching','pairing','hive-matching-thumb.webp'));
+      if (available.includes('pairing')) trail.append(activityCard('詞序配對','Vocabulary Matching','pairing'));
       if (available.includes('typing')) trail.append(activityCard('打字練習','Typing Practice','typing','hive-keyboard-thumb.webp'));
       if (available.includes('listening')) trail.append(activityCard('聽音辨字','Listen and Type','listening'));
       const clearing = node('div', 'hive-garden-clearing');
@@ -209,7 +219,12 @@
       book.classList.add('hive-review-book');
       const english = node('span', '', 'Vocabulary Review');
       english.lang = 'en';
-      book.append(node('strong', '', '詞彙複習'), english, node('span', 'hive-book-speaker', '🔊'));
+      const pages = node('span', 'hive-book-pages');
+      pages.setAttribute('aria-hidden', 'true');
+      const caption = node('span', 'hive-review-caption');
+      caption.append(node('strong', '', '詞彙複習'), english);
+      book.append(pages, caption, node('span', 'hive-activity-arrow', '›'));
+      book.lastElementChild.setAttribute('aria-hidden', 'true');
       clearing.append(book, gardenMascots());
       chooser.append(trail, clearing);
     }
@@ -498,11 +513,10 @@
       else header.insertBefore(controls, header.lastElementChild);
       syncAnnotationVisibility();
     }
-    mobile.addEventListener('change', placeDisplayControls);
-    placeDisplayControls();
     game.append(playArea, entry);
     document.body.append(game);
-    syncAnnotationVisibility();
+    mobile.addEventListener('change', placeDisplayControls);
+    placeDisplayControls();
 
     const viewport = window.visualViewport;
     let viewportHeight;
