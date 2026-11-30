@@ -493,12 +493,12 @@
     function setBusy(value) {
       busy = value;
       input.readOnly = value;
-      submit.disabled = value;
+      // Students may prepare an answer before a complete word has landed.
+      submit.disabled = value || !hintCards().length;
     }
 
     function refreshInput() {
-      const cards = settledCards();
-      setBusy(!playing || feedback || historyOpen || !remaining.some(word => matchingCards(word, cards).length));
+      setBusy(!playing || feedback || historyOpen);
       tallyStars();
       syncHint();
     }
@@ -512,6 +512,7 @@
       waitToDrop = 0;
       feedback = false;
       historyOpen = false;
+      composing = false;
       stars = 0;
       hintUsed = false;
       setBusy(true);
@@ -534,6 +535,7 @@
         welcomeHost.hidden = true;
         LearningRecord.start();
         playing = true;
+        refreshInput();
         scheduleDrop();
       }, {skipGreeting});
       window.IMIStudentTypography?.prepareGreeting(script);
@@ -589,7 +591,7 @@
 
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (busy || composing) return;
+      if (submit.disabled || composing) return;
       resetCandidates();
       const cards = settledCards();
       const reading = keyboard.mode && IMIHiveKeyboard.parseReading(input.value, keyboard.mode);
