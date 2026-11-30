@@ -577,13 +577,35 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   transform: skewY(10deg);
 }
 .hive-book-pages::after { inset-inline: 50% 0; transform: skewY(-10deg); border-radius: 6px 2px 2px 2px; }
-.hive-notebook .hive-notebook-art { display: flex; justify-content: flex-end; align-items: end; min-height: 105px; }
+.hive-notebook .hive-notebook-art {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 105px;
+}
+.hive-notebook-brand {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  margin-block-end: 10px;
+  color: #6b4d2b;
+  font: 600 clamp(.65rem, 1.5vw, .78rem)/1.2 system-ui, sans-serif;
+  text-decoration: none;
+}
+.hive-notebook-brand img { display: block; width: 48px; height: auto; }
+.hive-notebook-brand:hover span { text-decoration: underline; }
+.hive-notebook-brand:focus-visible { outline: 2px solid #815b2f; outline-offset: 3px; border-radius: 2px; }
 .hive-notebook-art .hive-garden-mascots {
   display: block;
   position: static;
   inset: auto;
   transform: none;
   opacity: 1;
+  flex: 0 0 auto;
   width: min(57%, 210px);
   height: auto;
   max-height: none;
@@ -603,7 +625,9 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-name-gate .hive-input { min-width: 0; background: #fffdf5de; border-color: #8a8e767d; }
 .hive-name-gate.hive-note-typing [type=submit] { border-color: #c0cfd3; background: #dee9ea; color: #354d58; }
 .hive-name-gate.hive-note-listening [type=submit] { border-color: #ddbea0; background: #f1dec6; color: #60462e; }
-.hive-short-entry .hive-name-gate .hive-notebook-art { display: none; }
+.hive-short-entry .hive-name-gate .hive-notebook-art { min-height: 0; }
+.hive-short-entry .hive-name-gate .hive-notebook-brand { margin-block-end: 0; }
+.hive-short-entry .hive-name-gate .hive-notebook-art .hive-garden-mascots { display: none; }
 .hive-short-entry .hive-name-gate.hive-notebook { padding-block: 10px; gap: 5px; }
 .hive-short-entry .hive-name-gate label { margin-top: 5px; }
 .hive-awaiting-name :is(.hive-board, .listen-board) { background: transparent; box-shadow: none; border-color: transparent; }

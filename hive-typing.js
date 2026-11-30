@@ -35,7 +35,7 @@
     if (activity === 'pairing' || activity === 'typing') {
       const thumbnail = node('img');
       thumbnail.src = activity === 'pairing'
-        ? 'assets/hive-matching-thumb.webp'
+        ? 'assets/hive-matching-icon.svg'
         : 'assets/hive-keyboard-thumb.webp';
       thumbnail.alt = '';
       ribbon.append(thumbnail);
@@ -64,7 +64,20 @@
 
   function notebookArtwork() {
     const artwork = node('div', 'hive-notebook-art');
-    artwork.append(gardenMascots());
+    const brand = node('a', 'hive-notebook-brand');
+    brand.href = 'https://imiteacherevelyn.wixsite.com/mandarin-hub';
+    brand.target = '_blank';
+    brand.rel = 'noopener noreferrer';
+    brand.setAttribute('aria-label', 'Made by IMI Teacher Studio · IMI 墨水心華語學堂（另開分頁）');
+    const logo = node('img');
+    logo.src = 'assets/hive-notebook-logo.webp';
+    logo.alt = '';
+    logo.width = 288;
+    logo.height = 138;
+    const credit = node('span', '', 'Made by IMI Teacher Studio');
+    credit.lang = 'en';
+    brand.append(logo, credit);
+    artwork.append(brand, gardenMascots());
     return artwork;
   }
 

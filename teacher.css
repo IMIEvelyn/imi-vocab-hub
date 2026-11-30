@@ -10,6 +10,8 @@ body.imi-teacher{padding:20px;background-color:#fff8ee;color:#30303d;align-items
 .imi-teacher .tu-sidebar{background:#fff;border:1px solid #e3dbe8;border-radius:16px;padding:18px;align-self:start}
 .imi-teacher .tu-sidebar-section + .tu-sidebar-section{margin-top:18px;padding-top:14px;border-top:1px solid #e3dbe8}
 .imi-teacher .tu-sidebar-section h2{margin-top:0}
+.imi-teacher #tuMaterialHeading{font-size:clamp(1.05rem,6vw,1.5rem);white-space:nowrap}
+.imi-teacher .tu-material-credit{font-size:.65em;color:#805a2e}
 .imi-teacher .tu-sidebar-section[aria-labelledby="tuStudentHeading"] > .setting-item{margin-bottom:12px}
 .imi-teacher .settings-grid{display:flex;flex-direction:column;gap:14px;margin:0}
 .imi-teacher .setting-item{margin:0;width:100%}.imi-teacher .setting-item label{font-size:15px}
