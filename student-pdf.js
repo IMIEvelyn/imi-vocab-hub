@@ -95,6 +95,8 @@ const StudentPDF = (() => {
     const nameY = y; y += Math.max(name.length, classroom.length) * 41 + 14;
     const teacherY = y; y += Math.max(teacher.length, count.length) * 39 + 14;
     const completionY = y; y += completion.length * 39 + 26;
+    const sceneY = y, sceneHeight = record.listeningScene ? 334 : 0;
+    y += sceneHeight;
     const timeline = history(record), historyY = y, historyHeight = 75 + timeline.length * 40;
     y += historyHeight + 28;
     if (y + 52 > BOTTOM - 160) {
@@ -107,11 +109,12 @@ const StudentPDF = (() => {
       ];
       const stackedNameY = activityY + 46;
       const stackedCompletionY = stackedNameY + stack.length * 39 + 16;
-      const stackedHistoryY = stackedCompletionY + completion.length * 39 + 26;
+      const stackedSceneY = stackedCompletionY + completion.length * 39 + 26;
+      const stackedHistoryY = stackedSceneY + sceneHeight;
       return { title, titleY, activityY, stack, nameY: stackedNameY, completion, completionY: stackedCompletionY,
-        timeline, historyY: stackedHistoryY, historyHeight, tableY: stackedHistoryY + historyHeight + 80 };
+        timeline, sceneY: stackedSceneY, historyY: stackedHistoryY, historyHeight, tableY: stackedHistoryY + historyHeight + 80 };
     }
-    return { title, name, classroom, teacher, count, completion, titleY, activityY, nameY, teacherY, completionY, timeline, historyY, historyHeight, tableY: y + 52 };
+    return { title, name, classroom, teacher, count, completion, titleY, activityY, nameY, teacherY, completionY, timeline, sceneY, historyY, historyHeight, tableY: y + 52 };
   }
   function layout(record, ctx) {
     const columns = makeColumns(record), wordColumn = columns.find(column => column.key === 'word');
@@ -179,7 +182,7 @@ const StudentPDF = (() => {
       cursor += unit.width;
     }
   }
-  function drawPage(ctx, plan, page, record, number) {
+  function drawPage(ctx, plan, page, record, number, artwork) {
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
     text(ctx, page.first ? 'My record 學習紀錄' : 'My record 學習紀錄（續）', M, 70, page.first ? 52 : 40, true);
     text(ctx, 'IMI MANDARIN', W - M, 90, 24, false, COLORS.text, 'right');
@@ -187,13 +190,14 @@ const StudentPDF = (() => {
     if (page.first) {
       const h = plan.header;
       h.title.forEach((value, i) => text(ctx, value, M, h.titleY + i * 49, 38, true));
-      text(ctx, '活動：' + (record.typingScore ? '打字練習 · Typing Practice' : record.metadata.activityName || '詞序配對'), M, h.activityY, 28, true);
+      text(ctx, '活動：' + studentActivityLabel(record), M, h.activityY, 28, true);
       if (h.stack) lines(ctx, h.stack, M, h.nameY, 28, 39);
       else {
         lines(ctx, h.name, M, h.nameY, 30, 41); lines(ctx, h.classroom, M + 725, h.nameY, 30, 41);
         lines(ctx, h.teacher, M, h.teacherY, 28, 39); lines(ctx, h.count, M + 725, h.teacherY, 28, 39);
       }
       lines(ctx, h.completion, M, h.completionY, 28, 39);
+      if (artwork) drawResultScene(ctx, artwork, M, h.sceneY, W - 2 * M, 310);
       roundRect(ctx, M, h.historyY, W - 2 * M, h.historyHeight, 23, COLORS.cream);
       text(ctx, 'My record 學習紀錄', M + 28, h.historyY + 20, 30, true);
       h.timeline.forEach((event, i) => {
@@ -271,10 +275,11 @@ const StudentPDF = (() => {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
+    const artwork = record.listeningScene ? await loadResultScene(record.listeningScene) : null;
     const plan = layout(record, ctx), images = [];
     for (let i = 0; i < plan.pages.length; i++) {
       if (signal?.aborted) { canvas.width = canvas.height = 1; throw new DOMException('Canceled', 'AbortError'); }
-      drawPage(ctx, plan, plan.pages[i], record, i + 1);
+      drawPage(ctx, plan, plan.pages[i], record, i + 1, artwork);
       const image = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image unavailable')), 'image/jpeg', .96));
       images.push(new Uint8Array(await image.arrayBuffer()));
       if (progress) progress(i + 1, plan.pages.length);

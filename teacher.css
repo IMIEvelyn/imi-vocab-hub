@@ -166,3 +166,9 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-typing-speed label{display:block;cursor:default}
 .imi-teacher .tu-typing-speed label[for=tuAllowTypingSpeed]{display:inline;cursor:pointer}
 .imi-teacher #tuAllowTypingSpeed{margin:8px 0 0 4px;vertical-align:middle;cursor:pointer}
+
+.imi-teacher .tu-listening-time{flex:1 1 180px;min-width:0}
+.imi-teacher .tu-listening-time[hidden]{display:none}
+.imi-teacher .tu-listening-time label{display:block}
+.imi-teacher .tu-listening-presets{margin-top:6px;gap:4px}
+.imi-teacher .tu-listening-presets button{padding:5px 9px}

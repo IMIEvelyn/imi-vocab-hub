@@ -342,14 +342,25 @@ function makeActivitySettings(){
   const typing=field(typingRow,'tuTyping','打字練習');
   pair.type=typing.type='checkbox';
   pair.checked=true;
-  const listeningRow=el('div',undefined,'tu-activity-row tu-activity-pending');
+  const listeningRow=el('div',undefined,'tu-activity-row');
   const listening=field(listeningRow,'tuListening','聽音辨字');
   listening.type='checkbox';
-  listening.disabled=true;
-  listening.setAttribute('aria-describedby','tuListeningStatus');
-  const listeningStatus=el('span','籌備中','tu-activity-status');
-  listeningStatus.id='tuListeningStatus';
-  listeningRow.append(listeningStatus);
+  const timerSettings=el('div',undefined,'setting-item tu-listening-time');
+  const duration=field(timerSettings,'tuListeningMinutes','倒數時間（分鐘）');
+  duration.type='number';
+  duration.inputMode='decimal';
+  duration.step='any';
+  duration.placeholder='不限時';
+  const presets=el('div',undefined,'tu-row tu-listening-presets');
+  for(const [value,label] of [['','不限時'],['3','3 分鐘'],['5','5 分鐘'],['10','10 分鐘']]){
+    presets.append(button(label,()=>{
+      duration.value=value;
+      duration.dispatchEvent(new Event('input',{bubbles:true}));
+    }));
+  }
+  timerSettings.append(presets);
+  timerSettings.hidden=true;
+  listeningRow.append(timerSettings);
   activities.append(pairRow,typingRow,listeningRow);
 
   const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
@@ -373,21 +384,32 @@ function makeActivitySettings(){
   typingRow.append(speedSettings);
   activities.addEventListener('change',()=>{
     speedSettings.hidden=!typing.checked;
+    timerSettings.hidden=!listening.checked;
     stale();
   });
+  duration.addEventListener('input',stale);
   return activities;
 }
 function activitySettings(){
-  const pairing=$('tuPairing').checked,typing=$('tuTyping').checked;
-  if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
-  // Matching-only links retain their existing payload format.
-  if(!typing)return {};
-  return {typing:{
+  const pairing=$('tuPairing').checked,typing=$('tuTyping').checked,listening=$('tuListening').checked;
+  if(!pairing&&!typing&&!listening)throw Error('請至少勾選一個練習活動。');
+  const settings={};
+  if(typing)settings.typing={
     pairing,
     dropInterval:Number($('tuTypingSpeed').value),
     allowSpeedChange:$('tuAllowTypingSpeed').checked
-  }};
+  };
+  if(listening){
+    const field=$('tuListeningMinutes');
+    const durationMinutes=field.value===''?null:Number(field.value);
+    if(field.validity.badInput||(durationMinutes!==null&&!IMIHiveListening.validDuration(durationMinutes))){
+      throw Error('聽音辨字的倒數時間請輸入大於 0 的分鐘數，或留空。');
+    }
+    settings.listening={pairing,durationMinutes};
+  }
+  return settings;
 }
+
 function payload(){
   for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
     if(/[<>]/.test($(id).value))throw Error('教材資訊請使用純文字，不含HTML標記。');

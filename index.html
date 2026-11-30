@@ -786,8 +786,9 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=hive-typing-9">
+<link rel="stylesheet" href="teacher.css?v=hive-listening-1">
 <link rel="stylesheet" href="hive-typing.css?v=12">
+<link rel="stylesheet" href="hive-listening.css?v=1">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
 
@@ -918,6 +919,7 @@ body {
 <span class="congrats-unit"><span>棒</span><span class="congrats-zhuyin"><span>ㄅ</span><span>ㄤ</span><span class="congrats-tone">ˋ</span></span></span>
 <span class="congrats-unit"><span>了</span><span class="congrats-zhuyin"><span class="congrats-tone light">˙</span><span>ㄌ</span><span>ㄜ</span></span></span><span class="congrats-mark">！</span></h1><p class="congrats-pinyin">tài bàng le</p>
         <p class="result-congratulations">Good job!</p>
+        <img id="resultListeningScene" alt="本輪揭圖成果" hidden>
         <div id="finalStarsContainer" class="final-stars" aria-hidden="true"></div>
         <p id="finalStarText" class="final-star-text"></p>
         <div id="resultIdentity" class="result-identification" hidden>
@@ -1159,16 +1161,14 @@ window.IMIStudentLinks=StudentLinks;
         studentTestMode = dataObj.testMode === true;
         document.body.classList.toggle('imi-student-test', studentTestMode);
         studentForeignEnabled = !studentTestMode && dataObj.disableTrans !== 'true';
-        const isTyping = !!dataObj.typing && (dataObj.typing.pairing === false ||
-          new URLSearchParams(location.search).get('activity') === 'typing');
-        LearningRecord.setMetadata(dataObj, isTyping ? '打字練習' : '詞序配對');
+        LearningRecord.setMetadata(dataObj, '詞序配對');
         
       // 💡 讀取語種設定，如果舊網址沒有就保底顯示 '外語'
         currentLang = dataObj.lang || '外語';
         
        // 🎯 第二批次：解開口音暗號，並存入全域變數備用 (舊網址保底為臺灣腔)
         window.currentAccent = dataObj.accent || 'zh-TW'; 
-        if (dataObj.typing && IMIHiveTyping.route(dataObj)) return;
+        if ((dataObj.typing || dataObj.listening) && IMIHiveTyping.route(dataObj)) return;
 
         const transBtn = document.getElementById('btnTrans');
         if (transBtn) {
@@ -1195,7 +1195,7 @@ window.IMIStudentLinks=StudentLinks;
         }
         
         document.getElementById('displayInfoTags').innerHTML = tagsHtml;
-        if (dataObj.typing?.pairing) IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
+        if ((dataObj.typing?.pairing || dataObj.listening?.pairing)) IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
         document.title = `${dataObj.mName} - IMI 詞彙消消樂`;
         parseAndStart(dataObj.vText);
       } catch(e) {
@@ -2129,8 +2129,8 @@ function toggleTranslation() {
     } 
   }
   
-  function triggerWin(incomplete = false) {
-    const completedRoundId = LearningRecord.finish(stars, incomplete);
+  function triggerWin(incomplete = false, details) {
+    const completedRoundId = LearningRecord.finish(stars, incomplete, details);
     if (!completedRoundId) return;
     const retry = document.getElementById('restartBtn');
     retry.classList.toggle('hive-retry-pending', incomplete);
@@ -2271,6 +2271,28 @@ function toggleTranslation() {
   }
 
 // Batch 3: confirm Name with OK before using results. Scores remain owned by the game.
+function usesTypingResults(activity) {
+  return activity === '打字練習' || activity === '聽音辨字';
+}
+function studentActivityLabel(record) {
+  const activity = record.metadata.activityName;
+  if (activity === '聽音辨字') return '聽音辨字 · Listen and Type';
+  if (activity === '打字練習') return '打字練習 · Typing Practice';
+  return activity || '詞序配對';
+}
+function loadResultScene(src) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+function drawResultScene(ctx, image, x, y, width, height) {
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+  const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+  ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
+}
 const LearningRecord = (() => {
   const NAME_KEY = 'imi.vocab.studentName.v1';
   let studentName = '';
@@ -2351,9 +2373,9 @@ const LearningRecord = (() => {
       word: word.str, completedWords: current.completedWords, stars: starCount
     });
   }
-  function finish(starCount, incomplete = false) {
+  function finish(starCount, incomplete = false, details) {
     if (!current || current.completedAt || !current.totalWords) return;
-    const typing = current.metadata.activityName === '打字練習';
+    const typing = usesTypingResults(current.metadata.activityName);
     if (incomplete ? !typing : current.completedWords !== current.totalWords) return;
     start();
     current.completedAt = now();
@@ -2371,6 +2393,10 @@ const LearningRecord = (() => {
       const percent = total ? Math.min(left ? 99 : 100, Math.round(100 * done / total)) : 0;
       current.typingScore = {done, left, percent};
       current.incomplete = incomplete;
+      if (details && current.metadata.activityName === '聽音辨字') {
+        current.listeningScene = details.listeningScene;
+        current.listeningUsedHint = details.listeningUsedHint;
+      }
     }
     current.events.push({
       type: incomplete ? 'incomplete' : 'completed', at: current.completedAt,
@@ -2397,7 +2423,7 @@ const LearningRecord = (() => {
     return !!(lastCompleted && lastCompleted.studentName && lastCompleted.nameConfirmedAt && !nameEditing);
   }
   function canRestart() {
-    if (current?.metadata.activityName === '打字練習') {
+    if (usesTypingResults(current?.metadata.activityName)) {
       return !!(current.completedAt && current.id === lastCompleted?.id && lastCompleted.nameConfirmedAt);
     }
     return !!(canUseResult() && current?.completedAt);
@@ -2422,7 +2448,11 @@ const LearningRecord = (() => {
     const [count, score] = typingResultLines(result);
     const activity = document.getElementById('resultActivity');
     activity.hidden = !score;
-    activity.textContent = score ? '打字練習 · Typing Practice' : '';
+    activity.textContent = score ? studentActivityLabel(result) : '';
+    const scene = document.getElementById('resultListeningScene');
+    scene.hidden = !result.listeningScene;
+    if (result.listeningScene) scene.src = result.listeningScene;
+    else scene.removeAttribute('src');
     const resultScore = document.getElementById('resultScore');
     resultScore.hidden = !score;
     resultScore.textContent = score || '';
@@ -2470,7 +2500,7 @@ const LearningRecord = (() => {
     lastCompleted.studentName = name;
     lastCompleted.nameConfirmedAt = now();
     if (current) {
-      if (current.id === lastCompleted.id || current.metadata.activityName !== '打字練習') {
+      if (current.id === lastCompleted.id || !usesTypingResults(current.metadata.activityName)) {
         current.studentName = name;
         if (current.id === lastCompleted.id) current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
       }
@@ -2510,7 +2540,7 @@ const LearningRecord = (() => {
     dialog.dataset.dismissed = 'true';
     document.getElementById('resultBouquet')?.remove();
     const reopen = document.getElementById('openRoundResult');
-    if (current?.metadata.activityName === '打字練習') {
+    if (usesTypingResults(current?.metadata.activityName)) {
       document.querySelector('.hive-game')?.focus({preventScroll:true});
     } else if (current?.completedAt) {
       reopen.hidden = false;
@@ -2520,7 +2550,7 @@ const LearningRecord = (() => {
   function requestCloseResult() {
     const result = document.getElementById('winModal');
     if (result.style.display === 'none' || result.inert) return;
-    if (current?.metadata.activityName === '打字練習') {
+    if (usesTypingResults(current?.metadata.activityName)) {
       const reminder = document.getElementById('closeTypingReminder');
       if (!reminder.open) reminder.showModal();
     } else {
@@ -2542,7 +2572,7 @@ const LearningRecord = (() => {
     document.getElementById('editStudentName').addEventListener('click', editName);
     document.getElementById('closeRoundResult').addEventListener('click', requestCloseResult);
     document.getElementById('openRoundResult').addEventListener('click', () => {
-      if (current?.metadata.activityName !== '打字練習') openResult(current?.id);
+      if (!usesTypingResults(current?.metadata.activityName)) openResult(current?.id);
     });
     document.getElementById('winModal').addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -2630,7 +2660,8 @@ const StudentExports = (() => {
     const teacher=wrap(ctx,'Teacher 教師：'+record.metadata.teacherName,820,27);
     const cols=12,rows=Math.ceil(record.totalWords/cols),step=64;
     const typingLines=LearningRecord.typingResultLines(record);
-    const height=625+material.length*47+names.length*68+classes.length*42+teacher.length*38+rows*step+(typingLines.length ? 85 : 0);
+    const artwork = record.listeningScene ? await loadResultScene(record.listeningScene) : null;
+    const height=625+material.length*47+names.length*68+classes.length*42+teacher.length*38+rows*step+(typingLines.length ? 85 : 0)+(artwork ? 340 : 0);
     if(height>30000)throw Error('Too many stars');
     canvas.height=height;
     ctx.fillStyle='#FFFCF5';ctx.fillRect(0,0,1000,height);
@@ -2641,7 +2672,8 @@ const StudentExports = (() => {
     let y=76;ctx.textBaseline='top';ctx.textAlign='center';
     function line(value,size,color='#26332F',bold=false){ctx.font=`${bold?'600':'400'} ${size}px "PingFang TC","Microsoft JhengHei",sans-serif`;ctx.fillStyle=color;ctx.fillText(value,500,y);}
     material.forEach(value=>{line(value,36,'#374151',true);y+=47});y+=16;
-    if(typingLines.length){line('打字練習 · Typing Practice',28,'#374151',true);y+=42;}
+    if(typingLines.length){line(studentActivityLabel(record),28,'#374151',true);y+=42;}
+    if(artwork){drawResultScene(ctx,artwork,90,y,820,315);y+=340;}
     if(record.incomplete){
       line('😢 不好意思，請你再練習一次 💪',36,'#374151',true);y+=58;
       line('Sorry, please try again. You can do it!',30,'#374151');y+=64;
@@ -2697,7 +2729,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=2');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=3');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -2862,7 +2894,8 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
 <script src="hive-typing-keyboard.js?v=5"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=16"></script>
+<script src="hive-typing.js?v=17"></script>
+<script src="hive-listening.js?v=1"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
@@ -2900,7 +2933,7 @@ async function startImi(){
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=1');
-    await loadImiScript('teacher.js?v=hive-speed-1');
+    await loadImiScript('teacher.js?v=hive-listening-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

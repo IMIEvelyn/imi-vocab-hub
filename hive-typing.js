@@ -71,26 +71,34 @@
   }
 
   function route(data) {
-    const config = data.typing;
-    if (!config || typeof config.pairing !== 'boolean') {
-      throw Error('練習活動設定不完整，請向老師取得完整連結。');
+    const {typing,listening} = data;
+    for (const config of [typing,listening]) {
+      if (config !== undefined && (!config || typeof config.pairing !== 'boolean')) {
+        throw Error('練習活動設定不完整，請向老師取得完整連結。');
+      }
     }
-    const activity = new URLSearchParams(location.search).get('activity');
-    if (config.pairing && activity === 'pairing') return false;
-
-    if (config.pairing && activity !== 'typing') {
+    const pairing = typing?.pairing || listening?.pairing;
+    const available = [pairing && 'pairing', typing && 'typing', listening && 'listening'].filter(Boolean);
+    const requested = new URLSearchParams(location.search).get('activity');
+    const activity = available.includes(requested) ? requested : available.length === 1 ? available[0] : '';
+    if (activity === 'pairing') return false;
+    if (activity === 'typing') {
+      LearningRecord.setMetadata(data, '打字練習');
+      mount(data);
+    } else if (activity === 'listening') {
+      LearningRecord.setMetadata(data, '聽音辨字');
+      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName}, available.length > 1);
+    } else {
       const chooser = node('main', 'hive-picker');
-      chooser.append(
-        materialCard(data),
-        activityCard('詞序配對', 'Vocabulary Matching', 'pairing', 'hive-matching-thumb.webp'),
-        activityCard('打字練習', 'Typing Practice', 'typing', 'hive-keyboard-thumb.webp'),
-        gardenMascots()
-      );
+      chooser.classList.toggle('hive-picker-three', available.length === 3);
+      chooser.append(materialCard(data));
+      if (pairing) chooser.append(activityCard('詞序配對','Vocabulary Matching','pairing','hive-matching-thumb.webp'));
+      if (typing) chooser.append(activityCard('打字練習','Typing Practice','typing','hive-keyboard-thumb.webp'));
+      if (listening) chooser.append(activityCard('聽音辨字','Listen and Type','listening','listening/garden.webp'));
+      chooser.append(gardenMascots());
       document.title = data.mName || 'IMI 華語練習';
       byId('gameContainer').style.display = 'none';
       document.body.append(chooser);
-    } else {
-      mount(data);
     }
     return true;
   }
@@ -197,7 +205,7 @@
     const script = IMIChineseFont.detect(vocabulary.map(word => ({word: word.str})));
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');
-    if (config.pairing) addActivityLink(header);
+    if (config.pairing || data.listening) addActivityLink(header);
     const controls = node('div', 'hive-header-controls');
     const tally = button('');
     tally.classList.add('hive-tally');
@@ -803,6 +811,13 @@
     refreshInput();
     updateMarquee();
 
+    requireStudentName(game, board, value => {
+      studentName = value;
+      startRound();
+    });
+  }
+
+  function requireStudentName(game, board, onConfirm) {
     const nameGate = node('form', 'hive-name-gate');
     const nameLabel = node('label', '', '名字 Name');
     nameLabel.htmlFor = 'hiveStudentName';
@@ -835,10 +850,9 @@
         name.focus();
         return;
       }
-      studentName = value;
       nameGate.remove();
       game.classList.remove('hive-awaiting-name');
-      startRound();
+      onConfirm(value);
     });
     game.classList.add('hive-awaiting-name');
     board.append(nameGate);
