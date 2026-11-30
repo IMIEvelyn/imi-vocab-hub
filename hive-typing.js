@@ -208,6 +208,9 @@
     finger.setAttribute('aria-hidden', 'true');
     tally.append(tallyText, finger);
 
+    const dropIntervals = [800, 1000, 1500, 2000, 2500];
+    let interval = dropIntervals.includes(config.dropInterval) ? config.dropInterval : 1000;
+
     const board = node('section', 'hive-board');
     board.setAttribute('aria-label', '蜂巢盤面');
     board.style.setProperty('--hive-stack-rows', stackLimit);
@@ -307,7 +310,32 @@
       annotations.append(annotationButton);
     }
     controls.append(annotations);
-    header.append(controls, tally);
+    header.append(controls);
+    if (config.allowSpeedChange === true) {
+      header.classList.add('hive-speed-row');
+      const actions = node('div', 'hive-header-actions');
+      const speed = node('label', 'hive-control hive-speed');
+      const icon = node('span', 'hive-speed-icon');
+      const caption = node('span', 'hive-speed-caption', '速度 · Speed');
+      icon.setAttribute('aria-hidden', 'true');
+      caption.setAttribute('aria-hidden', 'true');
+      const select = node('select');
+      select.setAttribute('aria-label', '掉卡速度 · Drop speed');
+      for (const milliseconds of dropIntervals) {
+        const option = node('option', '', milliseconds / 1000 + ' 秒 · ' + milliseconds / 1000 + ' s');
+        option.value = String(milliseconds);
+        select.append(option);
+      }
+      select.value = String(interval);
+      select.addEventListener('change', () => {
+        interval = Number(select.value);
+      });
+      speed.append(icon, caption, select);
+      actions.append(speed, tally);
+      header.append(actions);
+    } else {
+      header.append(tally);
+    }
     const material = materialCard(data, true);
     const materialStudent = material.querySelector('.hive-material-student');
     const playArea = node('div', 'hive-play-area');
@@ -391,7 +419,6 @@
       positionCards();
     }
 
-    const interval = [800, 1000, 1500, 2000, 2500].includes(config.dropInterval) ? config.dropInterval : 1000;
     const slideDuration = 1500;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 

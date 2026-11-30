@@ -164,3 +164,5 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-typing-speed select{min-width:0;padding-inline-end:33px;background-size:20px;background-position:right 8px center}
 .imi-teacher .tu-typing-speed[hidden]{display:none}
 .imi-teacher .tu-typing-speed label{display:block;cursor:default}
+.imi-teacher .tu-typing-speed label[for=tuAllowTypingSpeed]{display:inline;cursor:pointer}
+.imi-teacher #tuAllowTypingSpeed{margin:8px 0 0 4px;vertical-align:middle;cursor:pointer}

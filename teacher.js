@@ -353,7 +353,7 @@ function makeActivitySettings(){
   activities.append(pairRow,typingRow,listeningRow);
 
   const speedSettings=el('div',undefined,'setting-item tu-typing-speed');
-  const speed=field(speedSettings,'tuTypingSpeed','掉卡間隔（落定後）','select');
+  const speed=field(speedSettings,'tuTypingSpeed','預設掉卡間隔（落定後）','select');
   speed.className='styled-select';
   for(const [label,values] of [['慢速',[['2500','2.5 秒'],['2000','2 秒'],['1500','1.5 秒']]],['正常速',[['1000','1 秒'],['800','0.8 秒']]]]){
     const group=el('optgroup');
@@ -366,6 +366,9 @@ function makeActivitySettings(){
     speed.append(group);
   }
   speed.value='1000';
+  const allowSpeed=field(speedSettings,'tuAllowTypingSpeed','允許學生調整速度');
+  allowSpeed.type='checkbox';
+  allowSpeed.checked=true;
   speedSettings.hidden=true;
   typingRow.append(speedSettings);
   activities.addEventListener('change',()=>{
@@ -379,7 +382,11 @@ function activitySettings(){
   if(!pairing&&!typing)throw Error('請至少勾選一個練習活動。');
   // Matching-only links retain their existing payload format.
   if(!typing)return {};
-  return {typing:{pairing,dropInterval:Number($('tuTypingSpeed').value)}};
+  return {typing:{
+    pairing,
+    dropInterval:Number($('tuTypingSpeed').value),
+    allowSpeedChange:$('tuAllowTypingSpeed').checked
+  }};
 }
 function payload(){
   for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
