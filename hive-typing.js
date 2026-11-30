@@ -64,17 +64,18 @@
 
   function notebookArtwork() {
     const artwork = node('div', 'hive-notebook-art');
+    const signature = '@ Made by IMI Teacher Studio';
     const brand = node('a', 'hive-notebook-brand');
     brand.href = 'https://imiteacherevelyn.wixsite.com/mandarin-hub';
     brand.target = '_blank';
     brand.rel = 'noopener noreferrer';
-    brand.setAttribute('aria-label', 'Made by IMI Teacher Studio · IMI 墨水心華語學堂（另開分頁）');
+    brand.setAttribute('aria-label', signature + ' · IMI 墨水心華語學堂（另開分頁）');
     const logo = node('img');
     logo.src = 'assets/hive-notebook-logo.webp';
     logo.alt = '';
     logo.width = 288;
     logo.height = 138;
-    const credit = node('span', '', 'Made by IMI Teacher Studio');
+    const credit = node('span', '', signature);
     credit.lang = 'en';
     brand.append(logo, credit);
     artwork.append(brand, gardenMascots());
