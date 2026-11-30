@@ -32,15 +32,13 @@
 
     const ribbon = node('span', 'hive-notebook-ribbon');
     ribbon.setAttribute('aria-hidden', 'true');
-    if (activity === 'pairing') {
-      const tiles = node('span', 'hive-notebook-tiles');
-      tiles.append(node('b', '', '花'), node('b', '', '園'));
-      ribbon.append(tiles);
-    } else if (activity === 'typing') {
-      const keyboard = node('img');
-      keyboard.src = 'assets/hive-keyboard-thumb.webp';
-      keyboard.alt = '';
-      ribbon.append(keyboard);
+    if (activity === 'pairing' || activity === 'typing') {
+      const thumbnail = node('img');
+      thumbnail.src = activity === 'pairing'
+        ? 'assets/hive-matching-thumb.webp'
+        : 'assets/hive-keyboard-thumb.webp';
+      thumbnail.alt = '';
+      ribbon.append(thumbnail);
     } else {
       ribbon.append(node('span', activity === 'listening' ? 'hive-speaker-mark' : 'hive-book-pages'));
     }
