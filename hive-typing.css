@@ -39,7 +39,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   position: fixed;
   inset: var(--hive-top, 0) 0 auto;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 8px;
   width: min(100%, 900px);
   height: var(--hive-height, 100dvh);
@@ -50,6 +50,18 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
            max(8px, env(safe-area-inset-bottom)) max(9px, env(safe-area-inset-left));
   overflow: hidden;
 }
+.hive-play-area { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.hive-play-content {
+  display: grid;
+  grid-template-rows: auto auto minmax(var(--hive-board-min, 0px), 1fr);
+  min-height: 100%;
+  gap: 8px;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .hive-play-content { --hive-board-min: min(76vw, 430px); }
+  .hive-play-area .hive-board { --hive-card-width: min(15cqw, 84px); }
+}
+.hive-compact .hive-play-content { gap: 3px; }
 .hive-header { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .hive-header-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .hive-header .hive-control { font-size: .85rem; }
@@ -74,12 +86,74 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   --hive-step: calc(var(--hive-card-width) * .865);
 }
 .hive-stack-edge {
+  --hive-honey-light: #f8d98d;
+  --hive-honey-deep: #d49c3b;
   position: absolute;
-  inset-inline: 4%;
+  z-index: 2;
+  left: 50%;
   bottom: calc(4% + (var(--hive-stack-rows) - 1) * var(--hive-step) + var(--hive-card-width) * 1.15294);
-  border-top: 1px dashed #86602b55;
+  width: min(78%, 390px);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 15px;
+  align-items: center;
+  transform: translate(-50%, 50%);
   pointer-events: none;
 }
+.hive-stack-edge[data-free="2"] { --hive-honey-light: #f3c077; --hive-honey-deep: #bd7625; }
+.hive-stack-edge[data-free="1"] { --hive-honey-light: #f2ab8c; --hive-honey-deep: #c46449; }
+.hive-capacity {
+  display: flex;
+  height: 11px;
+  padding: 1px;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid #cda361;
+  border-radius: 999px;
+  background: #fff8e7;
+  box-shadow: 0 2px 4px #93612718;
+}
+.hive-capacity-slot { flex: 1 1 0; position: relative; background: #eddcbc; }
+.hive-capacity-slot:first-child { border-radius: 999px 0 0 999px; }
+.hive-capacity-slot:last-child { border-radius: 0 999px 999px 0; }
+.hive-capacity-slot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--hive-honey-light), var(--hive-honey-deep));
+  content: '';
+  opacity: 0;
+  transition: opacity .22s ease;
+}
+.hive-capacity-slot.lit::after { opacity: 1; }
+.hive-capacity-honey, .hive-capacity-warning {
+  display: grid;
+  place-items: center;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.hive-capacity-honey {
+  width: 22px;
+  height: 19px;
+  z-index: 1;
+  color: #683c17;
+  background: linear-gradient(var(--hive-honey-light) 8%, var(--hive-honey-deep));
+}
+.hive-capacity-honey::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 0 65% 65% 65%;
+  transform: translateY(1px) rotate(45deg);
+  background: currentColor;
+  content: '';
+}
+.hive-capacity-warning {
+  height: 13px;
+  margin-inline-start: 2px;
+  background: #c46449;
+  color: #fff9ec;
+  font: 800 10px/1 system-ui, sans-serif;
+  visibility: hidden;
+}
+.hive-stack-edge[data-free="1"] .hive-capacity-warning { visibility: visible; }
 .hive-game .hive-tile {
   width: var(--hive-card-width);
   height: auto;
@@ -124,7 +198,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-zhuyin { display: grid; font-size: clamp(7px, min(2.5cqw, calc(var(--hive-step) * .20)), 18px); line-height: .92; }
 .hive-tone { position: absolute; right: 0; font-size: .65em; }
 .hive-light-tone { justify-self: center; }
-.hive-entry { display: grid; min-width: 0; gap: 5px; padding: 6px 8px 8px; border-radius: 16px; background: #fffdf7ed; }
+.hive-entry { position: relative; display: grid; min-width: 0; gap: 5px; padding: 6px 8px 8px; border-radius: 16px; background: #fffdf7ed; }
 .hive-marquee { display: flex; align-items: center; min-height: 26px; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 3% 97%, transparent); }
 .hive-track, .hive-cycle { display: flex; flex: none; align-items: center; width: max-content; }
 .hive-track { animation: marquee-anim var(--hive-marquee-time, 24s) linear infinite; }
@@ -136,7 +210,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-input { min-width: 0; box-sizing: border-box; padding: 7px 10px; border: 1px solid #ddcda9; border-radius: 12px; background: #fffefa; color: #493d2e; font-family: inherit; }
 .hive-form .hive-control { padding-inline: clamp(12px, 3vw, 25px); background: #f2cc73; }
 .hive-form .hive-control:disabled { opacity: .65; cursor: default; }
-.hive-message { position: absolute; inset: 0 0 auto; z-index: 1; width: max-content; max-width: 90%; margin: 8px auto; padding: 5px 12px; border-radius: 10px; background: #fffdf7; color: #754519; font-weight: 700; }
+.hive-message { position: absolute; inset: auto 0 100%; z-index: 3; pointer-events: none; width: max-content; max-width: 90%; margin: 8px auto; padding: 5px 12px; border-radius: 10px; background: #fffdf7; color: #754519; font-weight: 700; }
 /* Keep the feedback within the board as keyboards change the viewport. */
 .imi-hive-typing #bigStarFeedback {
   position: absolute;
@@ -165,7 +239,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   .hive-board { border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hive-game .hive-tile { transition: none; }
+  .hive-game .hive-tile, .hive-capacity-slot::after { transition: none; }
   .hive-track { animation-timing-function: steps(30, end); }
 }
 
@@ -215,6 +289,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 }
 
 .hive-game .hive-form { grid-template-columns: minmax(0, 1fr) auto auto; }
+.hive-keyboard, .hive-form .hive-keyboard-toggle { touch-action: manipulation; }
 .hive-form .hive-keyboard-toggle { background: #f6ead0; padding-inline: 8px; }
 .hive-keyboard { display: grid; min-width: 0; gap: 3px; padding: 4px; border-radius: 8px; background: #173f36; }
 .hive-keyboard-modes, .hive-keyboard-row, .hive-answer-candidates { display: flex; gap: 4px; justify-content: center; }
@@ -334,7 +409,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-name-gate label { font-weight: 700; }
 .hive-name-gate [type=submit] { background: #f2cc73; }
 .hive-name-gate p { color: #9b4033; font-size: .85rem; }
-.hive-awaiting-name .hive-entry { display: none; }
+.hive-awaiting-name .hive-entry { position: relative; display: none; }
 .hive-awaiting-name :is(.hive-stack-edge, .hive-header-controls, .hive-tally) { visibility: hidden; }
 
 .hive-keyboard-modes .hive-control { flex: 0 1 128px; padding-inline: 4px; }

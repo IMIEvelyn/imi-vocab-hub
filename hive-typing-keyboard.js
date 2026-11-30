@@ -92,8 +92,8 @@
     const toggle = button('⌨', () => {
       panel.hidden = !panel.hidden;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
-      if (!panel.hidden) input.blur();
       input.inputMode = panel.hidden ? 'text' : 'none';
+      if (!panel.hidden) input.blur();
       input.value = '';
       render();
     }, 'hive-control hive-keyboard-toggle');
@@ -102,6 +102,10 @@
     toggle.setAttribute('aria-controls', panel.id);
     form.insertBefore(toggle, form.querySelector('button[type="submit"]'));
     entry.append(panel);
+    // Pointer taps operate the custom keyboard without moving focus or zooming the page.
+    const keepFocus = event => { if (event.button === 0) event.preventDefault(); };
+    toggle.addEventListener('mousedown', keepFocus);
+    panel.addEventListener('mousedown', keepFocus);
 
     function insert(character, tone = false) {
       if (input.readOnly) return;
@@ -117,11 +121,11 @@
     function render() {
       const modes = create('div', 'hive-keyboard-modes');
       for (const [value, title] of [['pinyin', '拼音 Pinyin'], ['zhuyin', '注音 Zhuyin']]) {
-        const control = button(title, () => {
+        const control = button(title, event => {
           if (mode !== value) input.value = '';
           mode = value;
           render();
-          panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+          if (event.detail === 0) panel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
         });
         control.setAttribute('aria-pressed', String(mode === value));
         modes.append(control);

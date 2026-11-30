@@ -213,7 +213,18 @@
     const welcomeHost = node('div', 'hive-welcome-host');
     welcomeHost.hidden = true;
     const stackEdge = node('div', 'hive-stack-edge');
-    stackEdge.setAttribute('aria-hidden', 'true');
+    const capacity = node('div', 'hive-capacity');
+    capacity.setAttribute('role', 'meter');
+    capacity.setAttribute('aria-label', '蜂巢剩餘層數');
+    capacity.setAttribute('aria-valuemin', '0');
+    capacity.setAttribute('aria-valuemax', stackLimit);
+    const capacitySlots = Array.from({length: stackLimit}, () => node('span', 'hive-capacity-slot'));
+    capacity.append(...capacitySlots);
+    const honey = node('span', 'hive-capacity-honey');
+    const warning = node('span', 'hive-capacity-warning', '!');
+    honey.setAttribute('aria-hidden', 'true');
+    warning.setAttribute('aria-hidden', 'true');
+    stackEdge.append(honey, capacity, warning);
     board.append(gardenMascots(), stackEdge, welcomeHost, byId('bigStarFeedback'));
     const entry = node('section', 'hive-entry');
     const marquee = node('div', 'hive-marquee');
@@ -229,6 +240,9 @@
     input.required = true;
     const submit = button('✓ 確定');
     submit.type = 'submit';
+    submit.addEventListener('mousedown', event => {
+      if (event.button === 0 && document.activeElement === input) event.preventDefault();
+    });
     form.append(input, submit);
     const candidates = node('div', 'hive-answer-candidates');
     candidates.hidden = true;
@@ -239,7 +253,7 @@
     const message = node('p', 'hive-message');
     message.hidden = true;
     message.setAttribute('role', 'status');
-    board.append(message);
+    entry.append(message);
 
     const hasForeign = studentForeignEnabled && vocabulary.some(word => word.native);
     transVisible = hasForeign;
@@ -295,36 +309,54 @@
     header.append(controls, tally);
     const material = materialCard(data, true);
     const materialStudent = material.querySelector('.hive-material-student');
-    game.append(header, material, board, entry);
+    const playArea = node('div', 'hive-play-area');
+    const playContent = node('div', 'hive-play-content');
+    playContent.append(header, material, board);
+    playArea.append(playContent);
+    game.append(playArea, entry);
     document.body.append(game);
     syncAnnotationVisibility();
 
     const viewport = window.visualViewport;
-    function resize() {
-      const height = Math.floor(viewport?.height ?? innerHeight);
-      const top = Math.max(0, Math.floor(viewport?.offsetTop ?? 0));
-      game.style.setProperty('--hive-height', height + 'px');
-      game.style.setProperty('--hive-top', top + 'px');
-      game.classList.toggle('hive-compact', height < 300);
+    let viewportHeight;
+    function resizeWelcome() {
       const welcomeScale = Math.min(1, game.clientWidth / 900, board.clientWidth / 800, board.clientHeight / 470);
       welcomeHost.style.setProperty('--welcome-scale', welcomeScale);
       welcomeHost.style.height = board.clientHeight / Math.max(welcomeScale, .01) + 'px';
     }
+    function resize() {
+      // Pinch zoom changes the visual viewport without changing the game layout.
+      if (viewport && Math.abs(viewport.scale - 1) > .02) return;
+      const height = Math.floor(viewport?.height ?? innerHeight);
+      const top = Math.max(0, Math.floor(viewport?.offsetTop ?? 0));
+      const keyboardOpening = viewportHeight > height && document.activeElement === input;
+      viewportHeight = height;
+      game.style.setProperty('--hive-height', height + 'px');
+      game.style.setProperty('--hive-top', top + 'px');
+      game.classList.toggle('hive-compact', height < 300);
+      if (keyboardOpening) playArea.scrollTop = playArea.scrollHeight;
+      resizeWelcome();
+    }
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
     window.addEventListener('resize', resize);
-    new ResizeObserver(resize).observe(board);
+    new ResizeObserver(resizeWelcome).observe(board);
     resize();
 
     const boardCards = [];
-    let remaining, queue, busy, messageTimer, composing = false;
+    let remaining, queue, messageTimer, composing = false;
     let hintTimer, hintUsed = false;
-    let playing = false, feedback = false, activeDrop = null;
+    let playing = false, closeStar, activeDrop = null;
     let studentName = '';
     let dropTimer, dropDueAt, waitToDrop, dropCount;
     const settledCards = () => boardCards.filter(card => card.landed);
     function positionCards() {
-      const occupied = new Set(settledCards().map(card => `${card.level}:${hexX(card)}`));
+      const landed = settledCards();
+      const remainingLevels = stackLimit - landed.reduce((highest, card) => Math.max(highest, card.level + 1), 0);
+      stackEdge.dataset.free = remainingLevels;
+      capacity.setAttribute('aria-valuenow', remainingLevels);
+      capacitySlots.forEach((slot, index) => slot.classList.toggle('lit', index < remainingLevels));
+      const occupied = new Set(landed.map(card => `${card.level}:${hexX(card)}`));
       for (const card of boardCards) {
         const x = hexX(card);
         const levelBelow = card.level - 1;
@@ -373,7 +405,7 @@
     }
 
     function scheduleDrop() {
-      if (!playing || feedback || activeDrop || dropTimer || !queue.length) return;
+      if (!playing || closeStar || activeDrop || dropTimer || !queue.length) return;
       dropDueAt = performance.now() + waitToDrop;
       dropTimer = setTimeout(() => {
         dropTimer = null;
@@ -389,16 +421,15 @@
       card.element.classList.add('hive-falling');
       boardCards.push(card);
       positionCards();
-      board.insertBefore(card.element, message);
+      board.append(card.element);
       // Start with the bottom of the card at the top of the current board.
       const start = 'translate(-50%, calc(-96cqh + var(--hive-level) * var(--hive-step)))';
       const animation = card.element.animate([
         {transform: reducedMotion.matches ? 'translateX(-50%)' : start},
         {transform: 'translateX(-50%)'}
       ], {duration:slideDuration, easing:'cubic-bezier(.28,.19,.32,1)'});
-      activeDrop = {animation, card};
-      animation.onfinish = () => {
-        if (activeDrop?.animation !== animation) return;
+      function land() {
+        if (activeDrop?.animation !== animation || closeStar) return;
         activeDrop = null;
         card.landed = true;
         card.element.classList.remove('hive-falling');
@@ -406,13 +437,16 @@
         if (card.level + 1 >= stackLimit) {
           playing = false;
           refreshInput();
+          input.blur();
           triggerWin(true);
           return;
         }
         waitToDrop = interval;
         refreshInput();
         scheduleDrop();
-      };
+      }
+      activeDrop = {animation, card, land};
+      animation.onfinish = land;
     }
 
     function pauseDrops() {
@@ -442,7 +476,7 @@
 
     function tallyStars() {
       tallyText.textContent = '⭐ ' + stars + ' / ' + vocabulary.length;
-      tally.disabled = !playing || feedback || stars < 1 || !hintCards().length;
+      tally.disabled = !playing || closeStar || stars < 1 || !hintCards().length;
     }
 
     function hintCards() {
@@ -485,31 +519,26 @@
       resetHint();
     };
 
-    function setBusy(value) {
-      busy = value;
-      input.readOnly = value;
-      // Students may prepare an answer before a complete word has landed.
-      submit.disabled = value || !hintCards().length;
-    }
-
     function refreshInput() {
-      setBusy(!playing || feedback);
+      input.readOnly = !playing;
+      submit.disabled = !playing;
       tallyStars();
       syncHint();
     }
 
     function startRound(skipGreeting = false) {
       playing = false;
+      closeStar?.(true, false);
       clearBoard();
       remaining = [...vocabulary];
       queue = shuffled(vocabulary.flatMap(word => word.tiles.map(tile => ({...tile}))));
       dropCount = 0;
       waitToDrop = 0;
-      feedback = false;
       composing = false;
       stars = 0;
       hintUsed = false;
-      setBusy(true);
+      refreshInput();
+      playArea.scrollTop = 0;
       byId('winModal').style.display = 'none';
       byId('btnPy').style.opacity = '';
       byId('btnZy').style.opacity = '';
@@ -542,12 +571,16 @@
     };
 
     function afterMatch() {
-      feedback = false;
       if (!remaining.length) {
         playing = false;
         clearBoard();
         refreshInput();
+        input.blur();
         triggerWin();
+        return;
+      }
+      if (activeDrop?.animation.currentTime >= slideDuration) {
+        activeDrop.land();
         return;
       }
       activeDrop?.animation.play();
@@ -580,15 +613,13 @@
       const cards = settledCards();
       const reading = keyboard.mode && IMIHiveKeyboard.parseReading(input.value, keyboard.mode);
       const answer = input.value.trim().normalize();
-      const words = remaining.filter(word => {
-        const matches = keyboard.mode
-          ? reading && groupReadings.get(word.tiles[0].wordId)?.[keyboard.mode] === reading
-          : word.str.normalize() === answer;
-        return matches && matchingCards(word, cards).length;
-      });
-      const distinct = [...new Map(words.map(word => [word.str, word])).values()];
+      const words = remaining.filter(word => keyboard.mode
+        ? reading && groupReadings.get(word.tiles[0].wordId)?.[keyboard.mode] === reading
+        : word.str.normalize() === answer);
+      const ready = words.filter(word => matchingCards(word, cards).length);
+      const distinct = [...new Map(ready.map(word => [word.str, word])).values()];
       if (!distinct.length) {
-        showMessage('請再試一次');
+        if (remaining.length) showMessage(words.length ? '等字卡落下' : '請再試一次');
       } else if (distinct.length === 1) {
         acceptAnswer(distinct[0]);
       } else {
@@ -603,14 +634,13 @@
     });
 
     function acceptAnswer(word) {
-      if (busy || !remaining.includes(word)) return;
+      if (!playing || !remaining.includes(word)) return;
       const matched = new Set(matchingCards(word, settledCards()));
       if (!matched.size) return;
       resetCandidates();
-      feedback = true;
-      pauseDrops();
+      if (closeStar) closeStar(true, false);
+      else pauseDrops();
       board.querySelectorAll('.hive-hinted').forEach(tile => tile.classList.remove('hive-hinted'));
-      setBusy(true);
       input.value = '';
       message.hidden = true;
       for (const card of matched) {
@@ -629,12 +659,12 @@
       if (!hintUsed) stars++;
       hintUsed = false;
       LearningRecord.completedWord(word, stars);
+      showStar(word);
       tallyStars();
       resetHint();
-      showStar(word, afterMatch);
     }
 
-    function showStar(word, next) {
+    function showStar(word) {
       const star = byId('bigStarFeedback'), content = byId('bigStarText');
       const replay = button('🔊');
       replay.className = 'replay-audio-btn';
@@ -645,37 +675,51 @@
       if (word.answerTranslation) content.append(node('div', 'star-text-en', word.answerTranslation));
       content.append(replay, rescue);
       star.classList.add('show');
-      let closed = false, audioTimer, closeTimer;
-      const earliestNext = performance.now() + 320;
+      let attempt = 0, audioTimer, closeTimer;
 
-      function dismiss(cancelSpeech) {
-        if (closed) return;
-        closed = true;
+      function dismiss(cancelSpeech, resume = true) {
+        if (closeStar !== dismiss) return;
+        closeStar = null;
         clearTimeout(audioTimer);
         clearTimeout(closeTimer);
-        if (cancelSpeech) window.IMISpeech.stop();
         star.classList.remove('show');
         star.onclick = null;
-        setTimeout(next, Math.max(0, earliestNext - performance.now()));
-      }
-
-      function failed() {
-        if (closed) return;
-        clearTimeout(audioTimer);
-        rescue.hidden = false;
+        if (cancelSpeech) window.IMISpeech.stop();
+        if (resume) afterMatch();
       }
 
       function speak() {
-        if (closed) return;
+        if (closeStar !== dismiss) return;
+        const currentAttempt = ++attempt;
         rescue.hidden = true;
         clearTimeout(closeTimer);
         clearTimeout(audioTimer);
+
+        let finished = false;
+        function finish(failed) {
+          if (finished || closeStar !== dismiss || currentAttempt !== attempt) return;
+          finished = true;
+          clearTimeout(audioTimer);
+          rescue.hidden = !failed;
+          closeTimer = setTimeout(() => {
+            if (currentAttempt === attempt) dismiss(false);
+          }, 1000);
+        }
         audioTimer = setTimeout(() => {
+          if (finished || closeStar !== dismiss || currentAttempt !== attempt) return;
+          finish(true);
           window.IMISpeech.stop();
-          failed();
         }, Math.max(10000, Array.from(word.str).length * 2000));
-        playAudio(word.speechPlan || word.ttsStr || word.str, {end: () => { clearTimeout(audioTimer); closeTimer = setTimeout(() => dismiss(false), 1000); }, error: failed});
+        try {
+          playAudio(word.speechPlan || word.ttsStr || word.str, {
+            end: () => finish(false), error: () => finish(true)
+          });
+        } catch {
+          finish(true);
+        }
       }
+
+      closeStar = dismiss;
       star.onclick = () => dismiss(true);
       replay.onclick = event => { event.stopPropagation(); speak(); };
       speak();
@@ -683,8 +727,8 @@
 
     window.addEventListener('pagehide', () => window.IMISpeech.stop());
     remaining = [...vocabulary];
-    setBusy(true);
-    tallyStars();
+    positionCards();
+    refreshInput();
     updateMarquee();
 
     const nameGate = node('form', 'hive-name-gate');
