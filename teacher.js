@@ -70,9 +70,39 @@ const studentHeading=el('h2','學生端設定');
 studentHeading.id='tuStudentHeading';
 student.setAttribute('aria-labelledby',studentHeading.id);
 side.append(material,imports,student);for(const item of settings.querySelectorAll('.setting-item')){const l=item.querySelector('label'),i=item.querySelector('input,select');if(l&&i?.id)l.htmlFor=i.id;}
-const head=el('div',undefined,'tu-importhead');const importHeading=el('h2','匯入詞彙資料');importHeading.id='tuImportHeading';head.append(importHeading);const gem=el('a','開啟專屬詞彙工具 ↗');gem.href='https://gemini.google.com/gem/1KAORHq-XjgYRGrS_6R01ggod5Z0_0x-W?usp=sharing';gem.target='_blank';gem.rel='noopener noreferrer';head.append(gem);imports.append(head);
-const file=el('input');file.type='file';file.accept='.txt,.csv,text/plain,text/csv';file.hidden=true;file.id='tuFile';file.onchange=importFile;const imp=el('div',undefined,'tu-row');imp.append(button('匯入檔案',()=>file.click()),file);const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textContent=input.hidden?'展開資料':'收合資料';});imp.append(toggle);imports.append(imp);
-const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);sourceInput.replaceWith(input);input.placeholder='請貼上專屬詞彙工具產生的7欄／8欄資料';input.setAttribute('aria-label','詞彙資料輸入區');imports.append(input);const manage=el('div',undefined,'tu-row');manage.append(button('清除資料',()=>{if(!input.value||confirm('清除目前詞彙？已產生的學生連結不會被修改。')){input.value='';scan();}}),button('新增詞彙',()=>openWord(null)));imports.append(manage);
+const importHeading=el('h2','詞彙資料');
+importHeading.id='tuImportHeading';
+imports.append(importHeading);
+const mode=field(imports,'tuMaterialMode','教材模式','select');
+mode.className='styled-select';
+for(const [value,label] of [['auto','自動生成拼注音'],['import','匯入 JSON 資料']]){
+  const option=el('option',label);
+  option.value=value;
+  mode.append(option);
+}
+mode.value='import';
+const auto=el('div'),manual=el('div');
+const source=field(auto,'tuChineseWords','中文詞彙','textarea');
+source.placeholder='一行一詞，或用逗號隔開';
+const generationStatus=el('p',undefined,'tu-status');
+generationStatus.setAttribute('role','status');
+auto.append(generationStatus);
+imports.append(auto,manual);
+const head=el('div',undefined,'tu-importhead');
+const gem=el('a','開啟專屬詞彙工具 ↗');
+gem.href='https://gemini.google.com/gem/1KAORHq-XjgYRGrS_6R01ggod5Z0_0x-W?usp=sharing';gem.target='_blank';gem.rel='noopener noreferrer';
+head.append(gem);manual.append(head);
+const file=el('input');file.type='file';file.accept='.json,.txt,.csv,application/json,text/plain,text/csv';file.hidden=true;file.id='tuFile';file.onchange=importFile;
+const imp=el('div',undefined,'tu-row');imp.append(button('匯入檔案',()=>file.click()),file);
+const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textContent=input.hidden?'展開資料':'收合資料';});
+imp.append(toggle);manual.append(imp);
+const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);
+sourceInput.replaceWith(input);
+input.placeholder='請貼上 JSON 或專屬詞彙工具產生的欄位資料';
+input.setAttribute('aria-label','詞彙資料輸入區');
+manual.append(input);
+setupMaterialModes(mode,source,auto,manual,generationStatus,input);
+const manage=el('div',undefined,'tu-row');manage.append(button('清除資料',()=>{if(!input.value||confirm('清除目前詞彙？已產生的學生連結不會被修改。')){input.value='';source.value='';source.dispatchEvent(new Event('input'));scan();}}),button('新增詞彙',()=>openWord(null)));imports.append(manage);
 student.append(studentHeading,makeActivitySettings(),displaySetting);const publish=el('div',undefined,'tu-row');publish.append(button('預覽學生版',preview));const gen=$('generateStudentLinkBtn');gen.textContent='產生學生連結';gen.className='tu-button tu-primary';gen.onclick=generate;publish.append(gen);student.append(publish,$('linkEnvironmentWarning'),$('linkNotice'));
 const result=$('linkResult');result.replaceChildren();const pubmsg=el('p','學生連結已產生');pubmsg.id='tuPublishedMessage';const url=$('generatedUrl')||el('input');url.id='generatedUrl';url.readOnly=true;url.hidden=true;url.setAttribute('aria-label','學生連結');const links=el('div',undefined,'tu-row');const copy=button('複製連結',copyLink);copy.id='tuCopyLink';const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');short.href='https://reurl.cc/main/tw';short.target=view.target='_blank';short.rel=view.rel='noopener noreferrer';view.id='tuPublishedView';links.append(copy,short,view);const qr=el('div');qr.id='tuQR';const info=el('p',undefined,'tu-status');info.id='linkCompressionInfo';info.hidden=true;const qrDownload=button('下載 QR',downloadQR);qrDownload.id='tuDownloadQR';qrDownload.hidden=true;result.append(pubmsg,url,links,qr,qrDownload,info);student.append(result);result.style.display='none';
 const tabs=el('div',undefined,'tu-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','教師工作區');for(const [id,label,pdf,panel]of [['tuWordsTab','詞彙校正',false,'tuWordsPanel'],['tuPDFTab','PDF',true,'tuPDFPanel']]){const b=button(label,()=>showTab(pdf));b.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(!pdf));b.setAttribute('aria-controls',panel);tabs.append(b);}const wp=el('section');wp.id='tuWordsPanel';wp.setAttribute('role','tabpanel');wp.setAttribute('aria-labelledby','tuWordsTab');const summary=el('p',undefined,'tu-status');summary.id='tuSummary';const dash=$('auditDashboard');dash.replaceChildren();dash.style.display='block';wp.append(summary,dash);work.append(tabs,wp,makePDF());
@@ -84,12 +114,71 @@ window.IMICommonNames.mount($('inputClassName'));
 // Original paste/input listeners remain installed; route their delayed calls to the new scanner.
 window.scanVocabForAudit=scan;window.clearVocab=()=>{input.value='';scan();};window.generateLink=generate;window.copyUrl=copyLink;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
 scan();}
+let generatedSource='';
+function setupMaterialModes(mode,source,auto,manual,status,input){
+  let timer,revision=0;
+  function update(){
+    clearTimeout(timer);
+    const request=++revision;
+    const automatic=mode.value==='auto';
+    auto.hidden=!automatic;
+    manual.hidden=automatic;
+    const value=source.value.trim();
+    if(!automatic||value===generatedSource)return;
+    if(!value){
+      status.textContent='';
+      generatedSource='';
+      return;
+    }
+    status.textContent='正在生成拼音與注音…';
+    const original=input.value;
+    timer=setTimeout(async()=>{
+      try{
+        await loadMaterialPhonetics();
+        if(request!==revision)return;
+        if(input.value!==original){
+          status.textContent='校正區已有變更。請確認後再修改左側詞彙以重新生成。';
+          return;
+        }
+        const result=IMITeacherMaterialInput.generate(value,SortPhonetics);
+        input.value=result.text;
+        generatedSource=value;
+        scan();
+        status.textContent=result.unresolved.length
+          ? '請到右側補上標音：'+result.unresolved.join('、')
+          : '已帶入 '+result.count+' 組詞彙，請到右側校正。';
+      }catch(error){
+        if(request===revision)status.textContent=error.message;
+      }
+    },250);
+  }
+  source.addEventListener('input',event=>{if(!event.isComposing)update();});
+  source.addEventListener('compositionend',update);
+  mode.addEventListener('change',update);
+  update();
+}
+let materialPhoneticsPromise;
+function loadMaterialPhonetics(){
+  if(!materialPhoneticsPromise)materialPhoneticsPromise=(async()=>{
+    await Promise.all([
+      loadLexicon(),
+      loadImiScript('vendor/pinyin-pro.js'),
+      loadImiScript('teacher-material-annotations.js')
+    ]);
+    // The same MOE headword readings, taken from the dictionary already used by this editor.
+    window.IMI_MOE_DICTIONARY={words:Object.fromEntries(Object.entries(IMIToneLexicon.words).map(
+      ([word,entries])=>[word,entries.flatMap(entry=>[entry.pinyin,entry.variantPinyin].filter(value=>value?.trim()))]
+    ))};
+    await loadImiScript('teacher-material-phonetics.js');
+  })().catch(error=>{materialPhoneticsPromise=null;throw error;});
+  return materialPhoneticsPromise;
+}
 function toggleLabel(){const b=[...document.querySelectorAll('.tu-sidebar button')].find(x=>['展開資料','收合資料'].includes(x.textContent));if(b)b.textContent=$('vocabInput').hidden?'展開資料':'收合資料';}
 function resetCopy(){const b=$('tuCopyLink');b.textContent='複製連結';b.classList.remove('tu-copy-success');}
 function invalidatePublication(){publicationEpoch++;lastPublished='';publishedData='';resetCopy();$('generatedUrl').value='';$('generatedUrl').hidden=true;$('tuPublishedView').removeAttribute('href');$('tuQR').replaceChildren();$('tuDownloadQR').hidden=true;$('linkResult').style.display='none';}
 function stale(){if(lastPublished){let same=false;try{same=JSON.stringify(payload())===publishedData;}catch(_){}if(!same)invalidatePublication();}}
 
-function scan(){try{const old=new Map(words.map(w=>[w.id,w]));words=D.parse($('vocabInput').value).map(w=>{const previous=old.get(w.id);return previous&&JSON.stringify(previous)===JSON.stringify(w)?previous:w;});$('tuImportError')?.remove();const translations=JSON.stringify([...new Set(words.map(w=>w.meaning))].sort());if(translations!==lastLanguageImport){lastLanguageImport=translations;const language=IMITeacherLanguage.detect(words);if(language)$('inputLanguage').value=language;}}catch(e){words=[];const p=el('p',e.message,'tu-error');p.id='tuImportError';p.setAttribute('role','alert');$('vocabInput').after(p);}render();stale();schedulePDF();}
+function scan(){try{const old=new Map(words.map(w=>[w.id,w]));words=D.parse(IMITeacherMaterialInput.importText($('vocabInput').value)).map(w=>{const previous=old.get(w.id);return previous&&JSON.stringify(previous)===JSON.stringify(w)?previous:w;});$('tuImportError')?.remove();const translations=JSON.stringify([...new Set(words.map(w=>w.meaning))].sort());if(translations!==lastLanguageImport){lastLanguageImport=translations;const language=IMITeacherLanguage.detect(words);if(language)$('inputLanguage').value=language;}}catch(e){words=[];const p=el('p',e.message,'tu-error');p.id='tuImportError';p.setAttribute('role','alert');$('vocabInput').after(p);}render();stale();schedulePDF();}
 function render(){const dash=$('auditDashboard'),existing=new Map([...dash.querySelectorAll('.tu-word')].map(row=>[row.dataset.wordId,row]));const zones=[];let confirmed=0;for(const risk of [true,false]){const group=words.filter(w=>D.isRisk(w)===risk),zone=el('section',undefined,'tu-zone '+(risk?'tu-red':'tu-green'));zone.setAttribute('aria-label',risk?'紅燈區':'綠燈區');const head=el('div',undefined,'tu-zonehead');head.append(el('h2',risk?'● 紅燈區 · 優先校正（輕聲、多音字）':'● 綠燈區 · 無多音義字（待確認）'));const controls=el('div',undefined,'tu-row');controls.append(button((risk?'紅燈':'綠燈')+'一鍵確認',()=>{let blocked=0;group.forEach(w=>{if(w.errors.length)blocked++;else states.set(w.id,{signature:signature(w),confirmed:true});});render();say(blocked?'已確認可用詞彙；'+blocked+'組錯誤須先修正。':'本區已確認。');}),button('全部解鎖',()=>{group.forEach(w=>states.delete(w.id));render();}));head.append(controls);zone.append(head);if(!group.length)zone.append(el('p','目前無詞彙','tu-status'));
 for(const w of group){const cached=existing.get(w.id),key=JSON.stringify([signature(w),state(w),w.errors,w.warnings]);if(cached&&cached._tuWord===w&&cached._tuKey===key){zone.append(cached);if(state(w))confirmed++;continue;}const row=el('article',undefined,'tu-word'),info=el('div',undefined,'tu-info'),annotation=el('div',undefined,'tu-annotated');row.dataset.wordId=w.id;row._tuWord=w;row._tuKey=key;w.atoms.forEach((a,i)=>annotation.append(unit(a,()=>openAtom(w,i))));info.append(annotation);const meaning=el('div',w.meaning,'tu-meaning');const notices=el('div',undefined,'tu-notices');for(const error of w.errors)notices.append(el('div',error,'tu-error'));for(const warning of w.warnings)notices.append(el('div',warning,'tu-warning'));
 const acts=el('div',undefined,'tu-actions');acts.append(action('volume-2','試聽','sound',()=>playAudio(D.speechPlan(w))),action('square-pen','編輯','edit',()=>openWord(w)));const ok=action(state(w)?'square-check':'square',state(w)?'取消確認':'確認','confirm',()=>{if(w.errors.length){say('請先修正此詞彙的資料錯誤。');return;}states.set(w.id,{signature:signature(w),confirmed:!state(w)});render();});ok.setAttribute('aria-pressed',String(state(w)));acts.append(ok,action('trash-2','刪除','delete',()=>{if(confirm('刪除「'+w.word+'」？')){words=words.filter(x=>x!==w);write();}}));row.append(info,meaning,acts);if(notices.children.length)row.append(notices);zone.append(row);if(state(w))confirmed++;}zones.push(zone);}dash.replaceChildren(...zones);
@@ -103,7 +192,7 @@ if(publishingAwaitingAudit){
 }
 function unit(a,fn){const u=el('span',undefined,'tu-unit'),b=el('button',a.char,'tu-char');b.type='button';b.setAttribute('aria-label','校正「'+a.char+'」字音');b.onclick=fn;u.append(b);if(a.zhuyin){const box=el('span',undefined,'tu-annotation'),column=el('span',undefined,'tu-bopo');Array.from(a.zhuyin).forEach(z=>column.append(el('span',z)));if(a.mark==='˙'){const dot=el('span',undefined,'tu-dot');dot.setAttribute('aria-label','輕聲');column.prepend(dot);}box.append(column);if(a.mark&&a.mark!=='˙')box.append(el('span',a.mark,'tu-mark'));u.append(box);}if(a.pinyin)u.append(el('span',a.pinyin,'tu-py'));return u;}
 function write(){const text=D.encode(words);$('vocabInput').value=text;scan();}
-async function importFile(e){const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('檔案上限8MB');const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());D.parse(text);if($('vocabInput').value.trim()&&!confirm('以匯入檔案取代目前詞彙？'))return;$('vocabInput').value=text;$('vocabInput').hidden=false;toggleLabel();lastLanguageImport='';scan();say('匯入完成，請核對右側詞彙。');}catch(error){say('匯入失敗，原稿保留：'+error.message);}finally{e.target.value='';}}
+async function importFile(e){const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('檔案上限8MB');const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());const text=IMITeacherMaterialInput.importText(raw);D.parse(text);if($('vocabInput').value.trim()&&!confirm('以匯入檔案取代目前詞彙？'))return;$('vocabInput').value=text;$('vocabInput').hidden=false;toggleLabel();lastLanguageImport='';scan();say('匯入完成，請核對右側詞彙。');}catch(error){say('匯入失敗，原稿保留：'+error.message);}finally{e.target.value='';}}
 function dialog(id,title){const d=el('dialog',undefined,'tu-dialog');d.id=id;d.append(el('h2',title));document.body.append(d);return d;}
 function field(parent,id,label,type='input'){const l=el('label',label),i=el(type);l.htmlFor=id;i.id=id;l.append(i);parent.append(l);return i;}
 function makeDialogs(){
@@ -222,10 +311,16 @@ function saveWord(){
 
 function reverseZhuyin(py){const matches=IMIPhonetic.syllables.filter(s=>s.py===py),unique=[...new Set(matches.map(s=>s.zh))];if(unique.length===1)return unique[0];const zero={yi:'ㄧ',ya:'ㄧㄚ',yo:'ㄧㄛ',ye:'ㄧㄝ',yao:'ㄧㄠ',you:'ㄧㄡ',yan:'ㄧㄢ',yin:'ㄧㄣ',yang:'ㄧㄤ',ying:'ㄧㄥ',yong:'ㄩㄥ',wu:'ㄨ',wa:'ㄨㄚ',wo:'ㄨㄛ',wai:'ㄨㄞ',wei:'ㄨㄟ',wan:'ㄨㄢ',wen:'ㄨㄣ',wang:'ㄨㄤ',weng:'ㄨㄥ',yu:'ㄩ',yue:'ㄩㄝ',yuan:'ㄩㄢ',yun:'ㄩㄣ',zhi:'ㄓ',chi:'ㄔ',shi:'ㄕ',ri:'ㄖ',zi:'ㄗ',ci:'ㄘ',si:'ㄙ',a:'ㄚ',o:'ㄛ',e:'ㄜ',ê:'ㄝ',ai:'ㄞ',ei:'ㄟ',ao:'ㄠ',ou:'ㄡ',an:'ㄢ',en:'ㄣ',ang:'ㄤ',eng:'ㄥ',er:'ㄦ'};return zero[py]||null;}
 function loadLexicon(){if(window.IMIToneLexicon)return Promise.resolve();if(lexiconPromise)return lexiconPromise;lexiconPromise=new Promise((resolve,reject)=>{const script=el('script');script.src='teacher-lexicon.js';script.onload=()=>window.IMIToneLexicon?resolve():reject(Error('讀音資料無法讀取'));script.onerror=()=>{script.remove();reject(Error('讀音資料未載入，可自行輸入。'));};document.head.append(script);}).catch(e=>{lexiconPromise=null;throw e;});return lexiconPromise;}
-function readingChoices(w,i){const a=w.atoms[i],choices=new Map;const add=(py,tone,zhuyin,source)=>{if(!py&&!zhuyin)return;const key=py+'|'+tone;if(!choices.has(key))choices.set(key,{py,tone,zhuyin,source});};const lex=window.IMIToneLexicon?.words||{};const collect=(word,pos)=>{for(const r of lex[word]||[])for(const variant of [false,true]){const raw=variant?r.variantZhuyin:r.zhuyin,rawPy=variant?r.variantPinyin:r.pinyin;if(!raw||!rawPy)continue;const zs=raw.trim().split(/\s+/u),ps=rawPy.trim().split(/\s+/u);if(zs.length!==Array.from(word).length||ps.length!==zs.length)continue;const z=zs[pos],py=D.bare(ps[pos]);if(!/^[a-züê]+$/u.test(py))continue;const tone=z.includes('˙')?5:z.includes('ˊ')?2:z.includes('ˇ')?3:z.includes('ˋ')?4:1;add(py,tone,z.replace(/[˙ˊˇˋˉ]/g,''),'教育部參考');}};collect(w.word,i);collect(a.char,0);for(const other of words.flatMap(x=>x.atoms).filter(x=>x.char===a.char))add(D.bare(other.pinyin),other.tone,other.zhuyin,'本課標音');return [...choices.values()];}
+function readingChoices(w,i){const a=w.atoms[i],choices=new Map;const add=(py,tone,zhuyin,source)=>{if(!py&&!zhuyin)return;const key=py+'|'+tone;if(!choices.has(key))choices.set(key,{py,tone,zhuyin,source});};const lex=window.IMIToneLexicon?.words||{};const collect=(word,pos)=>{for(const r of lex[word]||[])for(const variant of [false,true]){const raw=variant?r.variantZhuyin:r.zhuyin,rawPy=variant?r.variantPinyin:r.pinyin;if(!raw||!rawPy)continue;const zs=raw.trim().split(/\s+/u),ps=rawPy.trim().split(/\s+/u);if(zs.length!==Array.from(word).length||ps.length!==zs.length)continue;const z=zs[pos],py=D.bare(ps[pos]);if(!/^[a-züê]+$/u.test(py))continue;const tone=z.includes('˙')?5:z.includes('ˊ')?2:z.includes('ˇ')?3:z.includes('ˋ')?4:1;add(py,tone,z.replace(/[˙ˊˇˋˉ]/g,''),'教育部參考');}};if($('tuMaterialMode').value==='auto'&&window.SortPhonetics){
+  for(const value of SortPhonetics.candidates(a.char,a.pinyin,w.word,i)){
+    const candidate=SortPhonetics.atom(a.char,value);
+    if(candidate.tone&&candidate.zhuyin)add(D.bare(candidate.pinyin),candidate.tone,candidate.zhuyin,'標音參考');
+  }
+}collect(w.word,i);collect(a.char,0);for(const other of words.flatMap(x=>x.atoms).filter(x=>x.char===a.char))add(D.bare(other.pinyin),other.tone,other.zhuyin,'本課標音');return [...choices.values()];}
 function highlightCandidates(){$('tuAtomTone')._tuSync?.();for(const b of $('tuCandidates').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.py===$('tuAtomPy').value&&Number(b.dataset.tone)===Number($('tuAtomTone').value)));}
 function renderCandidates(w,i){const host=$('tuCandidates');host.replaceChildren();for(const c of readingChoices(w,i)){const b=button((c.py||c.zhuyin)+' · '+c.tone,()=>{if(!editing)return;const a=editing.draft.atoms[editing.index],previous=D.speechKey(a);a.pinyin=c.py?D.tonePinyin(c.py,c.tone):'';a.zhuyin=c.zhuyin;a.tone=c.tone;a.mark=c.zhuyin?D.marks[c.tone]:'';if(D.speechKey(a)!==previous){stopEditorAudio();requestSpeech(editing.index);}$('tuWordError').textContent='';renderEditor();});b.dataset.py=c.py;b.dataset.tone=c.tone;b.title=c.source;host.append(b);}highlightCandidates();}
 function valid(){
+  if($('tuMaterialMode').value==='auto'&&$('tuChineseWords').value.trim()&&$('tuChineseWords').value.trim()!==generatedSource)throw Error('請先完成標音生成，再使用目前教材。');
   scan();
   if(!words.length)throw Error('請先匯入有效詞彙。');
   const bad=words.find(w=>w.errors.length);

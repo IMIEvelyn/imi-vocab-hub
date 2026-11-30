@@ -2850,7 +2850,8 @@ async function startImi(){
       'teacher-pdf.js?v=1.5.12','teacher-icons.js','teacher-speech-map.js?v=1.5.7',
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11'
     ].map(loadImiScript));
-    await loadImiScript('teacher.js?v=hive-activities-3');
+    await loadImiScript('teacher-material-input.js?v=1');
+    await loadImiScript('teacher.js?v=material-mode-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

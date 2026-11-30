@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const c={window:null};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('vocab-data.js','utf8'),c);vm.runInContext(fs.readFileSync('teacher-language.js','utf8'),c);
+vm.runInContext(fs.readFileSync('teacher-material-input.js','utf8'),c);
 const detect=(...meaning)=>c.IMITeacherLanguage.detect(meaning.map(meaning=>({meaning})));
 for(const [text,label]of [
  ['selamat dan semoga kaya raya','印尼文'],['berlimpah di awal tahun','印尼文'],['เปิด หนังสือ พัดลม','泰文'],['課本を開く','日文'],['교과서 선생님','韓文'],['សៀវភៅ','柬埔寨文'],['học sinh và giáo viên','越南文'],['open the textbook','英文'],['just now','英文'],['bonjour ouvrir le livre','法文'],['abrir el libro','西班牙文'],['ang guro sa paaralan','菲律賓文'],['otevřít učebnice','捷克文']])assert.equal(detect(text),label,text);
