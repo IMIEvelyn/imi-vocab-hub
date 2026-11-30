@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('index.html','utf8');
 function extract(name){const start=html.indexOf('  function '+name+'('),body=html.indexOf('{',start);let depth=1,end=body+1;for(;depth;end++){if(html[end]==='{')depth++;if(html[end]==='}')depth--;}return html.slice(start,end);}
 const classes=new Set(),els={};const cl={add:k=>classes.add(k),remove:k=>classes.delete(k),toggle(k,on){on?classes.add(k):classes.delete(k)}};
-const ctx={window:null,document:{body:{classList:cl},getElementById(id){return els[id]??=( {style:{},classList:{add(){},remove(){},toggle(){}},innerText:'',setAttribute(){}});}},initGame(){}};
+const ctx={window:null,document:{body:{classList:cl},getElementById(id){return els[id]??=( {style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},innerText:'',setAttribute(){}});}},initGame(){}};
 ctx.window=ctx;vm.createContext(ctx);vm.runInContext('let studentTestMode=false,pinyinVisible=true,zhuyinVisible=true,annotationAvailable={py:true,zy:true},tileQueue=[],validWords=[],originalVocabString="";'+['syncAnnotationVisibility','togglePinyin','toggleZhuyin','parseAndStart'].map(extract).join('\n'),ctx);
 function run(s){return vm.runInContext(s,ctx)}
 for(const [py,zy] of [['','ㄎㄜ'],['kè',''],['',''],['kè','ㄎㄜ']]){
@@ -23,4 +23,12 @@ assert.equal(els.btnPy.style.display,'none');assert.equal(els.btnZy.style.displa
 assert.ok(classes.has('hide-pinyin')&&classes.has('hide-zhuyin'));
 assert.equal(run("validWords[0].native"),'');
 const review=html.slice(html.indexOf('const StudentReview ='));assert.ok(review.includes('card.classList.toggle(klass,!on || !has[kind])'));
+// Mobile supplies a short label, and moving to a wider viewport restores the default.
+run('studentTestMode=false;annotationAvailable={py:true,zy:true};pinyinVisible=true;');
+els.btnPy.dataset.compactLabel='ā 拼音';
+run('syncAnnotationVisibility();togglePinyin()');
+assert.equal(els.btnPy.textContent,'ā 拼音');
+delete els.btnPy.dataset.compactLabel;
+run('syncAnnotationVisibility()');
+assert.equal(els.btnPy.textContent,'🙈 拼音 Pinyin');
 console.log('PASS missing pinyin / missing zhuyin / neither / both, on-off restoration and dataset/restart availability.');
