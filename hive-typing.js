@@ -350,6 +350,75 @@
     return wrapper;
   }
 
+  // A round counts a card entering the board, never a submitted answer.
+  function missingTiles(word, cards) {
+    const available = [...cards], missing = [];
+    for (const tile of word.tiles) {
+      const index = available.findIndex(card => card.zh === tile.zh);
+      if (index < 0) missing.push(tile);
+      else available.splice(index, 1);
+    }
+    return missing;
+  }
+
+  function openingQueue(words, queue) {
+    const size = Math.min(5, queue.length);
+    let best = queue.slice(0, size), bestScore = -Infinity;
+    function consider(cards) {
+      const complete = words.filter(word => matchingCards(word, cards).length);
+      const used = new Set(complete.flatMap(word => matchingCards(word, cards)));
+      const spare = cards.some(card => !used.has(card));
+      const valid = complete.length <= 2 && spare;
+      const score = (valid ? 1000 : 0) + (spare ? 100 : 0) - Math.max(0, complete.length - 2) * 100 + Math.min(2, complete.length) * 10;
+      if (score > bestScore) { best = cards; bestScore = score; }
+      return valid && complete.length === 2;
+    }
+    // Construct complete groups first, then a spare, rather than relying on a
+    // lucky five-card draw from a large lesson. Validate cross-word matches too.
+    const order = shuffled(words);
+    outer: for (const first of order) {
+      const group = matchingCards(first, queue);
+      if (!group.length || group.length >= size) continue;
+      for (const second of [null, ...order.filter(word => word !== first)]) {
+        const rest = queue.filter(card => !group.includes(card));
+        const next = second ? matchingCards(second, rest) : [];
+        if (second && !next.length || group.length + next.length >= size) continue;
+        const seed = [...group, ...next], pool = queue.filter(card => !seed.includes(card));
+        for (let attempt = 0; attempt < Math.min(12, pool.length); attempt++) {
+          const extra = pool.slice(attempt).concat(pool.slice(0, attempt)).slice(0, size - seed.length);
+          if (consider([...seed, ...extra])) break outer;
+        }
+      }
+    }
+    if (bestScore < 1000) {
+      for (let attempt = 0; attempt < 80; attempt++) if (consider(shuffled(queue).slice(0, size))) break;
+    }
+    const opening = shuffled(best);
+    return [...opening, ...queue.filter(card => !best.includes(card))];
+  }
+
+  function chooseDrop(words, cards, queue, count, pending) {
+    if (!queue.length) return {index:-1, pending:null};
+    if (count < 7) return {index:0, pending:null}; // five opening cards + two rounds
+    const feasible = word => {
+      const missing = missingTiles(word, cards);
+      return missing.length && !missingTiles({tiles:missing}, queue).length ? missing : null;
+    };
+    // An exception chain is recomputed after every answer; stale cards are never
+    // assumed to remain on the board. Three-or-more-character words use this too.
+    const candidates = words.map(word => ({word, missing:feasible(word)})).filter(item => item.missing);
+    const chain = candidates.find(item => item.word === pending);
+    const immediate = chain?.missing.length === 1 ? chain : candidates.find(item => item.missing.length === 1);
+    if (immediate) return {index:queue.findIndex(card => card.zh === immediate.missing[0].zh), pending:null};
+    if (chain) return {index:queue.findIndex(card => card.zh === chain.missing[0].zh), pending:chain.word};
+    candidates.sort((a,b) => a.missing.length - b.missing.length);
+    const target = candidates[0];
+    if (target) return {index:queue.findIndex(card => card.zh === target.missing[0].zh), pending:target.word};
+    // Every unfinished word is already complete on the board. Do not add an
+    // unrelated card; the next answer will re-run scheduling.
+    return {index:-1, pending:null};
+  }
+
   function mount(data) {
     const config = data.typing;
     const vocabulary = IMIStudentVocabulary.read(data.vText);
@@ -558,7 +627,7 @@
     let hintTimer, hintUsed = false;
     let playing = false, closeStar, activeDrop = null;
     let studentName = '';
-    let dropTimer, dropDueAt, waitToDrop, dropCount;
+    let dropTimer, dropDueAt, waitToDrop, dropCount, pendingDropWord;
     const settledCards = () => boardCards.filter(card => card.landed);
     const answerCards = () => activeDrop?.appeared ? boardCards : settledCards();
     const dropAppearance = new IntersectionObserver(entries => {
@@ -604,22 +673,9 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     function nextQueueIndex() {
-      const cards = settledCards();
-      if (remaining.some(word => matchingCards(word, cards).length)) return 0;
-
-      // Continue prioritizing the closest complete word when none can be typed yet.
-      const pool = [...cards, ...queue];
-      let bestIndex = 0, fewestMissing = Infinity;
-      for (const word of remaining) {
-        const missing = new Set(matchingCards(word, pool).filter(card => !card.landed));
-        if (!missing.size) continue;
-        const index = queue.findIndex(card => missing.has(card));
-        if (missing.size < fewestMissing || (missing.size === fewestMissing && index < bestIndex)) {
-          bestIndex = index;
-          fewestMissing = missing.size;
-        }
-      }
-      return bestIndex;
+      const choice = chooseDrop(remaining, settledCards(), queue, dropCount, pendingDropWord);
+      pendingDropWord = choice.pending;
+      return choice.index;
     }
 
     function scheduleDrop() {
@@ -632,7 +688,9 @@
     }
 
     function dropNext() {
-      const [card] = queue.splice(nextQueueIndex(), 1);
+      const index = nextQueueIndex();
+      if (index < 0) return;
+      const [card] = queue.splice(index, 1);
       Object.assign(card, nextCell(boardCards, card.wordId, dropCount++));
       card.landed = false;
       card.element = tileElement(card);
@@ -754,7 +812,8 @@
       closeStar?.(true, false);
       clearBoard();
       remaining = [...vocabulary];
-      queue = shuffled(vocabulary.flatMap(word => word.tiles.map(tile => ({...tile}))));
+      queue = openingQueue(vocabulary, shuffled(vocabulary.flatMap(word => word.tiles.map(tile => ({...tile})))));
+      pendingDropWord = null;
       dropCount = 0;
       waitToDrop = 0;
       composing = false;
@@ -1033,5 +1092,5 @@
     board.append(nameGate);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
 })();

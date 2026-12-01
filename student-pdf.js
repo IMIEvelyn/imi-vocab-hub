@@ -81,7 +81,7 @@ const StudentPDF = (() => {
     return output.length ? output : [[]];
   }
   function firstHeader(ctx, record) {
-    const title = wrap(ctx, record.metadata.materialName, W - 2 * M, 38, true);
+    const title = resultHeadingRuns(ctx, record, W - 2 * M, 38);
     const name = wrap(ctx, '學生姓名：' + record.studentName, 675, 30);
     const classroom = record.metadata.className || !usesTypingResults(record.metadata.activityName)
       ? wrap(ctx, '班級：' + (record.metadata.className || '-'), 675, 30)
@@ -93,7 +93,7 @@ const StudentPDF = (() => {
     const completion = wrap(ctx, (record.incomplete ? '本輪結束時間：' : '完成時間：') + LearningRecord.formatTime(record.completedAt, record.timeZone, true), W - 2 * M, 28);
     let y = 185;
     const titleY = y; y += title.length * 49 + 24;
-    const activityY = y; y += 46;
+    const activityY = y;
     const nameY = y; y += Math.max(name.length, classroom.length) * 41 + 14;
     const teacherY = y; y += Math.max(teacher.length, count.length) * 39 + 14;
     const completionY = y; y += completion.length * 39 + 26;
@@ -191,8 +191,7 @@ const StudentPDF = (() => {
     ctx.strokeStyle = COLORS.peach; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(M, 148); ctx.lineTo(W - M, 148); ctx.stroke();
     if (page.first) {
       const h = plan.header;
-      h.title.forEach((value, i) => text(ctx, value, M, h.titleY + i * 49, 38, true));
-      text(ctx, '活動：' + studentActivityLabel(record), M, h.activityY, 28, true);
+      drawResultHeading(ctx, h.title, M, h.titleY, 38);
       if (h.stack) lines(ctx, h.stack, M, h.nameY, 28, 39);
       else {
         lines(ctx, h.name, M, h.nameY, 30, 41); lines(ctx, h.classroom, M + 725, h.nameY, 30, 41);

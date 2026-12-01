@@ -610,7 +610,8 @@ body {
 #openRoundResult { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); padding: 7px 14px; border-radius: 14px; }
 #achievementCard { width: 100%; max-width: none; border: 4px solid transparent; border-radius: 30px; padding: 22px 18px 18px; background: linear-gradient(#fff,#fff) padding-box, linear-gradient(115deg,#f6adba,#ffd0a3,#ffe797,#c8e6b1,#b2ddf2,#dac4ef) border-box; box-shadow: 0 15px 40px rgba(65,84,62,.12); color: #26332f; }
 #achievementCard h1 { font-size: clamp(28px,6vw,40px); line-height: 1.2; margin: 8px 0; color: #388e3c; }
-#achievementCard .result-material { font-size: 16px; font-weight: bold; color: #374151; margin: 0 0 10px; padding-inline: 34px; overflow-wrap: anywhere; }
+#achievementCard .result-material .result-activity-subtitle{font-size:.75em;font-weight:400;color:#685575;line-height:1.5;white-space:normal;}
+#achievementCard .result-material { display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:.4em;row-gap:.15em; font-size: 16px; font-weight: bold; color: #374151; margin: 0 0 10px; padding-inline: 34px; overflow-wrap: anywhere; }
 #achievementCard .result-congratulations { font-size: 19px; margin: 8px 0 14px; color: #374151; }
 #achievementCard .final-stars {
   gap: 3px;
@@ -2284,6 +2285,29 @@ function studentActivityLabel(record) {
   if (activity === '打字練習') return '打字練習 · Typing Practice';
   return activity || '詞序配對';
 }
+function resultHeadingRuns(ctx, record, width, titleSize) {
+  const family = '"PingFang TC","Microsoft JhengHei",sans-serif';
+  const rows = []; let row = [], used = 0;
+  for (const part of [{text:record.metadata.materialName,size:titleSize,bold:true,color:'#374151'},
+    {text:' ｜' + (record.metadata.activityName || '詞序配對'),size:titleSize*.75,bold:false,color:'#685575'}]) {
+    for (const char of Array.from(part.text)) {
+      ctx.font = `${part.bold?'600':'400'} ${part.size}px ${family}`;
+      const w = ctx.measureText(char).width;
+      if (used + w > width && row.length) { rows.push({runs:row,width:used});row=[];used=0; }
+      row.push({...part,text:char,x:used});used+=w;
+    }
+  }
+  if (row.length) rows.push({runs:row,width:used});
+  return rows;
+}
+function drawResultHeading(ctx, rows, x, y, size, center=false) {
+  ctx.textBaseline='alphabetic';ctx.textAlign='left';
+  rows.forEach((row,i)=>row.runs.forEach(run=>{
+    ctx.font=`${run.bold?'600':'400'} ${run.size}px "PingFang TC","Microsoft JhengHei",sans-serif`;
+    ctx.fillStyle=run.color;
+    ctx.fillText(run.text,x+(center?-row.width/2:0)+run.x,y+i*size*1.3+size);
+  }));
+}
 function loadResultScene(src) {
   return new Promise(resolve => {
     const image = new Image();
@@ -2446,15 +2470,21 @@ const LearningRecord = (() => {
   function renderInfo() {
     if (!lastCompleted) return;
     const result = lastCompleted;
-    document.getElementById('resultMaterial').textContent = result.metadata.materialName;
+    const material = document.getElementById('resultMaterial');
+    const title = document.createElement('span');
+    title.textContent = result.metadata.materialName;
+    const subtitle = document.createElement('small');
+    subtitle.className = 'result-activity-subtitle';
+    subtitle.textContent = '｜' + (result.metadata.activityName || '詞序配對');
+    material.replaceChildren(title, subtitle);
     document.getElementById('resultStudent').textContent = result.studentName || '學生姓名';
     const className = document.getElementById('resultClass');
     className.textContent = result.metadata.className;
     className.hidden = !result.metadata.className;
     const [count, score] = typingResultLines(result);
     const activity = document.getElementById('resultActivity');
-    activity.hidden = !score;
-    activity.textContent = score ? studentActivityLabel(result) : '';
+    activity.hidden = true;
+    activity.textContent = '';
     const scene = document.getElementById('resultListeningScene');
     scene.hidden = !result.listeningScene;
     if (result.listeningScene) scene.src = result.listeningScene;
@@ -2667,7 +2697,7 @@ const StudentExports = (() => {
     if(document.fonts?.ready)await document.fonts.ready;
     const canvas=document.createElement('canvas');canvas.width=1000;
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
-    const material=wrap(ctx,record.metadata.materialName,820,36,'600');
+    const material=resultHeadingRuns(ctx,record,820,36);
     const names=wrap(ctx,record.studentName,820,54,'600');
     const classes=record.metadata.className?wrap(ctx,record.metadata.className,820,30):[];
     const teacher=wrap(ctx,'Teacher 教師：'+record.metadata.teacherName,820,27);
@@ -2684,8 +2714,7 @@ const StudentExports = (() => {
     rounded(ctx,32,32,936,height-64,42);ctx.fillStyle='white';ctx.fill();
     let y=76;ctx.textBaseline='top';ctx.textAlign='center';
     function line(value,size,color='#26332F',bold=false){ctx.font=`${bold?'600':'400'} ${size}px "PingFang TC","Microsoft JhengHei",sans-serif`;ctx.fillStyle=color;ctx.fillText(value,500,y);}
-    material.forEach(value=>{line(value,36,'#374151',true);y+=47});y+=16;
-    if(typingLines.length){line(studentActivityLabel(record),28,'#374151',true);y+=42;}
+    drawResultHeading(ctx,material,500,y,36,true);y+=material.length*47+16;ctx.textAlign='center';ctx.textBaseline='top';
     if(artwork){drawResultScene(ctx,artwork,90,y,820,315);y+=340;}
     if(record.incomplete){
       line('😢 不好意思，請你再練習一次 💪',36,'#374151',true);y+=58;
@@ -2742,7 +2771,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=garden-3');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=activity-heading-4');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -2907,7 +2936,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-3"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=23"></script>
+<script src="hive-typing.js?v=24"></script>
 <script src="hive-listening.js?v=4"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
