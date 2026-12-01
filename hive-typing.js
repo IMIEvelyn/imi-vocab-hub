@@ -535,12 +535,23 @@
     return choices[Math.floor(Math.random() * choices.length)];
   }
 
-  function tileElement(card) {
+  function tileElement(card, hanziOnly) {
     const wrapper = node('div', 'tile-wrapper hive-tile tone-' + card.toneCode + '-wrap');
     const tile = node('div', 'tile tone-' + card.toneCode);
-    const reading = node('div', 'hive-reading');
-    if (card.py) reading.append(node('div', 'hive-pinyin', card.py));
-    const line = node('div', 'hive-hanzi-line');
+    if (hanziOnly) {
+      tile.append(node('span', 'hive-hanzi hive-hanzi-only', card.zh));
+      wrapper.append(tile);
+      return wrapper;
+    }
+    tile.append(tileReading(card));
+    wrapper.append(tile);
+    return wrapper;
+  }
+
+  function tileReading(card) {
+    const reading = node('span', 'hive-reading');
+    if (card.py) reading.append(node('span', 'hive-pinyin', card.py));
+    const line = node('span', 'hive-hanzi-line');
     line.append(node('span', 'hive-hanzi', card.zh));
     if (card.zy.length) {
       const phonetic = node('span', 'hive-phonetic');
@@ -552,9 +563,7 @@
       line.append(phonetic);
     }
     reading.append(line);
-    tile.append(reading);
-    wrapper.append(tile);
-    return wrapper;
+    return reading;
   }
 
   // A round counts a card entering the board, never a submitted answer.
@@ -628,6 +637,7 @@
 
   function mount(data) {
     const config = data.typing;
+    const marqueeScaffolding = studentForeignEnabled;
     const vocabulary = IMIStudentVocabulary.read(data.vText);
     if (!vocabulary.length) throw Error('找不到可使用的詞彙。');
     validWords = vocabulary;
@@ -716,7 +726,13 @@
       const cycle = node('div', 'hive-cycle');
       for (let repeat = 0; repeat < Math.ceil(8 / remaining.length); repeat++) {
         for (const word of remaining) {
-          const item = node('span', 'hive-marquee-item', word.str);
+          const item = node('span', 'hive-marquee-item');
+          if (marqueeScaffolding && (pinyinVisible || zhuyinVisible)) {
+            item.classList.add('hive-marquee-annotated');
+            item.append(...word.tiles.map(tileReading));
+          } else {
+            item.textContent = word.str;
+          }
           if (transVisible && word.native) item.append(node('small', '', '(' + word.native + ')'));
           const separator = node('span', 'hive-separator', '✦');
           separator.setAttribute('aria-hidden', 'true');
@@ -870,7 +886,7 @@
       const [card] = queue.splice(index, 1);
       Object.assign(card, nextCell(boardCards, card.wordId, dropCount++));
       card.landed = false;
-      card.element = tileElement(card);
+      card.element = tileElement(card, marqueeScaffolding);
       card.element.classList.add('hive-falling');
       boardCards.push(card);
       positionCards();
@@ -1018,7 +1034,7 @@
         playing = true;
         refreshInput();
         scheduleDrop();
-      }, {skipGreeting});
+      }, {skipGreeting, showAnnotations: !marqueeScaffolding});
       window.IMIStudentTypography?.prepareGreeting(script);
     }
     byId('restartBtn').onclick = () => {

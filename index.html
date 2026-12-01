@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-display-2">
-<link rel="stylesheet" href="hive-typing.css?v=25">
+<link rel="stylesheet" href="hive-typing.css?v=26">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
@@ -1385,7 +1385,7 @@ function generateLink() {
     document.getElementById('greetingReady').innerHTML = readyData.slice(1).map(renderCharacter).join('');
   }
 
-  function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing, {skipGreeting = false} = {}) {
+  function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing, {skipGreeting = false, showAnnotations = true} = {}) {
     if (!document.getElementById('startOverlay')) {
       wrapper.insertAdjacentHTML('beforeend', `
         <div id="startOverlay" class="start-overlay" style="display: none;">
@@ -1428,9 +1428,15 @@ function generateLink() {
     overlay.style.opacity = 1;
     greetingCard.hidden = skipGreeting;
     countdownDiv.style.display = 'none';
-    if (!skipGreeting) buildGreeting(period);
-    overlay.classList.toggle('welcome-pinyin', !studentTestMode && annotationAvailable.py);
-    overlay.classList.toggle('welcome-zhuyin', !studentTestMode && annotationAvailable.zy);
+    if (!skipGreeting) {
+      buildGreeting(period);
+      if (!showAnnotations) {
+        greetingCard.querySelectorAll('.greet-py, .greet-zhuyin-box').forEach(annotation => annotation.remove());
+      }
+    }
+    overlay.classList.toggle('welcome-hanzi-only', !showAnnotations);
+    overlay.classList.toggle('welcome-pinyin', showAnnotations && !studentTestMode && annotationAvailable.py);
+    overlay.classList.toggle('welcome-zhuyin', showAnnotations && !studentTestMode && annotationAvailable.zy);
 
     let greetingTimer, playbackTimer, countdownStarted = false;
     const recording = skipGreeting ? null : new Audio('assets/evelyn-greeting-' + period + '.mp3');
@@ -3096,7 +3102,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=31"></script>
+<script src="hive-typing.js?v=32"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

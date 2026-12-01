@@ -930,3 +930,18 @@ body.imi-hive-pairing {
 .hive-teacher-label img { inline-size: 1.2em; block-size: 1.2em; flex: none; }
 .hive-course-date { white-space: nowrap; }
 .hive-lobby-portrait figcaption { display: grid; text-align: center; gap: 2px; }
+
+.hive-typing-game .hive-hanzi-only {
+  font-size: clamp(13px, min(10cqw, calc(var(--hive-step) * .76)), 75px);
+}
+.hive-marquee-annotated {
+  display: inline-flex;
+  align-items: center;
+  gap: .18em;
+}
+.hive-marquee-annotated .hive-hanzi {
+  font-size: 1em;
+}
+.hive-marquee-annotated .hive-pinyin { font-size: .8em; }
+.hive-marquee-annotated .hive-zhuyin { font-size: .56em; }
+.hive-typing-game #startOverlay.welcome-hanzi-only .greet-hz { margin-inline-end: 0; }
