@@ -704,7 +704,10 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   width: min(520px, calc(100% - 24px));
   padding: 18px clamp(10px, 4vw, 24px);
   color: #292b43;
-  background: #fff9ef;
+  background: repeating-linear-gradient(0deg, transparent 0 23px, #a89a7820 23px 24px),
+              repeating-linear-gradient(90deg, transparent 0 23px, #a89a781c 23px 24px),
+              #fffaf099;
+  box-shadow: 3px 4px 0 #f2ecd944, 5px 5px 0 #b2a38255, 0 10px 27px #5552371a;
 }
 .hive-progress-lobby::before { display: none; }
 .hive-progress-lobby .hive-notebook-note {
@@ -712,10 +715,10 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   padding: 6px 9px;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   border-color: #b9acbf;
-  background: #fffefa;
+  background: linear-gradient(112deg, #fffdf8e6, color-mix(in srgb, var(--note-paper), transparent 35%));
 }
-.hive-progress-lobby .hive-notebook-note::before,
-.hive-progress-lobby .hive-notebook-note::after { display: none; }
+.hive-progress-lobby .hive-notebook-note::before { display: block; top: calc(50% + 20px); }
+.hive-progress-lobby .hive-notebook-note::after { display: block; pointer-events: none; border-color: color-mix(in srgb, var(--note-border), transparent 45%); }
 .hive-progress-lobby .hive-notebook-ribbon { width: 44px; height: 42px; }
 .hive-progress-lobby .hive-activity-caption strong { font-size: clamp(.92rem, 4.3vw, 1.2rem); }
 .hive-bilingual { display: inline-flex; flex-direction: column; line-height: 1.25; }
@@ -752,3 +755,11 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-needed-review .hive-review-speaker { grid-column: 2; grid-row: 1 / span 3; background: #e3f2fb; }
 .hive-lobby-history td button .hive-bilingual { white-space: nowrap; }
 .hive-needed-review :is(.listen-review-pinyin,.listen-review-foreign) { text-align: center; }
+
+/* Shared translucent notebook paper; keep controls and text opaque. */
+.hive-name-gate.hive-notebook, .hive-picker.hive-garden-lobby.hive-review-page {
+  background: repeating-linear-gradient(0deg, transparent 0 23px, #a89a7820 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, #a89a781c 23px 24px), #fffaf099;
+  border: 1px solid #dfd4b5; border-radius: 5px 19px 19px 5px;
+  box-shadow: 3px 4px 0 #f2ecd944, 5px 5px 0 #b2a38255, 0 10px 27px #5552371a;
+}
+.hive-name-gate.hive-notebook::before { display: none; }
