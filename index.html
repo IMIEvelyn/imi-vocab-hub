@@ -339,7 +339,7 @@ body {
   .greeting-en { font-size: 32px; color: #777; font-weight: bold; letter-spacing: 1px; }
   .greeting-zh-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: flex-end; }
 
-  .start-countdown { display: none; }
+  .start-card[hidden], .start-countdown { display: none; }
   .film-countdown { 
     position: relative; width: 180px; height: 180px; border: 10px solid #333; border-radius: 50%; 
     display: flex; align-items: center; justify-content: center; background: transparent; 
@@ -589,8 +589,13 @@ body {
 /* Batch 2: the student outcome is outside the scaled game canvas. */
 #winModal { overflow-y: auto; overflow-x: hidden; justify-content: flex-start; padding: 16px 12px max(18px, env(safe-area-inset-bottom)); }
 .result-shell { width: 100%; max-width: 520px; margin: auto; flex-shrink: 0; min-width: 0; }
-#closeRoundResult, #openRoundResult { min-height: 44px; border: 1px solid #d7e1e7; background: #fffdf7; color: #374151; font: inherit; font-weight: 700; cursor: pointer; }
-#closeRoundResult { position: sticky; top: 0; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 6px -44px auto; border-radius: 50%; font-size: 24px; line-height: 1; }
+.imi-student-close, #openRoundResult { min-height: 44px; border: 1px solid #d7e1e7; background: #fffdf7; color: #374151; font: inherit; font-weight: 700; cursor: pointer; }
+.imi-student-close {
+  display: grid; place-items: center; box-sizing: border-box;
+  width: var(--imi-close-size, 44px); height: var(--imi-close-size, 44px);
+  border-radius: 50%; font-size: var(--imi-close-glyph, 24px); line-height: 1;
+}
+#closeRoundResult { position: sticky; top: 0; z-index: 1; margin: 0 6px -44px auto; }
 #closeTypingReminder { box-sizing: border-box; width: min(calc(100% - 24px), 360px); max-width: none; padding: 19px; border: 1px solid #ddcda9; border-radius: 18px; color: #493d2e; background: #fffdf7; box-shadow: 0 14px 40px #493d2e38; text-align: center; }
 #closeTypingReminder::backdrop { background: #33281e65; }
 #closeTypingReminder h2 { margin: 0; font-size: 1.2rem; }
@@ -622,9 +627,6 @@ body {
 #resultTime { display: block; font-size: 14px; color: #374151; line-height: 1.5; overflow-wrap: anywhere; }
 #achievementCard .result-signature { font-size: 13px; color: #374151; margin: 16px 0 0; }
 .result-controls { margin-top: 14px; padding: 14px; border: 1px solid #e0e5df; border-radius: 20px; background: #fffdf5; }
-.result-controls label { display: block; font-size: 16px; font-weight: bold; color: #26332f; margin-bottom: 8px; }
-#studentNameInput { display: block; width: 100%; min-width: 0; font: inherit; font-size: 17px; color: #26332f; background: white; padding: 11px 13px; border: 2px solid #b6d4fe; border-radius: 13px; box-sizing: border-box; }
-#studentNameInput:focus { outline: 3px solid #c7e1fb; outline-offset: 2px; }
 .result-actions { display: flex; gap: 10px; margin-top: 13px; }
 .result-actions button { width: 100%; min-height: 46px; padding: 11px 16px; border: 0; border-radius: 16px; background: #4caf50; color: white; font: inherit; font-size: 18px; font-weight: bold; cursor: pointer; white-space: normal; box-sizing: border-box; box-shadow: 0 4px 0 #388e3c; }
 #learningHistory { margin-top: 14px; border-top: 1px solid #e4e5dc; padding-top: 12px; color: #26332f; }
@@ -653,19 +655,11 @@ body {
 </style>
 <style id="nameGateAndPDFStyles">
 .result-shell [hidden], #openRoundResult[hidden] { display: none !important; }
-#nameForm { margin: 0; }
-.name-entry-row { display: flex; gap: 10px; align-items: stretch; }
-#studentNameInput { flex: 1; width: auto; }
-#confirmStudentName { flex: 0 0 64px; border: 0; border-radius: 13px; font: inherit; font-size: 18px; font-weight: bold; color: white; background: #4caf50; cursor: pointer; box-shadow: 0 3px 0 #388e3c; }
-#nameError { margin: 8px 0 0; color: #9d3024; font-size: 16px; font-weight: bold; }
-#studentNameInput[aria-invalid=true] { border-color: #b64b3d; }
 .result-name-row { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 #resultStudent { min-width: 0; }
-#editStudentName { width: 35px; height: 35px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid #d7e1e7; background: #f4f9fc; border-radius: 50%; color: #374151; cursor: pointer; }
-#editStudentName svg { width: 18px; height: 18px; }
 .result-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
 #downloadPdfBtn { background: #526f88; box-shadow: 0 4px 0 #344d64; }
-.result-actions button:disabled, #editStudentName:disabled { opacity: .55; cursor: wait; }
+.result-actions button:disabled { opacity: .55; cursor: wait; }
 #pdfStatus { margin: 12px 0 0; font-size: 15px; color: #374151; }
 #pdfStatus:empty { display: none; }
 #pdfReadyLink { display: inline-block; margin-top: 8px; padding: 9px 16px; border-radius: 13px; background: #e0f1fa; color: #26332f; font-size: 16px; font-weight: bold; text-decoration: none; }
@@ -779,8 +773,8 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=22">
-<link rel="stylesheet" href="hive-listening.css?v=6">
+<link rel="stylesheet" href="hive-typing.css?v=23">
+<link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
 
@@ -901,7 +895,7 @@ body {
   <button id="openRoundResult" type="button" aria-controls="winModal" hidden>本輪成果 · Result</button>
   <div id="winModal" class="win-overlay" role="dialog" aria-modal="true" aria-labelledby="resultHeading" style="display: none;">
     <div class="result-shell">
-      <button id="closeRoundResult" type="button" aria-label="關閉成果 · Close result">×</button>
+      <button id="closeRoundResult" class="imi-student-close" type="button" aria-label="關閉成果 · Close result">×</button>
       <div id="achievementCard" class="win-content">
         <p id="resultMaterial" class="result-material"></p>
         <p id="resultActivity" hidden></p>
@@ -915,7 +909,7 @@ body {
         <div id="finalStarsContainer" class="final-stars" aria-hidden="true"></div>
         <p id="finalStarText" class="final-star-text"></p>
         <div id="resultIdentity" class="result-identification" hidden>
-          <div class="result-name-row"><h2 id="resultStudent"></h2><button id="editStudentName" type="button" aria-label="修改姓名" data-export-exclude hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4zm10-10 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div>
+          <div class="result-name-row"><h2 id="resultStudent"></h2></div>
           <p id="resultClass" hidden></p>
           <p id="resultCount"></p>
           <p id="resultScore" hidden></p>
@@ -924,14 +918,6 @@ body {
         <p class="result-signature">Made by IMI Teacher Evelyn</p>
       </div>
       <div class="result-controls">
-        <form id="nameForm" novalidate>
-          <label for="studentNameInput">Name</label>
-          <div class="name-entry-row">
-            <input id="studentNameInput" type="text" maxlength="80" autocomplete="name" aria-required="true" aria-describedby="nameError">
-            <button id="confirmStudentName" type="submit">OK</button>
-          </div>
-          <p id="nameError" role="alert" hidden>Name?</p>
-        </form>
         <div id="resultNeededReview" hidden></div>
         <div id="resultActions" hidden>
           <div class="result-actions">
@@ -1393,7 +1379,7 @@ function generateLink() {
         <div id="startOverlay" class="start-overlay" style="display: none;">
           <div class="start-card">
             <div id="startGreeting" class="start-greeting" role="group" aria-label="招呼語">
-              <button type="button" class="hive-control greeting-close" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
+              <button type="button" class="imi-student-close greeting-close" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
               <div class="greeting-body">
                 <div class="greeting-copy">
                   <div class="greeting-en">Are you ready?</div>
@@ -1408,16 +1394,16 @@ function generateLink() {
                 <img class="greeting-portrait" src="assets/evelyn-wave.webp" alt="">
               </div>
             </div>
-            <div id="startCountdown" class="start-countdown">
-              <div class="film-countdown" id="filmCircle"><span class="film-number" id="countdownNumber">3</span></div>
-            </div>
+          </div>
+          <div id="startCountdown" class="start-countdown">
+            <div class="film-countdown" id="filmCircle"><span class="film-number" id="countdownNumber">3</span></div>
           </div>
         </div>
       `);
     }
 
     const overlay = document.getElementById('startOverlay');
-    const greetingDiv = document.getElementById('startGreeting');
+    const greetingCard = document.getElementById('startGreeting').closest('.start-card');
     const countdownDiv = document.getElementById('startCountdown');
     const filmCircle = document.getElementById('filmCircle');
     const countNum = document.getElementById('countdownNumber');
@@ -1428,10 +1414,9 @@ function generateLink() {
     
     overlay.style.display = 'flex';
     overlay.style.opacity = 1;
-    greetingDiv.style.display = skipGreeting ? 'none' : 'flex';
+    greetingCard.hidden = skipGreeting;
     countdownDiv.style.display = 'none';
     if (!skipGreeting) buildGreeting(period);
-    overlay.classList.toggle('showing-greeting', !skipGreeting);
     overlay.classList.toggle('welcome-pinyin', !studentTestMode && annotationAvailable.py);
     overlay.classList.toggle('welcome-zhuyin', !studentTestMode && annotationAvailable.zy);
 
@@ -1449,8 +1434,7 @@ function generateLink() {
       window.removeEventListener('pagehide', stopGreeting);
       speaker.onclick = close.onclick = null;
       speaker.disabled = false;
-      overlay.classList.remove('showing-greeting');
-      greetingDiv.style.display = 'none';
+      greetingCard.hidden = true;
       countdownDiv.style.display = 'flex';
       
       let count = 3;
@@ -2446,7 +2430,6 @@ const LearningRecord = (() => {
   let wordKeys = new Map();
   let readyTimer = null;
   let roundNumber = 0;
-  let nameEditing = false;
   let historyOpener = null;
   let reviewView = null;
   let multiActivity = false;
@@ -2486,7 +2469,6 @@ const LearningRecord = (() => {
   function openHistory(record, opener) {
     historyOpener = opener;
     lastCompleted = copy(record);
-    nameEditing = false;
     const starContainer = document.getElementById('finalStarsContainer');
     starContainer.replaceChildren();
     for (let index = 0; index < record.totalWords; index++) {
@@ -2561,7 +2543,6 @@ const LearningRecord = (() => {
   function begin(words, confirmedName) {
     clearTimeout(readyTimer);
     if (lastCompleted) lastCompleted.readyForExport = true;
-    nameEditing = false;
     roundNumber += 1;
     const id = `${Date.now()}-${roundNumber}-${Math.random().toString(36).slice(2, 8)}`;
     wordKeys = new Map();
@@ -2632,7 +2613,6 @@ const LearningRecord = (() => {
     current.readyForExport = false;
     lastCompleted = copy(current);
     saveResult(lastCompleted);
-    nameEditing = !lastCompleted.nameConfirmedAt;
     renderInfo();
     const capturedId = current.id;
     readyTimer = setTimeout(() => {
@@ -2648,7 +2628,7 @@ const LearningRecord = (() => {
     return [`未完成詞彙 ${left} / 完成詞彙 ${done}`, `分數 ${percent}%`];
   }
   function canUseResult() {
-    return !!(lastCompleted && lastCompleted.studentName && lastCompleted.nameConfirmedAt && !nameEditing);
+    return !!(lastCompleted && lastCompleted.studentName && lastCompleted.nameConfirmedAt);
   }
   function canRestart() {
     if (usesTypingResults(current?.metadata.activityName)) {
@@ -2658,11 +2638,9 @@ const LearningRecord = (() => {
   }
   function renderGate() {
     const allowed = canUseResult();
-    document.getElementById('nameForm').hidden = allowed;
     document.getElementById('resultIdentity').hidden = !allowed;
     document.getElementById('resultActions').hidden = !allowed;
     document.getElementById('learningHistory').hidden = !allowed;
-    document.getElementById('editStudentName').hidden = !allowed || !!historyOpener;
     const review = document.getElementById('resultNeededReview');
     if (review) review.hidden = !allowed || !review.childElementCount;
     window.dispatchEvent(new Event('imi:resultchange'));
@@ -2705,8 +2683,6 @@ const LearningRecord = (() => {
     document.getElementById('resultTryAgain').hidden = !result.incomplete;
     document.getElementById('resultTime').textContent = formatTime(result.completedAt, result.timeZone, true);
     document.getElementById('resultTime').dateTime = result.completedAt;
-    const input = document.getElementById('studentNameInput');
-    if (document.activeElement !== input) input.value = result.studentName;
     const list = document.getElementById('learningTimeline');
     list.replaceChildren();
     result.events.forEach(event => {
@@ -2725,46 +2701,6 @@ const LearningRecord = (() => {
   }
   function cleanStudentName(value) {
     return clean(String(value || '').replace(/[\u200B\uFEFF]/g, ''), 80);
-  }
-  function confirmName(value) {
-    if (!lastCompleted) return false;
-    const name = cleanStudentName(value);
-    const input = document.getElementById('studentNameInput');
-    const error = document.getElementById('nameError');
-    if (!name) {
-      error.hidden = false;
-      input.setAttribute('aria-invalid', 'true');
-      input.focus();
-      return false;
-    }
-    const identity = resolveIdentity(metadata.className, name);
-    selectName(identity.studentName);
-    nameEditing = false;
-    lastCompleted.studentName = studentName;
-    lastCompleted.metadata.className = identity.className;
-    lastCompleted.nameConfirmedAt = now();
-    saveResult(lastCompleted);
-    if (current) {
-      if (current.id === lastCompleted.id || !usesTypingResults(current.metadata.activityName)) {
-        current.studentName = studentName;
-        if (current.id === lastCompleted.id) {
-          current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
-          current.metadata.className = identity.className;
-        }
-      }
-    }
-    error.hidden = true;
-    input.removeAttribute('aria-invalid');
-    input.value = name;
-    renderInfo();
-    return true;
-  }
-  function editName() {
-    if (!lastCompleted) return;
-    nameEditing = true;
-    renderInfo();
-    const input = document.getElementById('studentNameInput');
-    input.focus({ preventScroll: true });
   }
   function isShowingRound(id) {
     return !!(current && current.id === id && current.completedAt);
@@ -2813,17 +2749,6 @@ const LearningRecord = (() => {
   }
   function init() {
     readName();
-    const input = document.getElementById('studentNameInput');
-    input.value = studentName;
-    input.addEventListener('input', () => {
-      document.getElementById('nameError').hidden = true;
-      input.removeAttribute('aria-invalid');
-    });
-    document.getElementById('nameForm').addEventListener('submit', event => {
-      event.preventDefault();
-      confirmName(input.value);
-    });
-    document.getElementById('editStudentName').addEventListener('click', editName);
     document.getElementById('closeRoundResult').addEventListener('click', requestCloseResult);
     document.getElementById('openRoundResult').addEventListener('click', () => {
       if (!usesTypingResults(current?.metadata.activityName)) openResult(current?.id);
@@ -2846,7 +2771,7 @@ const LearningRecord = (() => {
     });
   }
   return Object.freeze({
-    init, setMetadata, begin, start, completedWord, finish, confirmName, editName, selectName,
+    init, setMetadata, begin, start, completedWord, finish, selectName,
     canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName, resolveIdentity,
     openResult, isShowingRound, openHistory, reviewWord,
     history: () => readHistory().filter(entry => studentName && entry.studentName === studentName),
@@ -3160,7 +3085,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=27"></script>
+<script src="hive-typing.js?v=28"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

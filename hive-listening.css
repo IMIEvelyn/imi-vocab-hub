@@ -79,29 +79,7 @@
 .hive-control.hive-candidate-character { flex: 0 0 auto; min-width: 38px; min-height: 34px; padding: 3px 5px; border-radius: 7px; font-size: 1.1rem; }
 .listen-message { margin: 0; color: #75461e; font-size: .9rem; }
 .listen-welcome { pointer-events: none; }
-.hive-listening #startOverlay.showing-greeting {
-  justify-content: center;
-  padding-block-start: 0;
-}
-.hive-listening .start-card { margin-block-start: 0; }
 .hive-listening .greeting-portrait { align-self: flex-end; width: calc(46px / var(--welcome-scale, 1)); }
-.hive-listening .greeting-close {
-  inset: 0 0 auto auto;
-  transform: none;
-  font-size: 0;
-}
-.hive-listening .greeting-close::before,
-.hive-listening .greeting-close::after {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: calc(17px / var(--welcome-scale, 1));
-  height: calc(2px / var(--welcome-scale, 1));
-  border-radius: 2px;
-  background: #493d2e;
-  content: '';
-}
-.hive-listening .greeting-close::before { transform: translate(-50%, -50%) rotate(45deg); }
-.hive-listening .greeting-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 @media (max-width: 350px) {
   .hive-listening .greeting-portrait { width: calc(36px / var(--welcome-scale, 1)); }
 }

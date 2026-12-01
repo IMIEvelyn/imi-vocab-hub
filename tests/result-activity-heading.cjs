@@ -7,8 +7,11 @@ for(const activityName of ['詞序配對','打字練習','聽音辨字'])for(con
  if(activityName==='詞序配對'&&incomplete)continue;
  api.setMetadata({mName:'第十一課詞彙',tName:'Teacher Evelyn'},activityName);api.begin([word],'驗收');if(!incomplete)api.completedWord(word,1);api.finish(incomplete?0:1,incomplete);
  assert.equal(w.document.querySelector('#resultMaterial small').textContent,'｜'+activityName);assert(w.document.querySelector('#resultActivity').hidden);
- api.setMetadata({mName:'另一課'},'不同活動');assert.equal(api.getLastCompleted().metadata.activityName,activityName);api.editName();api.confirmName('新名字');
- assert.equal(w.document.querySelector('#resultMaterial small').textContent,'｜'+activityName,'name editing must not replace frozen activity');
+ api.setMetadata({mName:'另一課'},'不同活動');assert.equal(api.getLastCompleted().metadata.activityName,activityName);
+ assert.equal(w.document.querySelector('#resultMaterial small').textContent,'｜'+activityName,'the result keeps its frozen activity');
+ assert.equal(api.getConfirmedResult().studentName,'驗收');
+ assert.equal(w.document.querySelector('#resultStudent').textContent,'驗收');
+ assert.equal(w.document.querySelector('#editStudentName, #nameForm'),null);
 }
 const ctx={font:'',measureText:s=>({width:Array.from(s).length*20}),fillText(){}};
 for(const title of ['第十一課詞彙','很長的教材名稱'.repeat(30)]){
@@ -16,4 +19,4 @@ for(const title of ['第十一課詞彙','很長的教材名稱'.repeat(30)]){
  assert(rows.every(row=>row.width<=390));assert.equal(rows.flatMap(r=>r.runs).map(r=>r.text).join(''),title+' ｜打字練習');
  assert(rows.flatMap(r=>r.runs).filter(r=>!r.bold).every(r=>r.size===27));
 }
-dom.window.close();console.log('PASS frozen activity labels for pairing/typing/listening, incomplete result, name editing, 75% subtitle, long-title wrapping.');
+dom.window.close();console.log('PASS frozen activity labels for pairing/typing/listening, incomplete result, confirmed name, 75% subtitle, long-title wrapping.');

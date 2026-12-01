@@ -427,12 +427,7 @@
       const identityText = [identity.className, identity.studentName].filter(Boolean).join(' · ');
       if (identityText) header.append(node('p','hive-lobby-identity',identityText));
       addLobbyPortrait(header);
-      const changeName = activityLink('更換姓名 · Change name', '');
-      const editUrl = new URL(changeName.href);
-      editUrl.searchParams.set('name', 'edit');
-      changeName.href = editUrl.href;
-      changeName.classList.add('hive-change-name');
-      chooser.append(header, changeName, trail);
+      chooser.append(header, trail);
       appendHistory(chooser, records, data);
       chooser.append(notebookArtwork());
       window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
@@ -450,9 +445,8 @@
     }
     const available = availableActivities(data);
     const params = new URLSearchParams(location.search);
-    const changing = params.get('name') === 'edit';
-    if (changing || !LearningRecord.studentName()) {
-      showNamePage(data, available, changing);
+    if (!LearningRecord.studentName()) {
+      showNamePage(data, available);
       return true;
     }
     const requested = params.get('activity');
@@ -1222,7 +1216,7 @@
     startRound();
   }
 
-  function showNamePage(data, available, changing) {
+  function showNamePage(data, available) {
     const nameGate = node('form', 'hive-name-gate hive-notebook');
     const nameLabel = node('label', '', '名字 Name');
     nameLabel.htmlFor = 'hiveStudentName';
@@ -1259,7 +1253,6 @@
     if (data.cName?.trim()) line.append(node('span', '', data.cName.trim()));
     heading.append(line, teacherPortrait('wave', 'hive-name-portrait'));
     nameGate.append(heading, activities, nameLabel, name, confirm, nameError, notebookArtwork());
-    if (changing) name.value = LearningRecord.studentName();
     name.addEventListener('input', () => {
       nameError.hidden = true;
       name.removeAttribute('aria-invalid');
@@ -1281,7 +1274,6 @@
       bootImiPage(data);
     });
     const page = node('main', 'hive-name-page');
-    if (changing) addActivityLink(page);
     page.append(nameGate);
     document.title = (data.mName || 'IMI 華語練習') + ' · 名字';
     document.body.append(page);

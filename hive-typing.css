@@ -782,22 +782,23 @@ body:has(> .hive-progress-lobby) { box-sizing: border-box; }
 .greeting-copy { flex: 1; min-width: 0; text-align: center; }
 #startOverlay .greeting-zh-container { flex-wrap: wrap !important; }
 .greeting-line { display: flex; justify-content: center; flex-wrap: wrap; max-width: 100%; }
-.greeting-portrait { width: calc(54px / var(--welcome-scale, 1)); max-width: 23%; height: auto; }
-#startOverlay.showing-greeting {
-  box-sizing: border-box;
-  justify-content: flex-start;
-  padding-block-start: calc(15px / var(--welcome-scale, 1));
+.greeting-portrait {
+  width: calc(54px / var(--welcome-scale, 1)); max-width: 23%; height: auto;
+  margin-inline-end: calc(44px / var(--welcome-scale, 1));
 }
-#startOverlay.showing-greeting .start-card {
+#startOverlay .start-card {
   position: relative;
   margin: 0;
   padding: 12px clamp(14px, 3vw, 34px) 16px;
 }
 .greeting-close {
+  --imi-close-size: calc(44px / var(--welcome-scale, 1));
+  --imi-close-glyph: calc(24px / var(--welcome-scale, 1));
   position: absolute;
   z-index: 1;
   inset: 0 0 auto auto;
-  transform: translate(15%, -24%);
+  pointer-events: auto;
+  padding: 0;
 }
 
 body.imi-hive-pairing {
@@ -933,5 +934,4 @@ body.imi-hive-pairing {
 .hive-teacher-label { display: inline-flex; align-items: center; gap: .25em; vertical-align: baseline; }
 .hive-teacher-label img { inline-size: 1.2em; block-size: 1.2em; flex: none; }
 .hive-course-date { white-space: nowrap; }
-.hive-progress-lobby .hive-change-name { justify-self: start; min-height: 36px; font-size: .78rem; }
 .hive-lobby-portrait figcaption { display: grid; text-align: center; gap: 2px; }
