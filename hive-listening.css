@@ -1,4 +1,7 @@
-.hive-listening { max-height: none; }
+/* The landscape may be wider than the viewport. Its scroll container owns that overflow. */
+.hive-listening { max-height: none; grid-template-columns: minmax(0, 1fr); }
+.hive-listening :is(.listen-play, .listen-board, .listen-entry, .listen-form, .hive-keyboard) { min-inline-size: 0; }
+.hive-listening .listen-entry { grid-template-columns: minmax(0, 1fr); }
 .listen-play { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .listen-play > :not(.listen-board) { flex-shrink: 0; }
 .listen-title { margin: 0; font-size: clamp(15px, 4vw, 22px); }
@@ -43,6 +46,7 @@
 .listen-time-bar { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--hive-honey-light),var(--hive-honey-deep)); }
 .listen-clock { color: #553921; font: 700 .85rem/1.1 system-ui,sans-serif; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: end; }
 .hive-game .listen-form { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.listen-form .hive-keyboard-toggle { min-inline-size: 44px; }
 .listen-form .listen-speaker { position: relative; min-width: 44px; padding-inline: 8px; background: #fff3d1; }
 .listen-first { box-shadow: 0 0 0 2px #ba7a25; animation: listen-speaker 1.4s ease-in-out infinite alternate; }
 .listen-speaker .finger-guide { inset: auto auto calc(100% - 5px) 50%; width: 36px; height: 36px; margin-left: -10px; rotate: 180deg; transition: none; }
@@ -75,6 +79,32 @@
 .hive-control.hive-candidate-character { flex: 0 0 auto; min-width: 38px; min-height: 34px; padding: 3px 5px; border-radius: 7px; font-size: 1.1rem; }
 .listen-message { margin: 0; color: #75461e; font-size: .9rem; }
 .listen-welcome { pointer-events: none; }
+.hive-listening #startOverlay.showing-greeting {
+  justify-content: center;
+  padding-block-start: 0;
+}
+.hive-listening .start-card { margin-block-start: 0; }
+.hive-listening .greeting-portrait { align-self: flex-end; width: calc(46px / var(--welcome-scale, 1)); }
+.hive-listening .greeting-close {
+  inset: 0 0 auto auto;
+  transform: none;
+  font-size: 0;
+}
+.hive-listening .greeting-close::before,
+.hive-listening .greeting-close::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: calc(17px / var(--welcome-scale, 1));
+  height: calc(2px / var(--welcome-scale, 1));
+  border-radius: 2px;
+  background: #493d2e;
+  content: '';
+}
+.hive-listening .greeting-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.hive-listening .greeting-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+@media (max-width: 350px) {
+  .hive-listening .greeting-portrait { width: calc(36px / var(--welcome-scale, 1)); }
+}
 .hive-awaiting-name .listen-board .listen-scroll { visibility: hidden; }
 #resultListeningScene { display: block; width: 100%; max-height: 310px; margin: 8px auto; object-fit: contain; border-radius: 14px; }
 @media (prefers-reduced-motion: reduce) {
