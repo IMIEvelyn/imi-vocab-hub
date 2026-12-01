@@ -201,26 +201,12 @@
     return identity.studentName;
   }
 
-  function labelDisplayControls() {
-    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
-    function updateLabels() {
-      for (const [id, label] of [['btnPy', 'ā 拼音'], ['btnZy', 'ㄅ 注音']]) {
-        const control = byId(id);
-        if (mobile.matches) control.dataset.compactLabel = label;
-        else delete control.dataset.compactLabel;
-      }
-      syncAnnotationVisibility();
-    }
-    mobile.addEventListener('change', updateLabels);
-    updateLabels();
-  }
-
   function displayControls({hasForeign, language, changed}) {
     const controls = node('div', 'hive-header-controls hive-display-controls');
     controls.setAttribute('aria-label', '顯示選項');
     if (hasForeign) {
-      const foreign = button('🙈 ' + (language || '外語'));
-      const sync = () => foreign.setAttribute('aria-pressed', String(transVisible));
+      const foreign = button();
+      const sync = () => updateTranslationControl(foreign, language || '外語');
       sync();
       foreign.onclick = () => {
         toggleTranslation();
@@ -229,7 +215,6 @@
       };
       controls.append(foreign);
     }
-    labelDisplayControls();
     for (const id of ['btnPy', 'btnZy']) {
       const annotation = byId(id);
       controls.append(annotation);
@@ -1299,5 +1284,5 @@
     document.body.append(page);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink, materialCard, showIdentity, labelDisplayControls, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, materialCard, showIdentity, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
 })();

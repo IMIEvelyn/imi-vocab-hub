@@ -23,12 +23,11 @@ assert.equal(els.btnPy.style.display,'none');assert.equal(els.btnZy.style.displa
 assert.ok(classes.has('hide-pinyin')&&classes.has('hide-zhuyin'));
 assert.equal(run("validWords[0].native"),'');
 const review=html.slice(html.indexOf('const StudentReview ='));assert.ok(review.includes('card.classList.toggle(klass,!on || !has[kind])'));
-// Mobile supplies a short label, and moving to a wider viewport restores the default.
-run('studentTestMode=false;annotationAvailable={py:true,zy:true};pinyinVisible=true;');
-els.btnPy.dataset.compactLabel='ā 拼音';
-run('syncAnnotationVisibility();togglePinyin()');
-assert.equal(els.btnPy.textContent,'ā 拼音');
-delete els.btnPy.dataset.compactLabel;
-run('syncAnnotationVisibility()');
+// The original labels distinguish the visible and hidden states with their icons.
+run('studentTestMode=false;annotationAvailable={py:true,zy:true};pinyinVisible=true;zhuyinVisible=true;syncAnnotationVisibility()');
+assert.equal(els.btnPy.textContent,'👁️ 拼音 Pinyin');
+assert.equal(els.btnZy.textContent,'👁️ 注音ㄅㄆㄇ');
+run('togglePinyin();toggleZhuyin()');
 assert.equal(els.btnPy.textContent,'🙈 拼音 Pinyin');
+assert.equal(els.btnZy.textContent,'🙈 注音ㄅㄆㄇ');
 console.log('PASS missing pinyin / missing zhuyin / neither / both, on-off restoration and dataset/restart availability.');

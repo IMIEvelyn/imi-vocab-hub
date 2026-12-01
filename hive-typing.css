@@ -657,8 +657,6 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   padding-inline: clamp(7px, 2vw, 14px);
   font-size: clamp(.75rem, 3.4vw, .95rem);
 }
-.hive-display-controls [aria-pressed="true"] { background: #f8dfa0; border-color: #ae762d; }
-.hive-display-controls [aria-pressed="true"]::after { content: '✓'; margin-inline-start: 4px; }
 .hive-typing-game .hive-play-content:has(> .hive-display-controls:not([hidden])) {
   grid-template-rows: auto auto auto minmax(var(--hive-board-min, 0px), 1fr);
 }

@@ -341,8 +341,8 @@ body {
 
   .start-card[hidden], .start-countdown { display: none; }
   .film-countdown { 
-    position: relative; width: 180px; height: 180px; border: 10px solid #333; border-radius: 50%; 
-    display: flex; align-items: center; justify-content: center; background: transparent; 
+    position: relative; width: 180px; height: 180px; border: 10px solid #FFD54F; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; background: #fff;
     overflow: hidden; opacity: 0; box-shadow: 0 8px 25px rgba(0,0,0,0.15); 
   }
   .film-countdown::before { content: ""; position: absolute; width: 100%; height: 4px; background: #333; top: 50%; left: 0; transform: translateY(-50%); z-index: 1; }
@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=24">
+<link rel="stylesheet" href="hive-typing.css?v=25">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
@@ -1199,7 +1199,7 @@ window.IMIStudentLinks=StudentLinks;
     });
     controls.classList.add('hive-display-controls');
     material.after(controls);
-    IMIHiveTyping.labelDisplayControls();
+    syncAnnotationVisibility();
     document.body.classList.add('imi-hive-pairing');
     viewport.style.display = 'block';
     container.style.display = 'flex';
@@ -1742,7 +1742,7 @@ function generateLink() {
       const button = document.getElementById(id);
       button.style.display = allowed ? 'flex' : 'none';
       button.classList.toggle('off', !on);
-      button.textContent = button.dataset.compactLabel || (on ? '👁️ ' : '🙈 ') + label;
+      button.textContent = (on ? '👁️ ' : '🙈 ') + label;
       button.setAttribute('aria-pressed', String(on));
       document.body.classList.toggle(kind === 'py' ? 'hide-pinyin' : 'hide-zhuyin', !on);
     }
@@ -1768,9 +1768,8 @@ document.getElementById('customLangDropdown').addEventListener('mouseleave', () 
   document.getElementById('customLangDropdown').classList.remove('show');
 });
     
-function updateTranslationControl() {
-  const button = document.getElementById('btnTrans');
-  button.textContent = (transVisible ? '👁️ ' : '🙈 ') + currentLang;
+function updateTranslationControl(button = document.getElementById('btnTrans'), language = currentLang) {
+  button.textContent = (transVisible ? '👁️ ' : '🙈 ') + language;
   button.setAttribute('aria-pressed', String(transVisible));
   button.classList.toggle('off', !transVisible);
 }
@@ -3084,7 +3083,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=29"></script>
+<script src="hive-typing.js?v=30"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
