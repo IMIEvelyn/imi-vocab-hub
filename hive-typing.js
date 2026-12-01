@@ -187,7 +187,7 @@
       if (foreign && word.native) card.append(node('div','listen-review-foreign',word.native));
       const speaker = button('🔊');
       speaker.classList.add('hive-review-speaker');
-      speaker.setAttribute('aria-label', '播放 ' + word.str);
+      speaker.setAttribute('aria-label', '播放 / Play ' + word.str);
       speaker.onclick = () => {
         reset();
         const token = generation;
@@ -214,6 +214,76 @@
     return {cards,status,reset};
   }
 
+  const activityNames = {
+    pairing: ['詞序配對', 'Match', '⬢'],
+    typing: ['打字練習', 'Type', '⌨'],
+    listening: ['聽音辨字', 'Listen', '🔊']
+  };
+
+  function bilingual(zh, en) {
+    const label = node('span', 'hive-bilingual');
+    const english = node('small', '', en);
+    english.lang = 'en';
+    label.append(node('span', '', zh), english);
+    return label;
+  }
+
+  function makeNeededReview(words) {
+    const unique = [...new Map(words.map(word => [word.text.normalize(), word])).values()];
+    if (!unique.length) return null;
+    const section = node('section', 'hive-needed-review');
+    const heading = node('h2');
+    heading.append(bilingual('加油💪，需要複習的詞彙：', 'Words to review'));
+    const view = makeReviewCards(unique.map(word => ({
+      str:word.text, tiles:word.tiles, native:word.translation,
+      speechPlan:word.speechPlan, ttsStr:word.ttsText
+    })), {pinyin:true, zhuyin:true, foreign:true});
+    section.append(heading, view.cards, view.status);
+    return {section, reset:view.reset};
+  }
+
+  function appendHistory(chooser, records, data) {
+    if (!records.length) return;
+    const history = node('section', 'hive-lobby-history');
+    const heading = node('h2');
+    heading.append(node('span', '', '▤ '), bilingual('活動紀錄', 'History'));
+    const table = node('table');
+    const header = table.createTHead().insertRow();
+    for (const [zh, en] of [['活動','Activity'], ['練習結果','Result'], ['成果','Details']]) {
+      const cell = node('th');
+      cell.scope = 'col';
+      cell.append(bilingual(zh, en));
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const record of records) {
+      const labels = Object.values(activityNames).find(([zh]) => zh === record.metadata.activityName);
+      if (!labels) continue;
+      const row = body.insertRow();
+      row.insertCell().append(bilingual(labels[2] + ' ' + labels[0], labels[1]));
+      const result = row.insertCell();
+      result.append(node('strong', '', record.completedWords + '/' + record.totalWords));
+      if (record.incomplete) result.append(bilingual('未完成', 'Incomplete'));
+      const view = button('');
+      view.append(bilingual('◉ 查看', 'View'));
+      view.onclick = () => LearningRecord.openHistory(record, view);
+      row.insertCell().append(view);
+    }
+    history.append(heading, table, bilingual('紀錄保存在此裝置', 'Saved on this device'));
+    chooser.append(history);
+
+    const pending = new Set(records.flatMap(record => (record.reviewWords || []).map(word => word.text.normalize())));
+    const words = IMIStudentVocabulary.read(data.vText, true)
+      .filter(word => pending.has(word.str.normalize()))
+      .map(word => ({text:word.str, tiles:word.tiles, translation:word.native, speechPlan:word.speechPlan}));
+    const review = makeNeededReview(words);
+    if (review) {
+      chooser.append(review.section);
+      window.addEventListener('pagehide', review.reset);
+      document.getElementById('winModal').addEventListener('focusin', review.reset);
+    }
+  }
+
   function showLobby(data, available, reviewing) {
     const chooser = node('main', 'hive-picker hive-garden-lobby');
     if (reviewing) {
@@ -227,14 +297,32 @@
       chooser.append(heading, view.cards, view.status);
       window.addEventListener('pagehide', view.reset);
     } else {
-      chooser.classList.add('hive-notebook');
+      chooser.classList.add('hive-notebook', 'hive-progress-lobby');
+      const records = LearningRecord.history();
       const trail = node('nav', 'hive-notebook-activities');
-      trail.setAttribute('aria-label', '練習活動');
-      if (available.includes('pairing')) trail.append(activityCard('詞序配對','Vocabulary Matching','pairing'));
-      if (available.includes('typing')) trail.append(activityCard('打字練習','Typing Practice','typing'));
-      if (available.includes('listening')) trail.append(activityCard('聽音辨字','Listen and Type','listening'));
-      trail.append(activityCard('詞彙複習','Vocabulary Review','review'));
-      chooser.append(notebookHeading(data), trail, notebookArtwork());
+      trail.setAttribute('aria-label', '練習活動 / Activities');
+      for (const activity of available) {
+        const [label, english] = activityNames[activity];
+        const card = activityCard(label, english, activity);
+        const entries = records.filter(record => record.metadata.activityName === label);
+        const done = entries.some(record => !record.incomplete);
+        const status = done ? ['✓ 已完成', 'Done'] : entries.length
+          ? ['◐ 未完成', 'Incomplete'] : ['○ 尚未練習', 'Not started'];
+        const badge = bilingual(...status);
+        badge.classList.add('hive-lobby-status');
+        if (done) badge.classList.add('is-done');
+        card.querySelector('.hive-activity-arrow').replaceWith(badge);
+        trail.append(card);
+      }
+      trail.append(activityCard('詞彙複習','Review','review'));
+      const header = notebookHeading(data);
+      header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
+      const studentName = LearningRecord.studentName();
+      if (studentName) header.append(node('p', '', '👤 ' + studentName));
+      chooser.append(header, trail);
+      appendHistory(chooser, records, data);
+      chooser.append(notebookArtwork());
+      window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     }
     document.title = (data.mName || 'IMI 華語練習') + (reviewing ? ' · 詞彙複習' : '');
     byId('gameContainer').style.display = 'none';
@@ -1092,5 +1180,5 @@
     board.append(nameGate);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
 })();

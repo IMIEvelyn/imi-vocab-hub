@@ -2,19 +2,20 @@
 (()=>{
   'use strict';
   const legacyParse=parseAndStart;
-  function read(raw){
+  function read(raw, full = false){
+    const hideAnnotations = studentTestMode && !full;
     return IMIVocabData.parse(raw).map(word=>({
       str:word.word,
       ttsStr:word.tts,
       speechPlan:IMIVocabData.speechPlan(word),
-      native:studentTestMode ? '' : word.meaning,
+      native:hideAnnotations ? '' : word.meaning,
       answerTranslation:word.meaning,
       tiles:word.atoms.map(atom=>({
         wordId:word.id,toneCode:String(atom.tone),zh:atom.char,
-        py:studentTestMode ? '' : atom.pinyin,
-        zy:studentTestMode ? [] : Array.from(atom.zhuyin),
-        tone:studentTestMode ? '' : atom.mark,
-        native:studentTestMode ? '' : word.meaning
+        py:hideAnnotations ? '' : atom.pinyin,
+        zy:hideAnnotations ? [] : Array.from(atom.zhuyin),
+        tone:hideAnnotations ? '' : atom.mark,
+        native:hideAnnotations ? '' : word.meaning
       }))
     }));
   }

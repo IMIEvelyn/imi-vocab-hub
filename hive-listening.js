@@ -473,6 +473,7 @@
       const answer=input.value.trim().normalize(), cue=words[index].cue;
       const matched=words.findIndex((word,position)=>!states[position] && word.cue===cue && word.answer===answer);
       if (matched===-1) {
+        if (answer) LearningRecord.reviewWord(words[index]);
         show('再試一次 · Try again');
         return;
       }

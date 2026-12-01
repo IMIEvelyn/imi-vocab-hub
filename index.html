@@ -788,7 +788,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=18">
+<link rel="stylesheet" href="hive-typing.css?v=19">
 <link rel="stylesheet" href="hive-listening.css?v=4">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
@@ -941,6 +941,7 @@ body {
           </div>
           <p id="nameError" role="alert" hidden>Name?</p>
         </form>
+        <div id="resultNeededReview" hidden></div>
         <div id="resultActions" hidden>
           <div class="result-actions">
             <button id="downloadPdfBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save PDF</span><span class="zh">儲存 PDF</span></span></button>
@@ -2001,6 +2002,10 @@ function toggleTranslation() {
     if (match) { 
       successSelection(match); 
     } else if (!remainingWords.some(w => w.str.startsWith(currentStr))) { 
+      const selectedGroup = currentSelection[0].tileData.wordId;
+      if (currentSelection.every(item => item.tileData.wordId === selectedGroup)) {
+        LearningRecord.reviewWord(remainingWords.find(word => word.tiles[0]?.wordId === selectedGroup));
+      }
       failSelection(); 
     } 
   }
@@ -2331,6 +2336,64 @@ const LearningRecord = (() => {
   let readyTimer = null;
   let roundNumber = 0;
   let nameEditing = false;
+  let historyOpener = null;
+  let reviewView = null;
+  let multiActivity = false;
+  let reviewKeys = new Set();
+  let reviewMaterial = new Map();
+
+  function storageKey() {
+    const token = new URLSearchParams(location.search).get('data');
+    if (!token) return null;
+    let a = 2166136261, b = 5381;
+    for (let i = 0; i < token.length; i++) {
+      a = Math.imul(a ^ token.charCodeAt(i), 16777619);
+      b = Math.imul(b, 33) ^ token.charCodeAt(i);
+    }
+    return 'imi.vocab.history.v1.' + [token.length, a >>> 0, b >>> 0].join('.');
+  }
+  function readHistory() {
+    try {
+      const entries = JSON.parse(localStorage.getItem(storageKey()) || '[]');
+      if (Array.isArray(entries)) return entries;
+    } catch (_) { /* Storage may be disabled. */ }
+    return [];
+  }
+  function saveResult(record) {
+    if (!multiActivity || !record.nameConfirmedAt || !record.studentName) return;
+    try {
+      const entries = readHistory().filter(entry => entry.id !== record.id);
+      entries.unshift({...record, readyForExport:true});
+      entries.sort((a,b) => b.completedAt.localeCompare(a.completedAt));
+      localStorage.setItem(storageKey(), JSON.stringify(entries));
+    } catch (_) { /* The current result is still available in this tab. */ }
+  }
+  function reviewWord(word) {
+    const key = wordKeys.get(word);
+    if (key && current && !current.completedAt) reviewKeys.add(key);
+  }
+  function openHistory(record, opener) {
+    historyOpener = opener;
+    lastCompleted = copy(record);
+    nameEditing = false;
+    const starContainer = document.getElementById('finalStarsContainer');
+    starContainer.replaceChildren();
+    for (let index = 0; index < record.totalWords; index++) {
+      const star = document.createElement('span');
+      star.textContent = '⭐';
+      if (index >= record.stars) star.style.opacity = '.35';
+      starContainer.append(star);
+    }
+    document.getElementById('finalStarText').textContent = `Stars 星星：${record.stars}`;
+    document.getElementById('restartBtn').hidden = true;
+    opener.closest('main').inert = true;
+    renderInfo();
+    const dialog = document.getElementById('winModal');
+    delete dialog.dataset.dismissed;
+    dialog.style.display = 'flex';
+    dialog.scrollTop = 0;
+    document.getElementById('closeRoundResult').focus({preventScroll:true});
+  }
   const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
   const clean = (value, limit = 300) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
   const now = () => new Date().toISOString();
@@ -2352,6 +2415,14 @@ const LearningRecord = (() => {
     } catch (_) { return value; }
   }
   function setMetadata(data, activityName = '詞序配對') {
+    multiActivity = Number(!!data.typing) + Number(!!data.listening) +
+      Number(!!(data.typing?.pairing || data.listening?.pairing)) > 1;
+    reviewMaterial = new Map();
+    if (data.vText && window.IMIStudentVocabulary) {
+      try {
+        reviewMaterial = new Map(IMIStudentVocabulary.read(data.vText, true).map(word => [word.tiles[0]?.wordId, word]));
+      } catch (_) { /* Older links can still use their parsed game vocabulary. */ }
+    }
     metadata = {
       activityName,
       materialName: clean(data.mName) || 'IMI_詞彙消消樂',
@@ -2374,6 +2445,7 @@ const LearningRecord = (() => {
     roundNumber += 1;
     const id = `${Date.now()}-${roundNumber}-${Math.random().toString(36).slice(2, 8)}`;
     wordKeys = new Map();
+    reviewKeys = new Set();
     const vocabulary = words.map((word, index) => {
       const key = `word-${index + 1}`;
       wordKeys.set(word, key);
@@ -2382,6 +2454,11 @@ const LearningRecord = (() => {
     const identity = usesTypingResults(metadata.activityName) && confirmedName
       ? resolveIdentity(metadata.className, confirmedName)
       : {className:metadata.className, studentName:confirmedName || studentName};
+    if (confirmedName && multiActivity) {
+      studentName = identity.studentName;
+      try { localStorage.setItem(NAME_KEY, studentName); }
+      catch (_) { /* Storage may be disabled. */ }
+    }
     current = {
       schemaVersion: 2, id, roundNumber, studentName: identity.studentName, nameConfirmedAt: confirmedName ? now() : null,
       metadata: {...metadata, className:identity.className}, timeZone: timezone(),
@@ -2428,12 +2505,20 @@ const LearningRecord = (() => {
         current.listeningUsedHint = details.listeningUsedHint;
       }
     }
+    const doneKeys = new Set(current.events.filter(event => event.type === 'word_completed').map(event => event.wordKey));
+    current.reviewWords = current.vocabulary
+      .filter(word => reviewKeys.has(word.key) || !doneKeys.has(word.key))
+      .map(word => {
+        const full = reviewMaterial.get(word.tiles[0]?.wordId);
+        return full ? {...word, translation:full.native, tiles:full.tiles, speechPlan:full.speechPlan} : word;
+      });
     current.events.push({
       type: incomplete ? 'incomplete' : 'completed', at: current.completedAt,
       completedWords: current.completedWords, stars: starCount
     });
     current.readyForExport = false;
     lastCompleted = copy(current);
+    saveResult(lastCompleted);
     nameEditing = !lastCompleted.nameConfirmedAt;
     renderInfo();
     const capturedId = current.id;
@@ -2464,12 +2549,20 @@ const LearningRecord = (() => {
     document.getElementById('resultIdentity').hidden = !allowed;
     document.getElementById('resultActions').hidden = !allowed;
     document.getElementById('learningHistory').hidden = !allowed;
-    document.getElementById('editStudentName').hidden = !allowed;
+    document.getElementById('editStudentName').hidden = !allowed || !!historyOpener;
+    const review = document.getElementById('resultNeededReview');
+    if (review) review.hidden = !allowed || !review.childElementCount;
     window.dispatchEvent(new Event('imi:resultchange'));
   }
   function renderInfo() {
     if (!lastCompleted) return;
     const result = lastCompleted;
+    const review = document.getElementById('resultNeededReview');
+    if (review) {
+      reviewView?.reset();
+      reviewView = multiActivity ? null : window.IMIHiveTyping?.makeNeededReview(result.reviewWords || []);
+      review.replaceChildren(...(reviewView ? [reviewView.section] : []));
+    }
     const material = document.getElementById('resultMaterial');
     const title = document.createElement('span');
     title.textContent = result.metadata.materialName;
@@ -2538,6 +2631,7 @@ const LearningRecord = (() => {
     lastCompleted.studentName = studentName;
     if (typed) lastCompleted.metadata.className = identity.className;
     lastCompleted.nameConfirmedAt = now();
+    saveResult(lastCompleted);
     if (current) {
       if (current.id === lastCompleted.id || !usesTypingResults(current.metadata.activityName)) {
         current.studentName = studentName;
@@ -2579,6 +2673,14 @@ const LearningRecord = (() => {
     const dialog = document.getElementById('winModal');
     if (dialog.style.display === 'none' || dialog.inert) return;
     dialog.style.display = 'none';
+    reviewView?.reset();
+    if (historyOpener) {
+      document.getElementById('restartBtn').hidden = false;
+      historyOpener.closest('main').inert = false;
+      historyOpener.focus({preventScroll:true});
+      historyOpener = null;
+      return;
+    }
     dialog.dataset.dismissed = 'true';
     document.getElementById('resultBouquet')?.remove();
     const reopen = document.getElementById('openRoundResult');
@@ -2636,7 +2738,9 @@ const LearningRecord = (() => {
   return Object.freeze({
     init, setMetadata, begin, start, completedWord, finish, confirmName, editName,
     canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName, resolveIdentity,
-    openResult, isShowingRound,
+    openResult, isShowingRound, openHistory, reviewWord,
+    history: () => readHistory().filter(entry => studentName && entry.studentName === studentName),
+    studentName: () => studentName,
     getCurrent: () => copy(current), getLastCompleted: () => copy(lastCompleted),
     getConfirmedResult: () => canUseResult() ? copy(lastCompleted) : null
   });
@@ -2933,11 +3037,11 @@ window.IMIStudentReview=StudentReview;
 
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
-<script src="student-data-adapter.js?v=hive-typing-3"></script>
+<script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=24"></script>
-<script src="hive-listening.js?v=4"></script>
+<script src="hive-typing.js?v=25"></script>
+<script src="hive-listening.js?v=5"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
