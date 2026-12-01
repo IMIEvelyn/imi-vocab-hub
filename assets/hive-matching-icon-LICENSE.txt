@@ -249,3 +249,6 @@ The MIT license applies to all non-font and non-icon files.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+Current bee: Twitter, Inc. and other Twemoji contributors, Twemoji 1f41d.svg, https://github.com/twitter/twemoji/blob/master/assets/svg/1f41d.svg . Licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Scaled and positioned within the combined SVG; original paths and colors preserved. Prior license notices retained.
