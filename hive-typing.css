@@ -750,3 +750,5 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-needed-review :is(.listen-review-term,.listen-review-pinyin,.listen-review-foreign) { grid-column: 1; }
 .hive-needed-review .listen-review-term { grid-row: 1; }
 .hive-needed-review .hive-review-speaker { grid-column: 2; grid-row: 1 / span 3; background: #e3f2fb; }
+.hive-lobby-history td button .hive-bilingual { white-space: nowrap; }
+.hive-needed-review :is(.listen-review-pinyin,.listen-review-foreign) { text-align: center; }
