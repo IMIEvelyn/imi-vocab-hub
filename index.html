@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=23">
+<link rel="stylesheet" href="hive-typing.css?v=24">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
@@ -1198,9 +1198,8 @@ window.IMIStudentLinks=StudentLinks;
       if (event.target.closest('#btnPy, #btnZy')) resizeMarquee();
     });
     controls.classList.add('hive-display-controls');
-    IMIHiveTyping.labelDisplayControls();
     material.after(controls);
-    syncAnnotationVisibility();
+    IMIHiveTyping.labelDisplayControls();
     document.body.classList.add('imi-hive-pairing');
     viewport.style.display = 'block';
     container.style.display = 'flex';
@@ -1771,7 +1770,7 @@ document.getElementById('customLangDropdown').addEventListener('mouseleave', () 
     
 function updateTranslationControl() {
   const button = document.getElementById('btnTrans');
-  button.textContent = currentLang;
+  button.textContent = (transVisible ? '👁️ ' : '🙈 ') + currentLang;
   button.setAttribute('aria-pressed', String(transVisible));
   button.classList.toggle('off', !transVisible);
 }
@@ -3085,7 +3084,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=28"></script>
+<script src="hive-typing.js?v=29"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

@@ -383,7 +383,8 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: clamp(6px, 2vw, 16px);
+  justify-content: safe center;
+  gap: clamp(10px, 3vw, 24px);
   padding: 5px 8px;
   font-size: clamp(.73rem, 3vw, .95rem);
   white-space: nowrap;
@@ -391,6 +392,8 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
   scrollbar-width: none;
 }
 .hive-material-compact > * { flex: none; }
+.hive-material-icon { margin-inline-end: .3em; }
+.hive-material-compact .hive-material-student[hidden] { display: none; }
 .hive-material-compact .hive-material-student:empty { display: none; }
 
 .hive-name-gate {
@@ -637,20 +640,22 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-name-gate .hive-control { min-height: 44px; }
 .hive-awaiting-name .hive-annotation-controls { visibility: hidden; }
 .hive-display-controls {
-  justify-content: flex-start;
+  --hive-display-gap: clamp(8px, 2.8vw, 16px);
+  justify-content: safe center;
   padding-inline: 8px;
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: var(--hive-display-gap);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
+.hive-display-controls .hive-annotation-controls { gap: var(--hive-display-gap); }
 .hive-display-controls[hidden] { display: none; }
 .hive-display-controls .hive-control {
   min-height: 44px;
   flex: none;
-  padding-inline: clamp(6px, 2vw, 12px);
-  font-size: clamp(.73rem, 3.25vw, .88rem);
+  padding-inline: clamp(7px, 2vw, 14px);
+  font-size: clamp(.75rem, 3.4vw, .95rem);
 }
 .hive-display-controls [aria-pressed="true"] { background: #f8dfa0; border-color: #ae762d; }
 .hive-display-controls [aria-pressed="true"]::after { content: '✓'; margin-inline-start: 4px; }
@@ -823,15 +828,7 @@ body.imi-hive-pairing {
 .imi-hive-pairing #starBtn { padding: 4px 10px; height: 44px; gap: 5px; }
 .imi-hive-pairing #starBtn :is(.star-icon, .star-count) { font-size: 22px; }
 .imi-hive-pairing #starBtn .finger-guide { width: 28px; height: 28px; bottom: -25px; }
-.imi-hive-pairing #pairingControls {
-  justify-content: flex-start;
-  width: auto;
-  min-width: 0;
-}
-.imi-hive-pairing #pairingControls .hive-control {
-  min-height: 44px;
-  font-size: clamp(.73rem, 3.25vw, .88rem);
-}
+.imi-hive-pairing #pairingControls { width: auto; }
 .imi-hive-pairing #btnTrans { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .imi-hive-pairing .footer-brand { margin: 0; line-height: 1.2; font-size: 12px; }
 

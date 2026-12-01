@@ -150,18 +150,27 @@
     parent.prepend(back);
   }
 
+  function materialIcon(symbol) {
+    const icon = node('span', 'hive-material-icon', symbol);
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+  }
+
   function materialCard(data, compact = false) {
     const card = node('section', 'hive-material-card' + (compact ? ' hive-material-compact' : ''));
     card.setAttribute('aria-label', '教材資訊');
     if (data.mName) {
       const title = node(compact ? 'strong' : 'h1', 'hive-material-title', data.mName);
+      if (compact) title.prepend(materialIcon('📚'));
       title.title = data.mName;
       card.append(title);
     }
     if (compact) {
       card.tabIndex = 0;
       if (data.tName?.trim()) card.append(teacherLabel(data.tName));
-      card.append(node('span', 'hive-material-student'));
+      const student = node('span', 'hive-material-student');
+      student.hidden = true;
+      card.append(student);
       return card;
     }
     const tags = node('div', 'hive-material-tags');
@@ -184,22 +193,33 @@
     const identity = LearningRecord.resolveIdentity(teacherEntry, name);
     const student = material.querySelector('.hive-material-student');
     student.textContent = identity.studentName;
+    if (identity.studentName && material.classList.contains('hive-material-compact')) {
+      student.prepend(materialIcon('👤'));
+    }
     student.title = identity.studentName;
     student.hidden = false;
     return identity.studentName;
   }
 
   function labelDisplayControls() {
-    for (const [id, label] of [['btnPy','ā 拼音'], ['btnZy','ㄅ 注音']]) {
-      byId(id).dataset.compactLabel = label;
+    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    function updateLabels() {
+      for (const [id, label] of [['btnPy', 'ā 拼音'], ['btnZy', 'ㄅ 注音']]) {
+        const control = byId(id);
+        if (mobile.matches) control.dataset.compactLabel = label;
+        else delete control.dataset.compactLabel;
+      }
+      syncAnnotationVisibility();
     }
+    mobile.addEventListener('change', updateLabels);
+    updateLabels();
   }
 
   function displayControls({hasForeign, language, changed}) {
     const controls = node('div', 'hive-header-controls hive-display-controls');
     controls.setAttribute('aria-label', '顯示選項');
     if (hasForeign) {
-      const foreign = button(language || '外語');
+      const foreign = button('🙈 ' + (language || '外語'));
       const sync = () => foreign.setAttribute('aria-pressed', String(transVisible));
       sync();
       foreign.onclick = () => {
@@ -389,6 +409,7 @@
       const records = LearningRecord.history();
       const trail = node('nav', 'hive-notebook-activities');
       trail.setAttribute('aria-label', '練習活動 / Activities');
+      trail.append(activityCard('詞彙學習卡','Word cards','review'));
       for (const activity of available) {
         const [label, english] = activityNames[activity];
         const card = activityCard(label, english, activity);
@@ -412,7 +433,6 @@
         card.querySelector('.hive-activity-arrow').replaceWith(badge);
         trail.append(card);
       }
-      trail.append(activityCard('詞彙學習卡','Word cards','review'));
       const header = notebookHeading(data);
       header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
       const studentName = LearningRecord.studentName();
