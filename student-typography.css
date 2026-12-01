@@ -21,41 +21,50 @@ body.hide-pinyin.hide-zhuyin #startOverlay:not(.welcome-pinyin):not(.welcome-zhu
 #reviewCard.hide-review-py.hide-review-zy #reviewWord{column-gap:8px;row-gap:14px;justify-content:center;align-items:center}
 @media(max-width:600px){body.hide-pinyin.hide-zhuyin #startOverlay:not(.welcome-pinyin):not(.welcome-zhuyin) .greeting-zh-container .greet-hz{font-size:60px}}
 
-/* Match the Han faces used by the vocabulary PDF without changing Latin or phonetics. */
-@font-face {
-  font-family: IMIStudentTraditional;
-  src: url('fonts/Iansui-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF,
-    U+F900-FAFF, U+FE30-FE4F, U+FF01, U+FF08-FF09, U+FF0C, U+FF1A-FF1B, U+FF1F, U+20000-323AF;
-}
-@font-face {
-  font-family: IMIStudentSimplified;
-  src: url('fonts/LXGWWenKaiGB-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+2E80-2FFF, U+3000-303F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF,
-    U+F900-FAFF, U+FE30-FE4F, U+FF01, U+FF08-FF09, U+FF0C, U+FF1A-FF1B, U+FF1F, U+20000-323AF;
-}
+/* The vocabulary PDF supplies the shared font definitions in teacher.css. */
 .imi-student-page {
-  --imi-vocab-han: IMIStudentTraditional;
-  --imi-student-system: "PingFang TC", "Rounded Mplus 1c", sans-serif;
-  font-family: IMIStudentTraditional, var(--imi-student-system);
+  --imi-vocab-han: IMIPDFTraditional;
+  --imi-student-latin: IMIPDFLatin, "Times New Roman", serif;
+  --imi-student-zhuyin: IMIExport, "Noto Sans CJK TC", "PingFang TC", sans-serif;
 }
-html[data-imi-script=simplified] .imi-student-page { --imi-vocab-han: IMIStudentSimplified; }
-.imi-student-page :is(button, input, select, textarea) { font-family: inherit; }
-.imi-student-page .hive-notebook .hive-notebook-heading h1 {
-  font-family: var(--imi-vocab-han), "Noto Serif CJK TC", "Songti TC", PMingLiU, serif;
+html[data-imi-script=simplified] .imi-student-page { --imi-vocab-han: IMIPDFSimplified; }
+.imi-student-page .imi-student-han {
+  font-family: var(--imi-vocab-han), "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
 }
-.imi-student-page :is(.hive-material-title, .hive-material-student, .hive-name-info,
-  .hive-lobby-identity, .hive-teacher-label, .hive-input, .hive-marquee-item, .listen-face,
-  .hive-candidate-character, .star-text-zh, #resultMaterial, #resultStudent, #resultClass) {
-  font-family: var(--imi-vocab-han), IMIStudentTraditional, var(--imi-student-system);
+.imi-student-page :is(.hive-input, #studentNameInput) {
+  font-family: IMIPDFLatin, IMIPDFThai, var(--imi-vocab-han), "Times New Roman", serif;
 }
-.imi-student-page :is(.hive-key, .listen-clock) {
-  font-family: IMIStudentTraditional, system-ui, sans-serif;
+.imi-student-page :is(.greet-py, .hive-pinyin, .pairing-marquee-pinyin,
+  .listen-review-pinyin, #reviewPinyin, .congrats-pinyin, .hive-candidate-reading) {
+  font-family: var(--imi-student-latin);
+  font-weight: 400;
+  font-synthesis: none;
 }
-.imi-student-page .hive-tea-invitation {
-  font-family: IMIStudentTraditional, "PingFang TC", serif;
+.imi-student-page :is(.marquee-translation, .hive-marquee-item small, .listen-review-foreign,
+  #reviewForeign, .star-text-en) {
+  font-family: IMIPDFLatin, IMIPDFThai, "Times New Roman", serif;
+  font-weight: 400;
+  font-synthesis: none;
+}
+.imi-student-page :is(.greet-zhuyin-box, .hive-zhuyin, .hive-tone,
+  .pairing-marquee-zhuyin, .review-annotation, .congrats-zhuyin) {
+  font-family: var(--imi-student-zhuyin);
+  font-weight: 400;
+}
+.imi-student-page :is(.greet-bopomofo, .review-symbols) { font-weight: 400; }
+.imi-student-page :is(.greet-tone, .hive-tone, .pairing-marquee-tone, .review-tone, .congrats-tone) {
+  font-weight: 700;
+}
+.imi-student-page :is(.light-tone, .hive-light-tone, .light .pairing-marquee-tone, .review-tone.light, .congrats-tone.light) {
+  font-weight: 400;
+}
+.imi-student-page .hive-keyboard[data-phonetics="pinyin"] .hive-key:not(.hive-key-space) {
+  font-family: var(--imi-student-latin);
+  font-weight: 400;
+}
+.imi-student-page .hive-keyboard[data-phonetics="zhuyin"] :is(.hive-key:not(.hive-key-space), .hive-candidate-reading),
+.imi-student-page .hive-typing-game .hive-entry:has(.hive-keyboard[data-phonetics="zhuyin"]:not([hidden])) .hive-input {
+  font-family: var(--imi-student-zhuyin);
 }

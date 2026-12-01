@@ -781,7 +781,7 @@ body {
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
 <link rel="stylesheet" href="hive-typing.css?v=22">
 <link rel="stylesheet" href="hive-listening.css?v=5">
-<link rel="stylesheet" href="student-typography.css?v=student-notebook-1">
+<link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
 
 <body id="gameBody">
@@ -2370,12 +2370,43 @@ function studentActivityLabel(record) {
 function studentCanvasFamily(record) {
   return window.IMIStudentTypography?.canvasFamily(record) || '"PingFang TC","Microsoft JhengHei",sans-serif';
 }
+function studentGraphemes(value) {
+  const text = String(value ?? '');
+  if (window.Intl?.Segmenter) {
+    return Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),part=>part.segment);
+  }
+  return text.match(/[^\p{M}]\p{M}*|\p{M}+/gu) || [];
+}
+function drawStudentZhuyin(ctx, symbols, tone, x, y, size, step) {
+  if (!symbols.length) return;
+  ctx.save();
+  ctx.font = '400 ' + size + 'px IMIExport, "Noto Sans CJK TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#374151';
+  const first = y - (symbols.length - 1) * step / 2;
+  let edge = x;
+  symbols.forEach((symbol, index) => {
+    ctx.fillText(symbol, x, first + index * step);
+    edge = Math.max(edge, x + ctx.measureText(symbol).width / 2);
+  });
+  if (tone === '˙') {
+    ctx.beginPath();
+    ctx.arc(x, first - size * .84, size * .1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (tone) {
+    ctx.font = '700 ' + size * 1.3 + 'px IMIExport, "Noto Sans CJK TC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(tone, edge + size * .12, y);
+  }
+  ctx.restore();
+}
 function resultHeadingRuns(ctx, record, width, titleSize) {
   const family = studentCanvasFamily(record);
   const rows = []; let row = [], used = 0;
   for (const part of [{text:record.metadata.materialName,size:titleSize,bold:true,color:'#374151'},
     {text:' ｜' + (record.metadata.activityName || '詞序配對'),size:titleSize*.75,bold:false,color:'#685575'}]) {
-    for (const char of Array.from(part.text)) {
+    for (const char of studentGraphemes(part.text)) {
       ctx.font = `${part.bold?'600':'400'} ${part.size}px ${family}`;
       const w = ctx.measureText(char).width;
       if (used + w > width && row.length) { rows.push({runs:row,width:used});row=[];used=0; }
@@ -2861,13 +2892,21 @@ const StudentExports = (() => {
     ctx.font='400 68px ' + studentCanvasFamily();
     const widths=units.map(unit=>ctx.measureText(unit.zh).width+65),total=widths.reduce((a,b)=>a+b,0)+35;
     let x=500-total/2;const center=y+46;
-    units.forEach((unit,i)=>{ctx.font='400 68px ' + studentCanvasFamily();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#388E3C';ctx.fillText(unit.zh,x,center);const zx=x+widths[i]-40;ctx.font='600 23px "PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillStyle='#374151';ctx.textAlign='center';unit.zy.forEach((symbol,n)=>ctx.fillText(symbol,zx,center-13+n*26));if(unit.tone==='˙'){ctx.beginPath();ctx.arc(zx,center-34,2.9,0,Math.PI*2);ctx.fill();}else{ctx.strokeStyle='#374151';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(zx+18,center-6);ctx.lineTo(zx+28,center+6);ctx.stroke();}x+=widths[i];});
+    units.forEach((unit,i)=>{
+      ctx.font='400 68px ' + studentCanvasFamily();
+      ctx.textAlign='left';
+      ctx.textBaseline='middle';
+      ctx.fillStyle='#388E3C';
+      ctx.fillText(unit.zh,x,center);
+      drawStudentZhuyin(ctx,unit.zy,unit.tone,x+widths[i]-40,center,23,26);
+      x+=widths[i];
+    });
     ctx.font='400 60px ' + studentCanvasFamily();ctx.textAlign='left';ctx.fillStyle='#388E3C';ctx.fillText('！',x,center);ctx.textAlign='center';ctx.textBaseline='top';
   }
   function wrap(ctx, value, width, size, weight='400', family=studentCanvasFamily()) {
     ctx.font = `${weight} ${size}px ${family}`;
     const lines=[]; let line='';
-    for(const char of Array.from(String(value || ''))) {
+    for(const char of studentGraphemes(value)) {
       if(char==='\n'||(line&&ctx.measureText(line+char).width>width)){lines.push(line);line='';if(char==='\n')continue;}
       line+=char;
     }
@@ -2956,7 +2995,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=student-notebook-1');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=pdf-fonts-1');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -3119,7 +3158,7 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
-<script src="hive-typing-keyboard.js?v=6"></script>
+<script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
 <script src="hive-typing.js?v=27"></script>
 <script src="hive-listening.js?v=6"></script>
@@ -3146,7 +3185,7 @@ function loadImiScript(url){
 }
 async function startImi(){
   if(URL_DATA){
-    const resources=['student-typography.js?v=student-notebook-1'];
+    const resources=['student-typography.js?v=pdf-fonts-1'];
     let data;
     try{
       data=StudentLinks.decode(URL_DATA);

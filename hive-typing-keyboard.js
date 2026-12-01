@@ -171,6 +171,7 @@
     }
 
     function render() {
+      panel.dataset.phonetics = mode;
       const modes = create('div', 'hive-keyboard-modes');
       for (const [value, title] of [['pinyin', '拼音 Pinyin'], ['zhuyin', '注音 Zhuyin']]) {
         const control = button(title, event => {

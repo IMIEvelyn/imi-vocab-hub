@@ -15,7 +15,7 @@ const StudentPDF = (() => {
         if (ctx.measureText(line + token).width <= width) { line += token; return; }
         if (line.trim()) { lines.push(line.trimEnd()); line = ''; }
         if (ctx.measureText(token).width <= width) { line = token.trimStart(); return; }
-        for (const char of Array.from(token)) {
+        for (const char of studentGraphemes(token)) {
           if (line && ctx.measureText(line + char).width > width) { lines.push(line); line = ''; }
           line += char;
         }
@@ -164,23 +164,7 @@ const StudentPDF = (() => {
     let cursor = x;
     for (const unit of units) {
       font(ctx, 46); ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(unit.text, cursor, centerY);
-      const symbols = unit.zy.symbols;
-      if (symbols.length) {
-        const zx = cursor + unit.hanziWidth + 18 + 12;
-        const top = centerY - (symbols.length - 1) * 26 / 2;
-        font(ctx, 24); ctx.textAlign = 'center';
-        symbols.forEach((symbol, i) => ctx.fillText(symbol, zx, top + i * 26));
-        ctx.strokeStyle = COLORS.ink; ctx.fillStyle = COLORS.ink; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        if (unit.zy.tone === '˙') { ctx.beginPath(); ctx.arc(zx, top - 20, 2.7, 0, Math.PI * 2); ctx.fill(); }
-        else if (unit.zy.tone) {
-          const tx = zx + 23; ctx.beginPath();
-          if (unit.zy.tone === 'ˊ') { ctx.moveTo(tx - 5, centerY + 6); ctx.lineTo(tx + 5, centerY - 6); }
-          else if (unit.zy.tone === 'ˋ') { ctx.moveTo(tx - 5, centerY - 6); ctx.lineTo(tx + 5, centerY + 6); }
-          else if (unit.zy.tone === 'ˇ') { ctx.moveTo(tx - 6, centerY - 4); ctx.lineTo(tx, centerY + 5); ctx.lineTo(tx + 6, centerY - 4); }
-          else { font(ctx, 24); ctx.fillText(unit.zy.tone, tx, centerY); }
-          ctx.stroke();
-        }
-      }
+      drawStudentZhuyin(ctx, unit.zy.symbols, unit.zy.tone, cursor + unit.hanziWidth + 30, centerY, 24, 26);
       cursor += unit.width;
     }
   }
