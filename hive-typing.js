@@ -132,22 +132,12 @@
 
   function availableActivities(data) {
     const {typing,listening} = data;
-    return [(typing?.pairing || listening?.pairing) && 'pairing', typing && 'typing', listening && 'listening'].filter(Boolean);
+    return [(!typing && !listening || typing?.pairing || listening?.pairing) && 'pairing', typing && 'typing', listening && 'listening'].filter(Boolean);
   }
 
   function leaveActivity(data) {
-    if (availableActivities(data).length > 1) {
-      location.replace(activityLink('', '').href);
-      return;
-    }
     window.IMISpeech?.stop();
-    const ended = node('main', 'hive-ended');
-    const message = node('h1', '', '練習已結束 · Practice ended');
-    message.tabIndex = -1;
-    ended.append(message);
-    document.querySelector('.hive-game').replaceWith(ended);
-    message.focus({preventScroll:true});
-    window.close();
+    location.replace(activityLink('', '').href);
   }
 
   function makeReviewCards(words, {pinyin, zhuyin, foreign}) {
@@ -233,7 +223,7 @@
     if (!unique.length) return null;
     const section = node('section', 'hive-needed-review');
     const heading = node('h2');
-    heading.append(bilingual('加油💪，需要複習的詞彙：', 'Words to review'));
+    heading.append(bilingual('加油💪，需要複習的詞彙：' + unique.length, 'Words to review'));
     const view = makeReviewCards(unique.map(word => ({
       str:word.text, tiles:word.tiles, native:word.translation,
       speechPlan:word.speechPlan, ttsStr:word.ttsText
@@ -246,21 +236,30 @@
     if (!records.length) return;
     const history = node('section', 'hive-lobby-history');
     const heading = node('h2');
-    heading.append(node('span', '', '▤ '), bilingual('活動紀錄', 'History'));
+    heading.append(node('span', '', '▤ '), bilingual('練習的紀錄', 'Practice history'));
     const table = node('table');
     const header = table.createTHead().insertRow();
-    for (const [zh, en] of [['活動','Activity'], ['練習結果','Result'], ['成果','Details']]) {
+    for (const [zh, en] of [['活動','Activity'], ['次數','Times'], ['練習結果','Result'], ['成果','Details']]) {
       const cell = node('th');
       cell.scope = 'col';
       cell.append(bilingual(zh, en));
       header.append(cell);
     }
     const body = table.createTBody();
+    const counts = new Map();
+    const attempts = new Map();
+    for (const record of [...records].reverse()) {
+      const name = record.metadata.activityName;
+      const count = (counts.get(name) || 0) + 1;
+      counts.set(name, count);
+      attempts.set(record.id, count);
+    }
     for (const record of records) {
       const labels = Object.values(activityNames).find(([zh]) => zh === record.metadata.activityName);
       if (!labels) continue;
       const row = body.insertRow();
       row.insertCell().append(bilingual(labels[2] + ' ' + labels[0], labels[1]));
+      row.insertCell().textContent = attempts.get(record.id);
       const result = row.insertCell();
       result.append(node('strong', '', record.completedWords + '/' + record.totalWords));
       if (record.incomplete) result.append(bilingual('未完成', 'Incomplete'));
@@ -289,7 +288,7 @@
     if (reviewing) {
       chooser.append(materialCard(data));
       addActivityLink(chooser);
-      const heading = node('h2', 'listen-review-heading', '詞彙複習 · Vocabulary Review');
+      const heading = node('h2', 'listen-review-heading', '詞彙學習卡 · Word cards');
       const view = makeReviewCards(IMIStudentVocabulary.read(data.vText), {
         pinyin:!studentTestMode, zhuyin:!studentTestMode, foreign:studentForeignEnabled
       });
@@ -310,11 +309,20 @@
           ? ['◐ 未完成', 'Incomplete'] : ['○ 尚未練習', 'Not started'];
         const badge = bilingual(...status);
         badge.classList.add('hive-lobby-status');
-        if (done) badge.classList.add('is-done');
+        if (done) {
+          badge.classList.add('is-done');
+          const latest = entries.find(record => !record.incomplete);
+          const seconds = latest.startedAt ? Math.floor((Date.parse(latest.completedAt) - Date.parse(latest.startedAt)) / 1000) : NaN;
+          if (Number.isFinite(seconds) && seconds >= 0) {
+            const duration = node('span', '', (seconds >= 60 ? Math.floor(seconds / 60) + ' 分鐘 ' : '') + seconds % 60 + ' 秒');
+            duration.className = 'hive-lobby-duration';
+            badge.prepend(duration);
+          }
+        }
         card.querySelector('.hive-activity-arrow').replaceWith(badge);
         trail.append(card);
       }
-      trail.append(activityCard('詞彙複習','Review','review'));
+      trail.append(activityCard('詞彙學習卡','Word cards','review'));
       const header = notebookHeading(data);
       header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
       const studentName = LearningRecord.studentName();
@@ -324,7 +332,7 @@
       chooser.append(notebookArtwork());
       window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     }
-    document.title = (data.mName || 'IMI 華語練習') + (reviewing ? ' · 詞彙複習' : '');
+    document.title = (data.mName || 'IMI 華語練習') + (reviewing ? ' · 詞彙學習卡' : '');
     byId('gameContainer').style.display = 'none';
     document.body.append(chooser);
   }
@@ -337,15 +345,15 @@
     }
     const available = availableActivities(data);
     const requested = new URLSearchParams(location.search).get('activity');
-    const reviewing = requested === 'review' && available.length > 1;
-    const activity = available.includes(requested) ? requested : available.length === 1 ? available[0] : '';
+    const reviewing = requested === 'review';
+    const activity = available.includes(requested) ? requested : '';
     if (activity === 'pairing') return false;
     if (activity === 'typing') {
       LearningRecord.setMetadata(data, '打字練習');
       mount(data);
     } else if (activity === 'listening') {
       LearningRecord.setMetadata(data, '聽音辨字');
-      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards}, available.length > 1);
+      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards}, true);
     } else {
       showLobby(data, available, reviewing);
     }
@@ -523,7 +531,7 @@
     const script = IMIChineseFont.detect(vocabulary.map(word => ({word: word.str})));
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');
-    if (config.pairing || data.listening) addActivityLink(header);
+    addActivityLink(header);
     const controls = node('div', 'hive-header-controls');
     const tally = button('');
     tally.classList.add('hive-tally');
