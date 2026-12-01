@@ -1,7 +1,7 @@
 /* Student Chinese typography only. Source text, annotation metrics and game data are retained. */
 (()=>{'use strict';
 const root=document.documentElement,selectors='.greet-hz,.review-hz,#displayMaterialName,#displayInfoTags .info-tag,.marquee-item,#reviewTitle';
-const ignored='.imi-han-cell,.marquee-translation,.greet-py,.greet-zhuyin-box,.review-annotation,#reviewPinyin,#reviewForeign';
+const ignored='.imi-han-cell,.marquee-translation,.pairing-marquee-zhuyin,.pairing-marquee-pinyin,.greet-py,.greet-zhuyin-box,.review-annotation,#reviewPinyin,#reviewForeign';
 let enabled=false,pending=false,epoch=0;
 const cache=new Map();
 // A visual scale never changes the original character's advance width or line height.

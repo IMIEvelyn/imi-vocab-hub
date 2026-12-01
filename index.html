@@ -562,16 +562,7 @@ body {
   .add-vocab-btn:hover { transform: translateY(2px); box-shadow: 0 1px 0 #FFD54F, 0 2px 5px rgba(0,0,0,0.05); }
     
 
-  /* Keep layout coordinates and scaling coordinates on the same 900px canvas.
-     The outer viewport reserves the scaled height; page-level overlays stay outside. */
-  #gameViewport {
-    display: none;
-    position: relative;
-    width: calc(100% - 24px);
-    max-width: 900px;
-    flex-shrink: 0;
-  }
-  #gameContainer { position: absolute; top: 0; left: 0; }
+  #gameViewport { display: none; }
   .top-bar { flex-wrap: wrap; gap: 20px; }
   .scaffold-controls { flex-wrap: wrap; max-width: 100%; }
   .star-status-group { margin-left: auto; }
@@ -788,7 +779,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=20">
+<link rel="stylesheet" href="hive-typing.css?v=21">
 <link rel="stylesheet" href="hive-listening.css?v=4">
 <link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
 </head>
@@ -999,24 +990,20 @@ body {
 
   <div id="gameViewport">
   <div id="gameContainer">
-    <div class="student-header">
-      <h1 class="course-title" id="displayMaterialName">IMI_詞彙消消樂</h1>
-      <div class="course-info" id="displayInfoTags"></div>
-    </div>
-    <div class="top-bar">
-     <div class="scaffold-controls">
-        <button class="toggle-btn" id="btnTrans" onclick="toggleTranslation()">👁️ 外語</button>
-        <button class="toggle-btn" id="btnPy" onclick="togglePinyin()">👁️ 拼音 Pinyin</button>
-        <button class="toggle-btn" id="btnZy" onclick="toggleZhuyin()">👁️ 注音ㄅㄆㄇ</button>
-      </div>
-    <div class="star-status-group">
-        <div class="star-panel" id="starBtn" onclick="useStar()">
+    <header class="hive-header">
+        <button type="button" class="star-panel hive-control hive-tally" id="starBtn" onclick="useStar()" aria-label="小星星助手">
             <svg class="finger-guide" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
               <path d="M70,45 C70,42 68,40 65,40 C64,40 63,41 62,42 C61,39 59,37 56,37 C54,37 52,38 51,40 C50,38 48,36 45,36 C42,36 40,38 40,41 L40,25 C40,20 36,16 31,16 C26,16 22,20 22,25 L22,60 C22,63 19,65 17,65 C14,65 12,67 12,70 C12,77 18,84 25,84 L60,84 C65,84 70,79 70,74 L70,45 Z" fill="#FFCA28" stroke="#555" stroke-width="3" stroke-linejoin="round" />
             </svg>
             <span class="star-icon">⭐</span>
             <span class="star-count" id="starCount">0</span>
-        </div>
+        </button>
+    </header>
+    <div class="hive-header-controls" id="pairingControls">
+      <button class="hive-control" id="btnTrans" onclick="toggleTranslation()">👁️ 外語</button>
+      <div class="hive-annotation-controls">
+        <button class="hive-control" id="btnPy" onclick="togglePinyin()">👁️ 拼音 Pinyin</button>
+        <button class="hive-control" id="btnZy" onclick="toggleZhuyin()">👁️ 注音ㄅㄆㄇ</button>
       </div>
     </div>
     
@@ -1024,8 +1011,10 @@ body {
        <div class="marquee-inner" id="marqueeInner"></div>
     </div>
     
-    <div id="boardWrapper">
-      <div id="stackedBoard"></div>
+    <div id="pairingBoardFrame">
+      <div id="boardWrapper">
+        <div id="stackedBoard"></div>
+      </div>
     </div>
     <div class="footer-brand">Made by IMI Teacher Studio</div>
   </div>
@@ -1157,7 +1146,6 @@ window.IMIStudentLinks=StudentLinks;
     document.getElementById('inputDate').valueAsDate = new Date();
     if (URL_DATA) {
       document.getElementById('teacherPanel').style.display = 'none';
-      document.getElementById('gameContainer').style.display = 'flex'; 
       try {
         const dataObj = studentData || StudentLinks.decode(URL_DATA);
         studentTestMode = dataObj.testMode === true;
@@ -1172,32 +1160,7 @@ window.IMIStudentLinks=StudentLinks;
         window.currentAccent = dataObj.accent || 'zh-TW'; 
         if (IMIHiveTyping.route(dataObj)) return;
 
-        const transBtn = document.getElementById('btnTrans');
-        if (transBtn) {
-          if (!studentForeignEnabled) {
-            transBtn.style.display = 'none'; // 🎯 關閉外語：徹底隱藏按鈕
-            document.body.classList.add('hide-translation'); // 🎯 關閉外語：隱藏跑馬燈外語
-            transVisible = false; // 同步內部的開關狀態
-          } else {
-            transBtn.innerText = `👁️ ${currentLang}`;
-          }
-        }
-        
-        document.getElementById('displayMaterialName').innerText = dataObj.mName;
-        
-        let tagsHtml = `<span class="info-tag">👩‍🏫 ${dataObj.tName}</span>`;
-        if (dataObj.cName) tagsHtml += `<span class="info-tag">🎓 ${dataObj.cName}</span>`;
-        if (dataObj.dStr) {
-          let dParts = dataObj.dStr.split('-');
-          if(dParts.length === 3) {
-             tagsHtml += `<span class="info-tag">🗓️ ${dParts[0]}年${dParts[1]}月${dParts[2]}號</span>`;
-          } else {
-             tagsHtml += `<span class="info-tag">🗓️ ${dataObj.dStr}</span>`;
-          }
-        }
-        
-        document.getElementById('displayInfoTags').innerHTML = tagsHtml;
-        IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
+        mountPairingHeader(dataObj);
         document.title = `${dataObj.mName} - IMI 詞彙消消樂`;
         parseAndStart(dataObj.vText);
       } catch(e) {
@@ -1215,6 +1178,58 @@ window.IMIStudentLinks=StudentLinks;
       document.getElementById('gameContainer').style.display = 'none';
       if(new URLSearchParams(window.location.search).has('data'))StudentLinks.notice('學生連結缺少教材資料，請重新複製完整連結。',true);
     }
+  }
+
+  function mountPairingHeader(data) {
+    const container = document.getElementById('gameContainer');
+    const viewport = document.getElementById('gameViewport');
+    const header = container.querySelector('.hive-header');
+    IMIHiveTyping.addActivityLink(header);
+    const material = IMIHiveTyping.materialCard(data, true);
+    const title = material.querySelector('.hive-material-title');
+    if (title) title.id = 'displayMaterialName';
+    const tags = material.querySelector('.hive-material-tags');
+    tags.id = 'displayInfoTags';
+    if (data.dStr) {
+      const date = document.createElement('span');
+      date.className = 'info-tag';
+      date.textContent = '🗓️ ' + data.dStr.replace(/^(\d+)-(\d+)-(\d+)$/, '$1年$2月$3號');
+      tags.append(date);
+    }
+    header.after(material);
+    function updateIdentity() {
+      const name = LearningRecord.studentName();
+      if (name) IMIHiveTyping.showIdentity(material, data.cName, name);
+    }
+    updateIdentity();
+    window.addEventListener('imi:resultchange', updateIdentity);
+
+    const translation = document.getElementById('btnTrans');
+    translation.hidden = !studentForeignEnabled;
+    transVisible = studentForeignEnabled;
+    document.body.classList.toggle('hide-translation', !transVisible);
+    updateTranslationControl();
+
+    const controls = document.getElementById('pairingControls');
+    controls.addEventListener('click', event => {
+      if (event.target.closest('#btnPy, #btnZy')) resizeMarquee();
+    });
+    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    function placeControls() {
+      for (const [id, label] of [['btnPy','ā 拼音'], ['btnZy','ㄅ 注音']]) {
+        if (mobile.matches) document.getElementById(id).dataset.compactLabel = label;
+        else delete document.getElementById(id).dataset.compactLabel;
+      }
+      if (mobile.matches) material.after(controls);
+      else header.insertBefore(controls, document.getElementById('starBtn'));
+      syncAnnotationVisibility();
+    }
+    mobile.addEventListener('change', placeControls);
+    placeControls();
+    document.body.classList.add('imi-hive-pairing');
+    viewport.style.display = 'block';
+    container.style.display = 'flex';
+    new ResizeObserver(adjustScale).observe(document.getElementById('pairingBoardFrame'));
   }
 // 💡 互動功能：清除資料並自動展開視窗
   function clearVocab() { 
@@ -1339,13 +1354,12 @@ function generateLink() {
     }
   }
 
-  function buildGreeting() {
-    const hr = new Date().getHours();
+  function buildGreeting(period) {
     let timeData = [];
     
-    if (hr >= 4 && hr < 12) {
+    if (period === 'morning') {
       timeData = [ {hz:'早', py:'zǎo', zy:['ㄗ','ㄠ'], tone:'ˇ'}, {hz:'安', py:'ān', zy:['ㄢ'], tone:''} ];
-    } else if (hr >= 12 && hr < 18) {
+    } else if (period === 'afternoon') {
       timeData = [ {hz:'午', py:'wǔ', zy:['ㄨ'], tone:'ˇ'}, {hz:'安', py:'ān', zy:['ㄢ'], tone:''} ];
     } else {
       timeData = [ {hz:'晚', py:'wǎn', zy:['ㄨ','ㄢ'], tone:'ˇ'}, {hz:'安', py:'ān', zy:['ㄢ'], tone:''} ];
@@ -1361,16 +1375,13 @@ function generateLink() {
       {hz:'？', py:'', zy:[], tone:''}
     ];
     
-    const fullData = timeData.concat(readyData);
-    let html = '';
-    
-    for(let item of fullData) {
-      let zyHtml = item.zy.map(z => `<span>${z}</span>`).join('');
+    function renderCharacter(item) {
+      const zyHtml = item.zy.map(z => `<span>${z}</span>`).join('');
       if (item.hz === '，' || item.hz === '？') {
-        html += `<div class="greet-char-block"><div class="greet-hanzi-box"><span class="greet-hz" style="margin-right:0;">${item.hz}</span></div></div>`;
-      } else {
-        let toneHtml = item.tone === '˙' ? `<div class="greet-tone light-tone">${item.tone}</div>` : `<div class="greet-tone">${item.tone}</div>`;
-        html += `
+        return `<div class="greet-char-block"><div class="greet-hanzi-box"><span class="greet-hz" style="margin-right:0;">${item.hz}</span></div></div>`;
+      }
+      const toneHtml = item.tone === '˙' ? `<div class="greet-tone light-tone">${item.tone}</div>` : `<div class="greet-tone">${item.tone}</div>`;
+      return `
         <div class="greet-char-block">
             <div class="greet-py">${item.py}</div>
             <div class="greet-hanzi-box">
@@ -1382,9 +1393,10 @@ function generateLink() {
                 </div>
             </div>
         </div>`;
-      }
     }
-    document.getElementById('greetingZhContainer').innerHTML = html;
+    document.getElementById('greetingZhContainer').innerHTML = [
+      [...timeData, readyData[0]], readyData.slice(1)
+    ].map(phrase => `<div class="greeting-line">${phrase.map(renderCharacter).join('')}</div>`).join('');
   }
 
   function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing, {skipGreeting = false} = {}) {
@@ -1393,9 +1405,17 @@ function generateLink() {
         <div id="startOverlay" class="start-overlay" style="display: none;">
           <div class="start-card">
             <div id="startGreeting" class="start-greeting" role="group" aria-label="招呼語">
-              <button type="button" id="closeStartGreeting" aria-label="關閉招呼語" style="align-self:flex-end;background:transparent;border:0;font-size:24px;cursor:pointer">×</button>
-              <div class="greeting-en">Are you ready?</div>
-              <div class="greeting-zh-container" id="greetingZhContainer"></div>
+              <div class="greeting-actions">
+                <button type="button" class="hive-control" id="playStartGreeting" aria-label="播放招呼語 · Play greeting">🔊</button>
+                <button type="button" class="hive-control" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
+              </div>
+              <div class="greeting-body">
+                <div class="greeting-copy">
+                  <div class="greeting-en">Are you ready?</div>
+                  <div class="greeting-zh-container" id="greetingZhContainer"></div>
+                </div>
+                <img class="greeting-portrait" src="assets/evelyn-wave.webp" alt="">
+              </div>
             </div>
             <div id="startCountdown" class="start-countdown">
               <div class="film-countdown" id="filmCircle"><span class="film-number" id="countdownNumber">3</span></div>
@@ -1410,21 +1430,35 @@ function generateLink() {
     const countdownDiv = document.getElementById('startCountdown');
     const filmCircle = document.getElementById('filmCircle');
     const countNum = document.getElementById('countdownNumber');
+    const speaker = document.getElementById('playStartGreeting');
+    const close = document.getElementById('closeStartGreeting');
+    const hour = new Date().getHours();
+    const period = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
     
     overlay.style.display = 'flex';
     overlay.style.opacity = 1;
     greetingDiv.style.display = skipGreeting ? 'none' : 'flex';
     countdownDiv.style.display = 'none';
-    if (!skipGreeting) buildGreeting();
+    if (!skipGreeting) buildGreeting(period);
+    overlay.classList.toggle('showing-greeting', !skipGreeting);
     overlay.classList.toggle('welcome-pinyin', !studentTestMode && annotationAvailable.py);
     overlay.classList.toggle('welcome-zhuyin', !studentTestMode && annotationAvailable.zy);
 
-    let greetingTimer, countdownStarted = false;
+    let greetingTimer, playbackTimer, countdownStarted = false;
+    const recording = skipGreeting ? null : new Audio('assets/evelyn-greeting-' + period + '.mp3');
     function startCountdown() {
       if (countdownStarted) return;
       countdownStarted = true;
       clearTimeout(greetingTimer);
-      greetingDiv.onclick = null;
+      clearTimeout(playbackTimer);
+      if (recording) {
+        recording.onended = recording.onerror = null;
+        recording.pause();
+      }
+      window.removeEventListener('pagehide', stopGreeting);
+      speaker.onclick = close.onclick = null;
+      speaker.disabled = false;
+      overlay.classList.remove('showing-greeting');
       greetingDiv.style.display = 'none';
       countdownDiv.style.display = 'flex';
       
@@ -1453,9 +1487,26 @@ function generateLink() {
         }
       }, 1000);
     }
+
+    function stopGreeting() {
+      recording.pause();
+      clearTimeout(playbackTimer);
+      clearTimeout(greetingTimer);
+      speaker.disabled = false;
+      greetingTimer = setTimeout(startCountdown, 4000);
+    }
+
     if (skipGreeting) startCountdown();
     else {
-      greetingDiv.onclick = startCountdown;
+      close.onclick = startCountdown;
+      speaker.onclick = () => {
+        clearTimeout(greetingTimer);
+        speaker.disabled = true;
+        recording.onended = recording.onerror = startCountdown;
+        playbackTimer = setTimeout(startCountdown, 12000);
+        recording.play().catch(startCountdown);
+      };
+      window.addEventListener('pagehide', stopGreeting, {once:true});
       greetingTimer = setTimeout(startCountdown, 4000);
     }
   }
@@ -1743,14 +1794,18 @@ document.getElementById('customLangDropdown').addEventListener('mouseleave', () 
   document.getElementById('customLangDropdown').classList.remove('show');
 });
     
-function toggleTranslation() { 
+function updateTranslationControl() {
+  const button = document.getElementById('btnTrans');
+  button.textContent = (transVisible ? '👁️ ' : '🙈 ') + currentLang;
+  button.setAttribute('aria-pressed', String(transVisible));
+  button.classList.toggle('off', !transVisible);
+}
+
+function toggleTranslation() {
   if (!studentForeignEnabled) return;
-  transVisible = !transVisible; const btn = document.getElementById('btnTrans');
-  if (transVisible) { 
-    document.body.classList.remove('hide-translation'); btn.classList.remove('off'); btn.innerText = `👁️ ${currentLang}`; 
-  } else { 
-    document.body.classList.add('hide-translation'); btn.classList.add('off'); btn.innerText = `🙈 ${currentLang}`; 
-  } 
+  transVisible = !transVisible;
+  document.body.classList.toggle('hide-translation', !transVisible);
+  updateTranslationControl();
   
   // 💡 修復跑馬燈 Bug：給瀏覽器 50 毫秒緩衝更新畫面寬度，然後強迫跑馬燈重新測量並起跑！
   setTimeout(updateMarquee, 50);
@@ -1836,6 +1891,7 @@ function toggleTranslation() {
 
   function initGame() { 
     LearningRecord.begin(validWords);
+    document.getElementById('pairingControls').hidden = !studentForeignEnabled && (studentTestMode || (!annotationAvailable.py && !annotationAvailable.zy));
     initSlots(); 
     remainingWords = [...validWords];
     tileQueue = getPlayableShuffle(tileQueue);
@@ -1845,7 +1901,7 @@ function toggleTranslation() {
     
     document.getElementById('stackedBoard').innerHTML = ""; 
     refillBoard(); 
-    window.removeEventListener('resize', adjustScale); window.addEventListener('resize', adjustScale); adjustScale(); 
+    adjustScale();
     updateMarquee(); 
     
     clearTimeout(idleTimer); 
@@ -1853,47 +1909,68 @@ function toggleTranslation() {
   }
 
   function adjustScale() {
-    const container = document.getElementById('gameContainer');
-    const viewport = document.getElementById('gameViewport');
-    if (getComputedStyle(container).display === 'none') {
-      viewport.style.display = 'none';
-      return;
-    }
-    viewport.style.display = 'block';
-    const scaleRatio = Math.min(1, viewport.clientWidth / 900);
-    if (scaleRatio > 0 && container.querySelector('.hive-pairing-back')) {
-      container.style.setProperty('--hive-back-target', 44 / scaleRatio + 'px');
-    }
-    container.style.transform = `scale(${scaleRatio})`;
-    viewport.style.height = `${Math.ceil(container.offsetHeight * scaleRatio)}px`;
+    const frame = document.getElementById('pairingBoardFrame');
+    const board = document.getElementById('boardWrapper');
+    if (!frame.clientWidth || !frame.clientHeight) return;
+    const scale = Math.min(1, frame.clientWidth / board.offsetWidth, frame.clientHeight / board.offsetHeight);
+    board.style.setProperty('--welcome-scale', scale);
+    board.style.top = Math.round((frame.clientHeight - board.offsetHeight * scale) * .28) + 'px';
   }
 
-  // Refit after rotation, browser UI changes, text wrapping and font loading.
-  if (window.ResizeObserver) {
-    const gameLayoutObserver = new ResizeObserver(adjustScale);
-    gameLayoutObserver.observe(document.getElementById('gameContainer'));
-    gameLayoutObserver.observe(document.getElementById('gameViewport'));
-  }
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', adjustScale);
-  if (document.fonts) document.fonts.ready.then(adjustScale);
-  
   function updateMarquee() {
     const box = document.getElementById('marqueeInner');
-    if (remainingWords.length === 0) { box.innerHTML = ""; return; }
-    
-    let htmlStr = remainingWords.map(w => `<span class="marquee-item">${w.str}<span class="marquee-translation">(${w.native})</span></span>`).join('✨');
-    let repeatCount = Math.max(1, Math.ceil(12 / remainingWords.length));
-    let blockStr = new Array(repeatCount).fill(htmlStr).join('✨');
-    box.innerHTML = blockStr + '✨' + blockStr;
-    
-    setTimeout(() => {
-      const distance = box.scrollWidth / 2;
-      const speed = 50; 
-      const duration = distance / speed;
-      box.style.animation = 'none';
-      void box.offsetWidth; 
-      box.style.animation = `marquee-anim ${duration}s linear infinite`;
-    }, 50);
+    box.parentElement.hidden = !remainingWords.length;
+    box.replaceChildren();
+    if (!remainingWords.length) return;
+
+    function part(className, text) {
+      const span = document.createElement('span');
+      span.className = className;
+      if (text) span.textContent = text;
+      return span;
+    }
+    const cycle = part('pairing-marquee-cycle');
+    const repeats = Math.ceil(12 / remainingWords.length);
+    for (let repeat = 0; repeat < repeats; repeat++) {
+      for (const word of remainingWords) {
+        const item = part('marquee-item');
+        const term = part('pairing-marquee-term');
+        for (const tile of word.tiles) {
+          const unit = part('pairing-marquee-unit');
+          const symbols = part('pairing-marquee-hanzi', tile.zh);
+          if (tile.zy.length) {
+            const zhuyin = part('pairing-marquee-zhuyin');
+            const tone = tile.tone ? part('pairing-marquee-tone', tile.tone) : null;
+            if (tile.tone === '˙') zhuyin.classList.add('light');
+            zhuyin.append(part('pairing-marquee-symbols', tile.zy.join('')));
+            if (tone) zhuyin.append(tone);
+            symbols.append(zhuyin);
+          }
+          unit.append(symbols);
+          if (tile.py) unit.append(part('pairing-marquee-pinyin', tile.py));
+          term.append(unit);
+        }
+        item.append(term);
+        if (word.native) item.append(part('marquee-translation', '(' + word.native + ')'));
+        const separator = part('pairing-marquee-separator', '✨');
+        separator.setAttribute('aria-hidden', 'true');
+        if (repeat) item.setAttribute('aria-hidden', 'true');
+        cycle.append(item, separator);
+      }
+    }
+    const duplicate = cycle.cloneNode(true);
+    duplicate.setAttribute('aria-hidden', 'true');
+    box.append(cycle, duplicate);
+    resizeMarquee();
+  }
+
+  function resizeMarquee() {
+    const box = document.getElementById('marqueeInner');
+    if (!box.firstElementChild) return;
+    const duration = Math.max(12, box.firstElementChild.offsetWidth / 45);
+    box.style.animation = 'none';
+    void box.offsetWidth;
+    box.style.animation = `marquee-anim ${duration}s linear infinite`;
   }
 
   function showToast(text, isError = false, duration = 2500) {
@@ -3048,7 +3125,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=25"></script>
+<script src="hive-typing.js?v=26"></script>
 <script src="hive-listening.js?v=5"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
@@ -3073,7 +3150,7 @@ function loadImiScript(url){
 }
 async function startImi(){
   if(URL_DATA){
-    const resources=['student-typography.js?v=1.5.11-welcome'];
+    const resources=['student-typography.js?v=1.5.12-pairing'];
     let data;
     try{
       data=StudentLinks.decode(URL_DATA);

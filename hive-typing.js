@@ -62,6 +62,49 @@
     return header;
   }
 
+  function teacherPortrait(kind, className) {
+    const portrait = node('img', className);
+    portrait.src = 'assets/evelyn-' + kind + '.webp';
+    portrait.alt = '';
+    return portrait;
+  }
+
+  function addLobbyPortrait(header) {
+    const figure = node('figure', 'hive-lobby-portrait');
+    const caption = node('figcaption');
+    const credit = node('span', '', 'Teacher Evelyn');
+    credit.lang = 'en';
+    caption.append(node('span', 'hive-tea-invitation', '喝杯臺灣茶'), ' | ', credit);
+    figure.append(teacherPortrait('tea'), caption);
+    const rows = [...header.children];
+    header.append(figure);
+
+    function fitPortrait() {
+      const range = document.createRange();
+      const edge = header.getBoundingClientRect().right;
+      const firstTop = rows[0].getBoundingClientRect().top;
+      let textRight = header.getBoundingClientRect().left;
+      for (const row of rows) {
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          range.selectNodeContents(walker.currentNode);
+          for (const rect of range.getClientRects()) {
+            if (rect.top - firstTop < 80) textRight = Math.max(textRight, rect.right);
+          }
+        }
+      }
+      const gap = edge - textRight - 6;
+      const separateRow = gap < caption.offsetWidth;
+      const height = rows.at(-1).getBoundingClientRect().bottom - firstTop + 15;
+      const availableWidth = Math.min(gap, (height - caption.offsetHeight) * 1122 / 1402);
+      header.classList.toggle('hive-lobby-portrait-row', separateRow);
+      figure.style.setProperty('--tea-width', (separateRow ? 40 : Math.min(60, Math.max(30, Math.floor(availableWidth)))) + 'px');
+    }
+
+    new ResizeObserver(fitPortrait).observe(header);
+    document.fonts?.ready.then(fitPortrait);
+  }
+
   function notebookArtwork() {
     const artwork = node('div', 'hive-notebook-art');
     const signature = '@ Made by IMI Teacher Studio';
@@ -91,7 +134,6 @@
 
   function addActivityLink(parent) {
     const back = activityLink('← 返回 Back', '');
-    if (parent.classList.contains('student-header')) back.classList.add('hive-pairing-back');
     parent.prepend(back);
   }
 
@@ -315,7 +357,7 @@
           const latest = entries.find(record => !record.incomplete);
           const seconds = latest.startedAt ? Math.floor((Date.parse(latest.completedAt) - Date.parse(latest.startedAt)) / 1000) : NaN;
           if (Number.isFinite(seconds) && seconds >= 0) {
-            const duration = node('span', '', (seconds >= 60 ? Math.floor(seconds / 60) + ' 分鐘 ' : '') + seconds % 60 + ' 秒');
+            const duration = node('span', '', '🕒 ' + (seconds >= 60 ? Math.floor(seconds / 60) + ' 分鐘 ' : '') + seconds % 60 + ' 秒');
             duration.className = 'hive-lobby-duration';
             statusLine.firstElementChild.prepend(duration, document.createTextNode('　'));
           }
@@ -332,7 +374,7 @@
       const date = String(data.dStr || '').trim();
       const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/^(\d+)-(\d+)-(\d+)$/, (_,y,m,d) => y+' 年 '+Number(m)+' 月 '+Number(d)+' 日') : date;
       const teacherLine = node('p', 'hive-lobby-teacher');
-      if (teacher) teacherLine.append(node('span','hive-lobby-teacher-name',teacher));
+      if (teacher) teacherLine.append(teacherPortrait('tea', 'hive-lobby-avatar'), node('span','hive-lobby-teacher-name',teacher));
       if (teacher && dateLabel) teacherLine.append(node('span','', ' · '));
       if (dateLabel) teacherLine.append(node('span','',dateLabel));
       if (teacherLine.childNodes.length) header.append(teacherLine);
@@ -340,6 +382,7 @@
       const identity = [className, studentName].filter(Boolean);
       const unique = [...new Map(identity.map(value => [value.trim().normalize(),value])).values()];
       if (unique.length) header.append(node('p','hive-lobby-identity',unique.join('　·　')));
+      addLobbyPortrait(header);
       chooser.append(header, trail);
       appendHistory(chooser, records, data);
       chooser.append(notebookArtwork());
@@ -1179,7 +1222,10 @@
     const intro = node('div', 'hive-notebook-note hive-note-' + activity);
     intro.append(...activityLabel(typing ? '打字練習' : '聽音辨字', typing ? 'Look and type' : 'Listen and type', activity));
     nameGate.classList.add('hive-note-' + activity);
-    nameGate.append(notebookHeading(data), intro, nameLabel, name, confirm, nameError, notebookArtwork());
+    const heading = notebookHeading(data);
+    heading.classList.add('hive-name-heading');
+    heading.append(teacherPortrait('wave', 'hive-name-portrait'));
+    nameGate.append(heading, intro, nameLabel, name, confirm, nameError, notebookArtwork());
     name.addEventListener('input', () => {
       nameError.hidden = true;
       name.removeAttribute('aria-invalid');
@@ -1201,5 +1247,5 @@
     board.append(nameGate);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, materialCard, showIdentity, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
 })();
