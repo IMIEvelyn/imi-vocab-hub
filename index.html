@@ -980,7 +980,7 @@ body {
       <button id="reviewPy" class="toggle-btn" type="button" aria-pressed="true">👁️ 拼音 Pinyin</button>
       <button id="reviewZy" class="toggle-btn" type="button" aria-pressed="true">👁️ 注音ㄅㄆㄇ</button>
     </div>
-    <main class="review-main"><article id="reviewCard" aria-label="詞彙複習字卡">
+    <main class="review-main"><article id="reviewCard" aria-label="詞彙學習卡">
       <div id="reviewWord"></div><p id="reviewPinyin"></p><p id="reviewForeign"></p>
       <button id="reviewSpeak" type="button" aria-label="聽發音 Listen"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19h8l11-9v28l-11-9H8z" fill="currentColor"/><path d="M33 16q10 8 0 16M37 10q17 14 0 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
       <p id="reviewError" role="status" hidden></p><span id="reviewAudioStatus" class="review-sr" role="status"></span>
@@ -1170,7 +1170,7 @@ window.IMIStudentLinks=StudentLinks;
         
        // 🎯 第二批次：解開口音暗號，並存入全域變數備用 (舊網址保底為臺灣腔)
         window.currentAccent = dataObj.accent || 'zh-TW'; 
-        if ((dataObj.typing || dataObj.listening) && IMIHiveTyping.route(dataObj)) return;
+        if (IMIHiveTyping.route(dataObj)) return;
 
         const transBtn = document.getElementById('btnTrans');
         if (transBtn) {
@@ -1197,7 +1197,7 @@ window.IMIStudentLinks=StudentLinks;
         }
         
         document.getElementById('displayInfoTags').innerHTML = tagsHtml;
-        if ((dataObj.typing?.pairing || dataObj.listening?.pairing)) IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
+        IMIHiveTyping.addActivityLink(document.querySelector('.student-header'));
         document.title = `${dataObj.mName} - IMI 詞彙消消樂`;
         parseAndStart(dataObj.vText);
       } catch(e) {
@@ -1392,7 +1392,8 @@ function generateLink() {
       wrapper.insertAdjacentHTML('beforeend', `
         <div id="startOverlay" class="start-overlay" style="display: none;">
           <div class="start-card">
-            <div id="startGreeting" class="start-greeting">
+            <div id="startGreeting" class="start-greeting" role="group" aria-label="招呼語">
+              <button type="button" id="closeStartGreeting" aria-label="關閉招呼語" style="align-self:flex-end;background:transparent;border:0;font-size:24px;cursor:pointer">×</button>
               <div class="greeting-en">Are you ready?</div>
               <div class="greeting-zh-container" id="greetingZhContainer"></div>
             </div>
@@ -1418,7 +1419,12 @@ function generateLink() {
     overlay.classList.toggle('welcome-pinyin', !studentTestMode && annotationAvailable.py);
     overlay.classList.toggle('welcome-zhuyin', !studentTestMode && annotationAvailable.zy);
 
+    let greetingTimer, countdownStarted = false;
     function startCountdown() {
+      if (countdownStarted) return;
+      countdownStarted = true;
+      clearTimeout(greetingTimer);
+      greetingDiv.onclick = null;
       greetingDiv.style.display = 'none';
       countdownDiv.style.display = 'flex';
       
@@ -1448,7 +1454,10 @@ function generateLink() {
       }, 1000);
     }
     if (skipGreeting) startCountdown();
-    else setTimeout(startCountdown, 4000);
+    else {
+      greetingDiv.onclick = startCountdown;
+      greetingTimer = setTimeout(startCountdown, 4000);
+    }
   }
   function beginPairing() {
     LearningRecord.start();
@@ -2415,8 +2424,7 @@ const LearningRecord = (() => {
     } catch (_) { return value; }
   }
   function setMetadata(data, activityName = '詞序配對') {
-    multiActivity = Number(!!data.typing) + Number(!!data.listening) +
-      Number(!!(data.typing?.pairing || data.listening?.pairing)) > 1;
+    multiActivity = true; // All student links now have a lobby and local history.
     reviewMaterial = new Map();
     if (data.vText && window.IMIStudentVocabulary) {
       try {
@@ -2694,7 +2702,7 @@ const LearningRecord = (() => {
   function requestCloseResult() {
     const result = document.getElementById('winModal');
     if (result.style.display === 'none' || result.inert) return;
-    if (usesTypingResults(current?.metadata.activityName)) {
+    if (!historyOpener) {
       const reminder = document.getElementById('closeTypingReminder');
       if (!reminder.open) reminder.showModal();
     } else {
