@@ -457,6 +457,7 @@
     const requested = params.get('activity');
     const reviewing = requested === 'review';
     const activity = available.includes(requested) ? requested : '';
+    if (activity) applyStudentDisplayMode(data, activity);
     if (activity === 'pairing') return false;
     if (activity === 'typing') {
       LearningRecord.setMetadata(data, '打字練習');

@@ -2,12 +2,18 @@
 (()=>{'use strict';const D=IMIVocabData,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,lastPublished='',publishedData='',publicationEpoch=0,lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
 let publishingAwaitingAudit=false;
+let unifiedDisplayMode='false', activityDisplayModes={};
+const displayActivities = [
+  ['pairing', 'tuPairing', '詞序配對'],
+  ['typing', 'tuTyping', '打字練習'],
+  ['listening', 'tuListening', '聽音辨字']
+];
 const say=t=>{$('tuStatus').textContent=t;},signature=w=>JSON.stringify(D.rows([w])),state=w=>states.get(w.id)?.signature===signature(w)&&states.get(w.id)?.confirmed===true;
 function icon(name){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');for(const [tag,attrs]of IMIIcons[name]){const p=document.createElementNS(s.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))if(k!=='key')p.setAttribute(k,v);s.append(p);}return s;}
 function button(text,fn,primary=false){const b=el('button',text,'tu-button'+(primary?' tu-primary':''));b.type='button';if(fn)b.onclick=fn;return b;}
 function action(name,label,kind,fn){const b=el('button',undefined,'tu-icon tu-'+kind);b.type='button';b.setAttribute('aria-label',label);b.dataset.tip=label;b.append(icon(name));b.onclick=fn;return b;}
 // Keep the original select as the data source; only replace its teacher-facing UI.
-function enhanceSelect(select){
+function enhanceSelect(select, onSelect){
   const wrapper=el('span',undefined,'tu-select'),trigger=el('button',undefined,'styled-select tu-select-trigger'),list=el('div',undefined,'custom-dropdown tu-select-menu');
   const label=select.closest('label')||document.querySelector('label[for="'+select.id+'"]');
   if(label&&!label.id)label.id=select.id+'Label';
@@ -24,7 +30,15 @@ function enhanceSelect(select){
   function mark(){options.forEach((item,i)=>item.classList.toggle('tu-option-active',i===active));trigger.setAttribute('aria-activedescendant',options[active].id);options[active].scrollIntoView?.({block:'nearest'});}
   function close(){opened=false;list.hidden=true;list.classList.remove('show');trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-activedescendant');}
   function open(){if(trigger.disabled)return;document.dispatchEvent(new CustomEvent('imi-select-open',{detail:trigger.id}));sync();active=Math.max(0,select.selectedIndex);opened=true;list.hidden=false;list.classList.add('show');trigger.setAttribute('aria-expanded','true');position();mark();}
-  function commit(i){const changed=select.selectedIndex!==i;select.selectedIndex=i;sync();close();trigger.focus({preventScroll:true});if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}}
+  function commit(i){
+    close();
+    trigger.focus({preventScroll:true});
+    if (onSelect?.(select.options[i].value)) return;
+    const changed=select.selectedIndex!==i;
+    select.selectedIndex=i;
+    sync();
+    if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}
+  }
   trigger.onclick=()=>opened?close():open();
   trigger.onkeydown=event=>{const key=event.key;if(key==='Escape'&&opened){event.preventDefault();event.stopPropagation();close();return;}if(key==='Tab'){close();return;}if(['ArrowDown','ArrowUp','Home','End'].includes(key)){event.preventDefault();if(!opened){open();if(key==='Home')active=0;else if(key==='End')active=options.length-1;}else active=key==='Home'?0:key==='End'?options.length-1:Math.max(0,Math.min(options.length-1,active+(key==='ArrowDown'?1:-1)));mark();}else if(opened&&(key==='Enter'||key===' ')){event.preventDefault();commit(active);}};
   list.onpointerdown=event=>event.preventDefault();
@@ -108,7 +122,7 @@ student.append(studentHeading,makeActivitySettings(),displaySetting);const publi
 const result=$('linkResult');result.replaceChildren();const pubmsg=el('p','學生連結已產生');pubmsg.id='tuPublishedMessage';const url=$('generatedUrl')||el('input');url.id='generatedUrl';url.readOnly=true;url.hidden=true;url.setAttribute('aria-label','學生連結');const links=el('div',undefined,'tu-row');const copy=button('複製連結',copyLink);copy.id='tuCopyLink';const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');short.href='https://reurl.cc/main/tw';short.target=view.target='_blank';short.rel=view.rel='noopener noreferrer';view.id='tuPublishedView';links.append(copy,short,view);const qr=el('div');qr.id='tuQR';const info=el('p',undefined,'tu-status');info.id='linkCompressionInfo';info.hidden=true;const qrDownload=button('下載 QR',downloadQR);qrDownload.id='tuDownloadQR';qrDownload.hidden=true;result.append(pubmsg,url,links,qr,qrDownload,info);student.append(result);result.style.display='none';
 const tabs=el('div',undefined,'tu-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','教師工作區');for(const [id,label,pdf,panel]of [['tuWordsTab','詞彙校正',false,'tuWordsPanel'],['tuPDFTab','PDF',true,'tuPDFPanel']]){const b=button(label,()=>showTab(pdf));b.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(!pdf));b.setAttribute('aria-controls',panel);tabs.append(b);}const wp=el('section');wp.id='tuWordsPanel';wp.setAttribute('role','tabpanel');wp.setAttribute('aria-labelledby','tuWordsTab');const summary=el('p',undefined,'tu-status');summary.id='tuSummary';const dash=$('auditDashboard');dash.replaceChildren();dash.style.display='block';wp.append(summary,dash);work.append(tabs,wp,makePDF());
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
-compactBrand(header);makeDialogs();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(scan,100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
+compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(scan,100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputAccent','inputDisableTrans'])$(id).addEventListener('change',()=>{if(id==='inputAccent'){states.clear();render();}stale();schedulePDF();});
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage'])$(id).addEventListener('input',()=>{stale();schedulePDF();});
 window.IMICommonNames.mount($('inputClassName'));
@@ -419,6 +433,75 @@ function makeActivitySettings(){
   syncPresets();
   return activities;
 }
+function selectedDisplayActivities() {
+  return displayActivities.filter(([, id]) => $(id).checked);
+}
+
+function setupActivityDisplayModes() {
+  const select = $('inputDisableTrans');
+  const options = [...select.options];
+  const advanced = el('option', '進階個別設定');
+  advanced.value = 'advanced';
+  select.append(advanced);
+  const dialog = el('dialog', undefined, 'tu-dialog tu-display-dialog');
+  const title = el('h2', advanced.textContent);
+  title.id = 'tuDisplayDialogTitle';
+  dialog.setAttribute('aria-labelledby', title.id);
+  const form = el('form');
+  const groups = el('div');
+  const actions = el('div', undefined, 'tu-row');
+  const confirm = button('確定', null, true);
+  confirm.type = 'submit';
+  actions.append(button('取消', () => dialog.close()), confirm);
+  form.append(groups, actions);
+  dialog.append(title, form);
+  document.body.append(dialog);
+
+  function open() {
+    const active = selectedDisplayActivities();
+    groups.replaceChildren();
+    confirm.disabled = !active.length;
+    if (!active.length) groups.append(el('p', '請至少勾選一個練習活動。'));
+    for (const [activity, , name] of active) {
+      const group = el('fieldset', undefined, 'tu-activity-settings');
+      group.append(el('legend', name));
+      for (const option of options) {
+        const label = el('label', undefined, 'tu-display-choice');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = activity;
+        input.value = option.value;
+        input.checked = (activityDisplayModes[activity] ?? unifiedDisplayMode) === option.value;
+        const box = el('span', undefined, 'tu-display-check');
+        box.setAttribute('aria-hidden', 'true');
+        label.append(input, box, el('span', option.textContent));
+        group.append(label);
+      }
+      groups.append(group);
+    }
+    dialog.showModal();
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (confirm.disabled) return;
+    Object.assign(activityDisplayModes, Object.fromEntries(new FormData(form)));
+    select.value = 'advanced';
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+    dialog.close();
+  });
+  select.addEventListener('change', () => {
+    if (select.value === 'advanced') return;
+    unifiedDisplayMode = select.value;
+    activityDisplayModes = {};
+  });
+  enhanceSelect(select, value => {
+    if (value !== 'advanced') return false;
+    open();
+    return true;
+  });
+}
+
 function activitySettings(){
   const pairing=$('tuPairing').checked,typing=$('tuTyping').checked,listening=$('tuListening').checked;
   if(!pairing&&!typing&&!listening)throw Error('請至少勾選一個練習活動。');
@@ -446,11 +529,17 @@ function payload(){
     dStr:$('inputDate').value,
     lang:$('inputLanguage').value||'外語',
     accent:$('inputAccent').value,
-    disableTrans:String(mode!=='false'),
+    ...studentDisplayFlags(mode === 'advanced' ? unifiedDisplayMode : mode),
     vText:D.encode(words),
     ...activitySettings()
   };
-  if(mode==='test')data.testMode=true;
+  if (mode === 'advanced') {
+    const active = selectedDisplayActivities();
+    if (active.some(([activity]) => !activityDisplayModes[activity])) {
+      throw Error('請開啟「進階個別設定」，確認新勾選活動的模式。');
+    }
+    data.activityDisplayModes = Object.fromEntries(active.map(([activity]) => [activity, activityDisplayModes[activity]]));
+  }
   return data;
 }
 function generate(){

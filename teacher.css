@@ -179,3 +179,47 @@ body.imi-teacher{padding:24px 48px}
 
 .imi-teacher .tu-listening-time-error{margin:5px 0 0}
 .imi-teacher #tuListeningMinutes[aria-invalid=true]{border-color:#ad303a}
+
+.imi-teacher .tu-display-dialog { box-sizing: border-box; max-height: 90dvh; }
+.imi-teacher .tu-display-dialog .tu-display-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+.imi-teacher .tu-display-dialog .tu-display-choice input {
+  position: absolute;
+  inset-inline-start: 4px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  opacity: 0;
+}
+.imi-teacher .tu-display-check {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 1px solid #8c8291;
+  border-radius: 3px;
+  background: white;
+  display: grid;
+  place-items: center;
+}
+.imi-teacher .tu-display-choice input:checked + .tu-display-check {
+  border-color: #2e7d32;
+  color: #2e7d32;
+}
+.imi-teacher .tu-display-choice input:checked + .tu-display-check::before {
+  content: '✓';
+  font-weight: 700;
+  line-height: 1;
+}
+.imi-teacher .tu-display-choice input:focus-visible + .tu-display-check {
+  outline: 2px solid #746181;
+  outline-offset: 2px;
+}
