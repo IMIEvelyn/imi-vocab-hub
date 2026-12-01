@@ -1,7 +1,8 @@
 .hive-listening { max-height: none; }
-.listen-play { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 6px; min-height: 0; }
+.listen-play { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.listen-play > :not(.listen-board) { flex-shrink: 0; }
 .listen-title { margin: 0; font-size: clamp(15px, 4vw, 22px); }
-.listen-board { position: relative; min-height: 0; overflow: hidden; border: 1px solid #d7c29a; border-radius: 16px; background: #f5e8d0; }
+.listen-board { flex: 1; position: relative; min-height: 0; overflow: hidden; border: 1px solid #d7c29a; border-radius: 16px; background: #f5e8d0; }
 .listen-scroll { display: flex; flex-direction: column; height: 100%; overflow: auto; overscroll-behavior: contain; }
 .listen-landscape {
   position: relative;
@@ -80,7 +81,6 @@
   .listen-open .listen-face, .listen-first, .listen-first .finger-guide { animation: none; }
 }
 
-.listen-play:has(.listen-time[hidden]) { grid-template-rows: auto auto minmax(0, 1fr); }
 .listen-review:has(.hive-review-status:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 @media (min-width: 768px) and (pointer: fine) {
   .hive-game.hive-listening { width: min(100%, 1200px); }

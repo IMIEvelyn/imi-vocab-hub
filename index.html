@@ -779,9 +779,9 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-brand-1">
-<link rel="stylesheet" href="hive-typing.css?v=21">
-<link rel="stylesheet" href="hive-listening.css?v=4">
-<link rel="stylesheet" href="student-typography.css?v=1.5.11-welcome">
+<link rel="stylesheet" href="hive-typing.css?v=22">
+<link rel="stylesheet" href="hive-listening.css?v=5">
+<link rel="stylesheet" href="student-typography.css?v=student-notebook-1">
 </head>
 
 <body id="gameBody">
@@ -1146,6 +1146,7 @@ window.IMIStudentLinks=StudentLinks;
     document.getElementById('inputDate').valueAsDate = new Date();
     if (URL_DATA) {
       document.getElementById('teacherPanel').style.display = 'none';
+      document.body.classList.add('imi-student-page');
       try {
         const dataObj = studentData || StudentLinks.decode(URL_DATA);
         studentTestMode = dataObj.testMode === true;
@@ -1157,7 +1158,11 @@ window.IMIStudentLinks=StudentLinks;
         currentLang = dataObj.lang || '外語';
         
        // 🎯 第二批次：解開口音暗號，並存入全域變數備用 (舊網址保底為臺灣腔)
-        window.currentAccent = dataObj.accent || 'zh-TW'; 
+        window.currentAccent = dataObj.accent || 'zh-TW';
+        if (window.IMIStudentTypography) {
+          const records = IMIStudentVocabulary.read(dataObj.vText);
+          window.IMIStudentTypography.prepareGreeting(IMIChineseFont.detect(records.map(word => ({word:word.str}))));
+        }
         if (IMIHiveTyping.route(dataObj)) return;
 
         mountPairingHeader(dataObj);
@@ -1188,14 +1193,6 @@ window.IMIStudentLinks=StudentLinks;
     const material = IMIHiveTyping.materialCard(data, true);
     const title = material.querySelector('.hive-material-title');
     if (title) title.id = 'displayMaterialName';
-    const tags = material.querySelector('.hive-material-tags');
-    tags.id = 'displayInfoTags';
-    if (data.dStr) {
-      const date = document.createElement('span');
-      date.className = 'info-tag';
-      date.textContent = '🗓️ ' + data.dStr.replace(/^(\d+)-(\d+)-(\d+)$/, '$1年$2月$3號');
-      tags.append(date);
-    }
     header.after(material);
     function updateIdentity() {
       const name = LearningRecord.studentName();
@@ -1214,18 +1211,10 @@ window.IMIStudentLinks=StudentLinks;
     controls.addEventListener('click', event => {
       if (event.target.closest('#btnPy, #btnZy')) resizeMarquee();
     });
-    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
-    function placeControls() {
-      for (const [id, label] of [['btnPy','ā 拼音'], ['btnZy','ㄅ 注音']]) {
-        if (mobile.matches) document.getElementById(id).dataset.compactLabel = label;
-        else delete document.getElementById(id).dataset.compactLabel;
-      }
-      if (mobile.matches) material.after(controls);
-      else header.insertBefore(controls, document.getElementById('starBtn'));
-      syncAnnotationVisibility();
-    }
-    mobile.addEventListener('change', placeControls);
-    placeControls();
+    controls.classList.add('hive-display-controls');
+    IMIHiveTyping.labelDisplayControls();
+    material.after(controls);
+    syncAnnotationVisibility();
     document.body.classList.add('imi-hive-pairing');
     viewport.style.display = 'block';
     container.style.display = 'flex';
@@ -1394,9 +1383,8 @@ function generateLink() {
             </div>
         </div>`;
     }
-    document.getElementById('greetingZhContainer').innerHTML = [
-      [...timeData, readyData[0]], readyData.slice(1)
-    ].map(phrase => `<div class="greeting-line">${phrase.map(renderCharacter).join('')}</div>`).join('');
+    document.getElementById('greetingTime').innerHTML = [...timeData, readyData[0]].map(renderCharacter).join('');
+    document.getElementById('greetingReady').innerHTML = readyData.slice(1).map(renderCharacter).join('');
   }
 
   function runStartSequence(wrapper = document.getElementById('boardWrapper'), onReady = beginPairing, {skipGreeting = false} = {}) {
@@ -1405,14 +1393,17 @@ function generateLink() {
         <div id="startOverlay" class="start-overlay" style="display: none;">
           <div class="start-card">
             <div id="startGreeting" class="start-greeting" role="group" aria-label="招呼語">
-              <div class="greeting-actions">
-                <button type="button" class="hive-control" id="playStartGreeting" aria-label="播放招呼語 · Play greeting">🔊</button>
-                <button type="button" class="hive-control" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
-              </div>
+              <button type="button" class="hive-control greeting-close" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
               <div class="greeting-body">
                 <div class="greeting-copy">
                   <div class="greeting-en">Are you ready?</div>
-                  <div class="greeting-zh-container" id="greetingZhContainer"></div>
+                  <div class="greeting-zh-container" id="greetingZhContainer">
+                    <div class="greeting-salutation">
+                      <button type="button" class="hive-control" id="playStartGreeting" aria-label="播放招呼語 · Play greeting">🔊</button>
+                      <div class="greeting-line" id="greetingTime"></div>
+                    </div>
+                    <div class="greeting-line" id="greetingReady"></div>
+                  </div>
                 </div>
                 <img class="greeting-portrait" src="assets/evelyn-wave.webp" alt="">
               </div>
@@ -1796,7 +1787,7 @@ document.getElementById('customLangDropdown').addEventListener('mouseleave', () 
     
 function updateTranslationControl() {
   const button = document.getElementById('btnTrans');
-  button.textContent = (transVisible ? '👁️ ' : '🙈 ') + currentLang;
+  button.textContent = currentLang;
   button.setAttribute('aria-pressed', String(transVisible));
   button.classList.toggle('off', !transVisible);
 }
@@ -1890,7 +1881,7 @@ function toggleTranslation() {
   }
 
   function initGame() { 
-    LearningRecord.begin(validWords);
+    LearningRecord.begin(validWords, LearningRecord.studentName());
     document.getElementById('pairingControls').hidden = !studentForeignEnabled && (studentTestMode || (!annotationAvailable.py && !annotationAvailable.zy));
     initSlots(); 
     remainingWords = [...validWords];
@@ -1914,7 +1905,7 @@ function toggleTranslation() {
     if (!frame.clientWidth || !frame.clientHeight) return;
     const scale = Math.min(1, frame.clientWidth / board.offsetWidth, frame.clientHeight / board.offsetHeight);
     board.style.setProperty('--welcome-scale', scale);
-    board.style.top = Math.round((frame.clientHeight - board.offsetHeight * scale) * .28) + 'px';
+    board.style.top = Math.min(16, Math.round((frame.clientHeight - board.offsetHeight * scale) * .28)) + 'px';
   }
 
   function updateMarquee() {
@@ -2376,8 +2367,11 @@ function studentActivityLabel(record) {
   if (activity === '打字練習') return '打字練習 · Typing Practice';
   return activity || '詞序配對';
 }
+function studentCanvasFamily(record) {
+  return window.IMIStudentTypography?.canvasFamily(record) || '"PingFang TC","Microsoft JhengHei",sans-serif';
+}
 function resultHeadingRuns(ctx, record, width, titleSize) {
-  const family = '"PingFang TC","Microsoft JhengHei",sans-serif';
+  const family = studentCanvasFamily(record);
   const rows = []; let row = [], used = 0;
   for (const part of [{text:record.metadata.materialName,size:titleSize,bold:true,color:'#374151'},
     {text:' ｜' + (record.metadata.activityName || '詞序配對'),size:titleSize*.75,bold:false,color:'#685575'}]) {
@@ -2385,7 +2379,7 @@ function resultHeadingRuns(ctx, record, width, titleSize) {
       ctx.font = `${part.bold?'600':'400'} ${part.size}px ${family}`;
       const w = ctx.measureText(char).width;
       if (used + w > width && row.length) { rows.push({runs:row,width:used});row=[];used=0; }
-      row.push({...part,text:char,x:used});used+=w;
+      row.push({...part,text:char,x:used,family});used+=w;
     }
   }
   if (row.length) rows.push({runs:row,width:used});
@@ -2394,7 +2388,7 @@ function resultHeadingRuns(ctx, record, width, titleSize) {
 function drawResultHeading(ctx, rows, x, y, size, center=false) {
   ctx.textBaseline='alphabetic';ctx.textAlign='left';
   rows.forEach((row,i)=>row.runs.forEach(run=>{
-    ctx.font=`${run.bold?'600':'400'} ${run.size}px "PingFang TC","Microsoft JhengHei",sans-serif`;
+    ctx.font=`${run.bold?'600':'400'} ${run.size}px ${run.family || studentCanvasFamily()}`;
     ctx.fillStyle=run.color;
     ctx.fillText(run.text,x+(center?-row.width/2:0)+run.x,y+i*size*1.3+size);
   }));
@@ -2413,7 +2407,7 @@ function drawResultScene(ctx, image, x, y, width, height) {
   ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
 }
 const LearningRecord = (() => {
-  const NAME_KEY = 'imi.vocab.studentName.v1';
+  const NAME_KEY = 'imi.vocab.studentName.v2.';
   let studentName = '';
   let metadata = {};
   let current = null;
@@ -2487,9 +2481,19 @@ const LearningRecord = (() => {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }
     catch (_) { return 'UTC'; }
   };
+  function nameKey() {
+    return NAME_KEY + storageKey();
+  }
   function readName() {
-    try { studentName = clean(localStorage.getItem(NAME_KEY), 80); }
-    catch (_) { /* Private / restricted storage must not block the game. */ }
+    if (!URL_DATA) return;
+    try { studentName = cleanStudentName(sessionStorage.getItem(nameKey())); } catch (_) {}
+    if (studentName) return;
+    try { studentName = cleanStudentName(localStorage.getItem(nameKey())); } catch (_) {}
+  }
+  function selectName(value) {
+    studentName = cleanStudentName(value);
+    try { sessionStorage.setItem(nameKey(), studentName); } catch (_) {}
+    try { localStorage.setItem(nameKey(), studentName); } catch (_) {}
   }
   function formatTime(value, zone, full = false) {
     if (!value) return '';
@@ -2521,7 +2525,7 @@ const LearningRecord = (() => {
   function resolveIdentity(teacherEntry, confirmedName) {
     const entry = clean(teacherEntry);
     const name = cleanStudentName(confirmedName);
-    return entry && entry === name ? {className:'', studentName:entry} : {className:entry, studentName:name};
+    return entry && entry.normalize() === name.normalize() ? {className:'', studentName:name} : {className:entry, studentName:name};
   }
   function begin(words, confirmedName) {
     clearTimeout(readyTimer);
@@ -2536,14 +2540,7 @@ const LearningRecord = (() => {
       wordKeys.set(word, key);
       return { key, text: word.str, ttsText: word.ttsStr || word.str, speechPlan: copy(word.speechPlan || [word.ttsStr || word.str]), translation: word.native || '', tiles: copy(word.tiles || []) };
     });
-    const identity = usesTypingResults(metadata.activityName) && confirmedName
-      ? resolveIdentity(metadata.className, confirmedName)
-      : {className:metadata.className, studentName:confirmedName || studentName};
-    if (confirmedName && multiActivity) {
-      studentName = identity.studentName;
-      try { localStorage.setItem(NAME_KEY, studentName); }
-      catch (_) { /* Storage may be disabled. */ }
-    }
+    const identity = resolveIdentity(metadata.className, confirmedName || studentName);
     current = {
       schemaVersion: 2, id, roundNumber, studentName: identity.studentName, nameConfirmedAt: confirmedName ? now() : null,
       metadata: {...metadata, className:identity.className}, timeZone: timezone(),
@@ -2709,12 +2706,11 @@ const LearningRecord = (() => {
       input.focus();
       return false;
     }
-    const typed = usesTypingResults(lastCompleted.metadata.activityName);
-    const identity = resolveIdentity(typed ? metadata.className : '', name);
-    studentName = identity.studentName;
+    const identity = resolveIdentity(metadata.className, name);
+    selectName(identity.studentName);
     nameEditing = false;
     lastCompleted.studentName = studentName;
-    if (typed) lastCompleted.metadata.className = identity.className;
+    lastCompleted.metadata.className = identity.className;
     lastCompleted.nameConfirmedAt = now();
     saveResult(lastCompleted);
     if (current) {
@@ -2722,12 +2718,10 @@ const LearningRecord = (() => {
         current.studentName = studentName;
         if (current.id === lastCompleted.id) {
           current.nameConfirmedAt = lastCompleted.nameConfirmedAt;
-          if (typed) current.metadata.className = identity.className;
+          current.metadata.className = identity.className;
         }
       }
     }
-    try { localStorage.setItem(NAME_KEY, name); }
-    catch (_) { /* The confirmed name still works in this tab. */ }
     error.hidden = true;
     input.removeAttribute('aria-invalid');
     input.value = name;
@@ -2821,7 +2815,7 @@ const LearningRecord = (() => {
     });
   }
   return Object.freeze({
-    init, setMetadata, begin, start, completedWord, finish, confirmName, editName,
+    init, setMetadata, begin, start, completedWord, finish, confirmName, editName, selectName,
     canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName, resolveIdentity,
     openResult, isShowingRound, openHistory, reviewWord,
     history: () => readHistory().filter(entry => studentName && entry.studentName === studentName),
@@ -2864,14 +2858,14 @@ const StudentExports = (() => {
   function message(value){status.textContent=value||'';if(!$('imagePreview').hidden)$('pictureStatus').textContent=value||'';}
   function drawCelebration(ctx,y){
     const units=[{zh:'太',zy:['ㄊ','ㄞ'],tone:'ˋ'},{zh:'棒',zy:['ㄅ','ㄤ'],tone:'ˋ'},{zh:'了',zy:['ㄌ','ㄜ'],tone:'˙'}];
-    ctx.font='600 68px "PingFang TC","Microsoft JhengHei",sans-serif';
+    ctx.font='400 68px ' + studentCanvasFamily();
     const widths=units.map(unit=>ctx.measureText(unit.zh).width+65),total=widths.reduce((a,b)=>a+b,0)+35;
     let x=500-total/2;const center=y+46;
-    units.forEach((unit,i)=>{ctx.font='600 68px "PingFang TC","Microsoft JhengHei",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#388E3C';ctx.fillText(unit.zh,x,center);const zx=x+widths[i]-40;ctx.font='600 23px "PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillStyle='#374151';ctx.textAlign='center';unit.zy.forEach((symbol,n)=>ctx.fillText(symbol,zx,center-13+n*26));if(unit.tone==='˙'){ctx.beginPath();ctx.arc(zx,center-34,2.9,0,Math.PI*2);ctx.fill();}else{ctx.strokeStyle='#374151';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(zx+18,center-6);ctx.lineTo(zx+28,center+6);ctx.stroke();}x+=widths[i];});
-    ctx.font='600 60px "PingFang TC",sans-serif';ctx.textAlign='left';ctx.fillStyle='#388E3C';ctx.fillText('！',x,center);ctx.textAlign='center';ctx.textBaseline='top';
+    units.forEach((unit,i)=>{ctx.font='400 68px ' + studentCanvasFamily();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#388E3C';ctx.fillText(unit.zh,x,center);const zx=x+widths[i]-40;ctx.font='600 23px "PingFang TC","Microsoft JhengHei",sans-serif';ctx.fillStyle='#374151';ctx.textAlign='center';unit.zy.forEach((symbol,n)=>ctx.fillText(symbol,zx,center-13+n*26));if(unit.tone==='˙'){ctx.beginPath();ctx.arc(zx,center-34,2.9,0,Math.PI*2);ctx.fill();}else{ctx.strokeStyle='#374151';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(zx+18,center-6);ctx.lineTo(zx+28,center+6);ctx.stroke();}x+=widths[i];});
+    ctx.font='400 60px ' + studentCanvasFamily();ctx.textAlign='left';ctx.fillStyle='#388E3C';ctx.fillText('！',x,center);ctx.textAlign='center';ctx.textBaseline='top';
   }
-  function wrap(ctx, value, width, size, weight='400') {
-    ctx.font = `${weight} ${size}px "PingFang TC","Microsoft JhengHei",sans-serif`;
+  function wrap(ctx, value, width, size, weight='400', family=studentCanvasFamily()) {
+    ctx.font = `${weight} ${size}px ${family}`;
     const lines=[]; let line='';
     for(const char of Array.from(String(value || ''))) {
       if(char==='\n'||(line&&ctx.measureText(line+char).width>width)){lines.push(line);line='';if(char==='\n')continue;}
@@ -2883,13 +2877,15 @@ const StudentExports = (() => {
   function star(ctx,x,y,r,lit){ctx.beginPath();for(let i=0;i<10;i++){const angle=-Math.PI/2+i*Math.PI/5,d=i%2?r*.46:r;const px=x+Math.cos(angle)*d,py=y+Math.sin(angle)*d;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.fillStyle=lit?'#FFD66C':'#E4E6E3';ctx.fill();ctx.strokeStyle=lit?'#D9A943':'#CACDC8';ctx.lineWidth=2;ctx.stroke();}
   async function image(record) {
     if(!record?.nameConfirmedAt||!record.studentName||!record.completedAt)throw Error('Name required');
+    await window.IMIStudentTypography?.loadCanvasFonts(record);
     if(document.fonts?.ready)await document.fonts.ready;
+    const family=studentCanvasFamily(record);
     const canvas=document.createElement('canvas');canvas.width=1000;
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
     const material=resultHeadingRuns(ctx,record,820,36);
-    const names=wrap(ctx,record.studentName,820,54,'600');
-    const classes=record.metadata.className?wrap(ctx,record.metadata.className,820,30):[];
-    const teacher=wrap(ctx,'Teacher 教師：'+record.metadata.teacherName,820,27);
+    const names=wrap(ctx,record.studentName,820,54,'600',family);
+    const classes=record.metadata.className?wrap(ctx,record.metadata.className,820,30,'400',family):[];
+    const teacher=wrap(ctx,'Teacher 教師：'+record.metadata.teacherName,820,27,'400',family);
     const cols=12,rows=Math.ceil(record.totalWords/cols),step=64;
     const typingLines=LearningRecord.typingResultLines(record);
     const artwork = record.listeningScene ? await loadResultScene(record.listeningScene) : null;
@@ -2902,7 +2898,7 @@ const StudentExports = (() => {
     rounded(ctx,20,20,960,height-40,52);ctx.fillStyle=gradient;ctx.fill();
     rounded(ctx,32,32,936,height-64,42);ctx.fillStyle='white';ctx.fill();
     let y=76;ctx.textBaseline='top';ctx.textAlign='center';
-    function line(value,size,color='#26332F',bold=false){ctx.font=`${bold?'600':'400'} ${size}px "PingFang TC","Microsoft JhengHei",sans-serif`;ctx.fillStyle=color;ctx.fillText(value,500,y);}
+    function line(value,size,color='#26332F',bold=false){ctx.font=`${bold?'600':'400'} ${size}px ${family}`;ctx.fillStyle=color;ctx.fillText(value,500,y);}
     drawResultHeading(ctx,material,500,y,36,true);y+=material.length*47+16;ctx.textAlign='center';ctx.textBaseline='top';
     if(artwork){drawResultScene(ctx,artwork,90,y,820,315);y+=340;}
     if(record.incomplete){
@@ -2960,7 +2956,7 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=activity-heading-4');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=student-notebook-1');
         if(controller.signal.aborted||token!==generation)return null;
         const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
@@ -3125,8 +3121,8 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=6"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=26"></script>
-<script src="hive-listening.js?v=5"></script>
+<script src="hive-typing.js?v=27"></script>
+<script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
@@ -3150,7 +3146,7 @@ function loadImiScript(url){
 }
 async function startImi(){
   if(URL_DATA){
-    const resources=['student-typography.js?v=1.5.12-pairing'];
+    const resources=['student-typography.js?v=student-notebook-1'];
     let data;
     try{
       data=StudentLinks.decode(URL_DATA);

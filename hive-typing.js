@@ -20,6 +20,7 @@
     const url = new URL(location.href);
     if (activity) url.searchParams.set('activity', activity);
     else url.searchParams.delete('activity');
+    url.searchParams.delete('name');
     link.href = url.href;
     return link;
   }
@@ -57,9 +58,21 @@
   function notebookHeading(data) {
     const header = node('header', 'hive-notebook-heading');
     header.append(node('h1', '', data.mName || 'IMI 華語練習'));
-    const details = [data.cName, data.tName].filter(value => value?.trim()).join('　·　');
-    if (details) header.append(node('p', '', details));
     return header;
+  }
+
+  function courseDate(value) {
+    return value.trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, year, month, day) =>
+      year + ' 年 ' + Number(month) + ' 月 ' + Number(day) + ' 日');
+  }
+
+  function teacherLabel(name) {
+    const label = node('span', 'hive-teacher-label');
+    const icon = node('img');
+    icon.src = 'assets/teacher-chalkboard.svg';
+    icon.alt = '';
+    label.append(icon, node('span', '', name.trim()));
+    return label;
   }
 
   function teacherPortrait(kind, className) {
@@ -74,7 +87,7 @@
     const caption = node('figcaption');
     const credit = node('span', '', 'Teacher Evelyn');
     credit.lang = 'en';
-    caption.append(node('span', 'hive-tea-invitation', '喝杯臺灣茶'), ' | ', credit);
+    caption.append(node('span', 'hive-tea-invitation', '喝杯臺灣茶'), credit);
     figure.append(teacherPortrait('tea'), caption);
     const rows = [...header.children];
     header.append(figure);
@@ -145,6 +158,12 @@
       title.title = data.mName;
       card.append(title);
     }
+    if (compact) {
+      card.tabIndex = 0;
+      if (data.tName?.trim()) card.append(teacherLabel(data.tName));
+      card.append(node('span', 'hive-material-student'));
+      return card;
+    }
     const tags = node('div', 'hive-material-tags');
     const student = node('span', 'info-tag hive-material-student');
     student.hidden = true;
@@ -163,13 +182,41 @@
 
   function showIdentity(material, teacherEntry, name) {
     const identity = LearningRecord.resolveIdentity(teacherEntry, name);
-    const classTag = material.querySelector('.hive-material-class');
     const student = material.querySelector('.hive-material-student');
-    if (classTag) classTag.hidden = !identity.className;
-    student.textContent = '👤 ' + identity.studentName;
+    student.textContent = identity.studentName;
     student.title = identity.studentName;
     student.hidden = false;
     return identity.studentName;
+  }
+
+  function labelDisplayControls() {
+    for (const [id, label] of [['btnPy','ā 拼音'], ['btnZy','ㄅ 注音']]) {
+      byId(id).dataset.compactLabel = label;
+    }
+  }
+
+  function displayControls({hasForeign, language, changed}) {
+    const controls = node('div', 'hive-header-controls hive-display-controls');
+    controls.setAttribute('aria-label', '顯示選項');
+    if (hasForeign) {
+      const foreign = button(language || '外語');
+      const sync = () => foreign.setAttribute('aria-pressed', String(transVisible));
+      sync();
+      foreign.onclick = () => {
+        toggleTranslation();
+        sync();
+        changed();
+      };
+      controls.append(foreign);
+    }
+    labelDisplayControls();
+    for (const id of ['btnPy', 'btnZy']) {
+      const annotation = byId(id);
+      controls.append(annotation);
+      annotation.addEventListener('click', changed);
+    }
+    controls.hidden = !hasForeign && (studentTestMode || (!annotationAvailable.py && !annotationAvailable.zy));
+    return controls;
   }
 
   function availableActivities(data) {
@@ -369,21 +416,23 @@
       const header = notebookHeading(data);
       header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
       const studentName = LearningRecord.studentName();
-      header.querySelector('p')?.remove();
       const teacher = String(data.tName || '').trim();
-      const date = String(data.dStr || '').trim();
-      const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/^(\d+)-(\d+)-(\d+)$/, (_,y,m,d) => y+' 年 '+Number(m)+' 月 '+Number(d)+' 日') : date;
+      const dateLabel = courseDate(data.dStr || '');
       const teacherLine = node('p', 'hive-lobby-teacher');
-      if (teacher) teacherLine.append(teacherPortrait('tea', 'hive-lobby-avatar'), node('span','hive-lobby-teacher-name',teacher));
-      if (teacher && dateLabel) teacherLine.append(node('span','', ' · '));
-      if (dateLabel) teacherLine.append(node('span','',dateLabel));
+      if (teacher) teacherLine.append(teacherLabel(teacher));
+      if (teacher && dateLabel) teacherLine.append(' · ');
+      if (dateLabel) teacherLine.append(node('span','hive-course-date',dateLabel));
       if (teacherLine.childNodes.length) header.append(teacherLine);
-      const className = String(data.cName || '').trim();
-      const identity = [className, studentName].filter(Boolean);
-      const unique = [...new Map(identity.map(value => [value.trim().normalize(),value])).values()];
-      if (unique.length) header.append(node('p','hive-lobby-identity',unique.join('　·　')));
+      const identity = LearningRecord.resolveIdentity(data.cName, studentName);
+      const identityText = [identity.className, identity.studentName].filter(Boolean).join(' · ');
+      if (identityText) header.append(node('p','hive-lobby-identity',identityText));
       addLobbyPortrait(header);
-      chooser.append(header, trail);
+      const changeName = activityLink('更換姓名 · Change name', '');
+      const editUrl = new URL(changeName.href);
+      editUrl.searchParams.set('name', 'edit');
+      changeName.href = editUrl.href;
+      changeName.classList.add('hive-change-name');
+      chooser.append(header, changeName, trail);
       appendHistory(chooser, records, data);
       chooser.append(notebookArtwork());
       window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
@@ -400,7 +449,13 @@
       }
     }
     const available = availableActivities(data);
-    const requested = new URLSearchParams(location.search).get('activity');
+    const params = new URLSearchParams(location.search);
+    const changing = params.get('name') === 'edit';
+    if (changing || !LearningRecord.studentName()) {
+      showNamePage(data, available, changing);
+      return true;
+    }
+    const requested = params.get('activity');
     const reviewing = requested === 'review';
     const activity = available.includes(requested) ? requested : '';
     if (activity === 'pairing') return false;
@@ -409,7 +464,7 @@
       mount(data);
     } else if (activity === 'listening') {
       LearningRecord.setMetadata(data, '聽音辨字');
-      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards}, true);
+      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls}, true);
     } else {
       showLobby(data, available, reviewing);
     }
@@ -588,7 +643,6 @@
     game.style.setProperty('--hive-hanzi-font', script === 'simplified' ? 'IMIPDFSimplified' : 'IMIPDFTraditional');
     const header = node('header', 'hive-header');
     addActivityLink(header);
-    const controls = node('div', 'hive-header-controls');
     const tally = button('');
     tally.classList.add('hive-tally');
     tally.setAttribute('aria-label', '小星星助手');
@@ -652,10 +706,7 @@
     const hasForeign = studentForeignEnabled && vocabulary.some(word => word.native);
     transVisible = hasForeign;
     byId('btnTrans').style.display = hasForeign ? '' : 'none';
-    const langButton = button('🙈 ' + (data.lang || '外語'));
     function updateMarquee() {
-      langButton.setAttribute('aria-pressed', String(transVisible));
-
       if (!remaining.length) {
         track.replaceChildren();
         marquee.hidden = true;
@@ -678,13 +729,6 @@
       track.replaceChildren(cycle, duplicate);
       track.style.setProperty('--hive-marquee-time', Math.max(12, cycle.scrollWidth / 45) + 's');
     }
-    if (hasForeign) {
-      langButton.onclick = () => {
-        toggleTranslation();
-        updateMarquee();
-      };
-      controls.append(langButton);
-    }
     const tiles = vocabulary.flatMap(word => word.tiles);
     annotationAvailable = {
       py: tiles.some(tile => tile.py),
@@ -693,14 +737,7 @@
     // Previously issued links may specify an initial annotation. New links default to Hanzi.
     pinyinVisible = config.pinyin === true;
     zhuyinVisible = config.zhuyin === true;
-    const annotations = node('div', 'hive-annotation-controls');
-    for (const id of ['btnPy', 'btnZy']) {
-      const annotationButton = byId(id);
-      annotationButton.classList.add('hive-control');
-      annotations.append(annotationButton);
-    }
-    controls.append(annotations);
-    header.append(controls);
+    const controls = displayControls({hasForeign, language:data.lang, changed:updateMarquee});
     if (config.allowSpeedChange === true) {
       header.classList.add('hive-speed-row');
       const actions = node('div', 'hive-header-actions');
@@ -729,23 +766,11 @@
     const material = materialCard(data, true);
     const playArea = node('div', 'hive-play-area');
     const playContent = node('div', 'hive-play-content');
-    playContent.append(header, material, board);
+    playContent.append(header, material, controls, board);
     playArea.append(playContent);
-    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)');
-    controls.hidden = !hasForeign && (studentTestMode || (!annotationAvailable.py && !annotationAvailable.zy));
-    function placeDisplayControls() {
-      for (const [id, label] of [['btnPy','ā 拼音'],['btnZy','ㄅ 注音']]) {
-        if (mobile.matches) byId(id).dataset.compactLabel = label;
-        else delete byId(id).dataset.compactLabel;
-      }
-      if (mobile.matches) material.after(controls);
-      else header.insertBefore(controls, header.lastElementChild);
-      syncAnnotationVisibility();
-    }
     game.append(playArea, entry);
     document.body.append(game);
-    mobile.addEventListener('change', placeDisplayControls);
-    placeDisplayControls();
+    syncAnnotationVisibility();
 
     const viewport = window.visualViewport;
     let viewportHeight;
@@ -1193,13 +1218,11 @@
     refreshInput();
     updateMarquee();
 
-    requireStudentName(game, board, data, 'typing', value => {
-      studentName = value;
-      startRound();
-    });
+    studentName = LearningRecord.studentName();
+    startRound();
   }
 
-  function requireStudentName(game, board, data, activity, onConfirm) {
+  function showNamePage(data, available, changing) {
     const nameGate = node('form', 'hive-name-gate hive-notebook');
     const nameLabel = node('label', '', '名字 Name');
     nameLabel.htmlFor = 'hiveStudentName';
@@ -1218,14 +1241,25 @@
     nameError.hidden = true;
     name.setAttribute('aria-describedby', nameError.id);
     nameGate.noValidate = true;
-    const typing = activity === 'typing';
-    const intro = node('div', 'hive-notebook-note hive-note-' + activity);
-    intro.append(...activityLabel(typing ? '打字練習' : '聽音辨字', typing ? 'Look and type' : 'Listen and type', activity));
-    nameGate.classList.add('hive-note-' + activity);
-    const heading = notebookHeading(data);
-    heading.classList.add('hive-name-heading');
-    heading.append(teacherPortrait('wave', 'hive-name-portrait'));
-    nameGate.append(heading, intro, nameLabel, name, confirm, nameError, notebookArtwork());
+    const activities = node('ul', 'hive-notebook-activities hive-name-activities');
+    const descriptions = {pairing:'Match', typing:'Look and type', listening:'Listen and type'};
+    for (const activity of available) {
+      const intro = node('li', 'hive-notebook-note hive-note-' + activity);
+      intro.append(...activityLabel(activityNames[activity][0], descriptions[activity], activity));
+      activities.append(intro);
+    }
+    if (available.length === 1) nameGate.classList.add('hive-note-' + available[0]);
+    else nameGate.classList.add('hive-name-multiple');
+
+    const heading = node('header', 'hive-notebook-heading hive-name-heading');
+    const line = node('div', 'hive-name-info');
+    line.append(node('h1', '', data.mName || 'IMI 華語練習'));
+    if (data.tName?.trim()) line.append(teacherLabel(data.tName));
+    if (data.dStr?.trim()) line.append(node('span', '', courseDate(data.dStr)));
+    if (data.cName?.trim()) line.append(node('span', '', data.cName.trim()));
+    heading.append(line, teacherPortrait('wave', 'hive-name-portrait'));
+    nameGate.append(heading, activities, nameLabel, name, confirm, nameError, notebookArtwork());
+    if (changing) name.value = LearningRecord.studentName();
     name.addEventListener('input', () => {
       nameError.hidden = true;
       name.removeAttribute('aria-invalid');
@@ -1239,13 +1273,19 @@
         name.focus();
         return;
       }
-      nameGate.remove();
-      game.classList.remove('hive-awaiting-name');
-      onConfirm(value);
+      LearningRecord.selectName(value);
+      const url = new URL(location.href);
+      url.searchParams.delete('name');
+      history.replaceState(null, '', url);
+      page.remove();
+      bootImiPage(data);
     });
-    game.classList.add('hive-awaiting-name');
-    board.append(nameGate);
+    const page = node('main', 'hive-name-page');
+    if (changing) addActivityLink(page);
+    page.append(nameGate);
+    document.title = (data.mName || 'IMI 華語練習') + ' · 名字';
+    document.body.append(page);
   }
 
-  window.IMIHiveTyping = Object.freeze({route, addActivityLink, materialCard, showIdentity, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
+  window.IMIHiveTyping = Object.freeze({route, addActivityLink, materialCard, showIdentity, labelDisplayControls, leaveActivity, makeNeededReview, dropRules:Object.freeze({missingTiles, openingQueue, chooseDrop})});
 })();

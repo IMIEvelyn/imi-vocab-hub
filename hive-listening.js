@@ -113,7 +113,7 @@
   }
 
   function mount(data, ui, hasBack) {
-    const {node,button,materialCard,addActivityLink,requireStudentName,showIdentity,makeReviewCards} = ui;
+    const {node,button,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls} = ui;
     const byId = id => document.getElementById(id);
     const words = prepareWords(data.vText);
     if (!words.length) throw Error('找不到可使用的詞彙。');
@@ -129,7 +129,6 @@
       py:words.some(word=>word.tiles.some(tile=>tile.py)),
       zy:words.some(word=>word.tiles.some(tile=>tile.zy.length))
     };
-    syncAnnotationVisibility();
 
     const game = node('main', 'hive-game hive-listening');
     game.tabIndex = -1;
@@ -180,8 +179,17 @@
     const begin = button('✓ 開始 Start');
     review.hidden = true;
     board.append(scroller,welcome,review);
+    function refreshReviewCards() {
+      if (phase !== 'review') return;
+      reviewView?.reset();
+      reviewView = makeReviewCards(words,{
+        pinyin:pinyinVisible, zhuyin:zhuyinVisible, foreign:transVisible
+      });
+      review.replaceChildren(reviewHeading,reviewView.cards,reviewView.status,begin);
+    }
+    const controls = displayControls({hasForeign:transVisible, language:data.lang, changed:refreshReviewCards});
     const play = node('section', 'listen-play');
-    play.append(header,material,timer,board);
+    play.append(header,material,controls,timer,board);
 
     const entry = node('section','hive-entry listen-entry');
     const form = node('form','hive-form listen-form');
@@ -205,6 +213,7 @@
     entry.append(form,message);
     game.append(play,entry);
     document.body.append(game);
+    syncAnnotationVisibility();
     const keyboard = IMIHiveKeyboard.mount(input,form,entry,{findCharacters:candidateFinder(words)});
 
     const groups = layout.groups.map(group => group.map(card => {
@@ -414,10 +423,7 @@
         welcome.hidden=true;
         phase='review';
         scroller.hidden=true;
-        reviewView=makeReviewCards(words,{
-          pinyin:pinyinVisible, zhuyin:zhuyinVisible, foreign:transVisible
-        });
-        review.replaceChildren(reviewHeading,reviewView.cards,reviewView.status,begin);
+        refreshReviewCards();
         review.hidden=false;
         refresh();
         reviewHeading.focus({preventScroll:true});
@@ -521,7 +527,7 @@
     });
     renderTime();
     refresh();
-    requireStudentName(game,board,data,'listening',name=>restart(name));
+    restart(LearningRecord.studentName());
   }
 
   window.IMIHiveListening=Object.freeze({mount,validDuration});

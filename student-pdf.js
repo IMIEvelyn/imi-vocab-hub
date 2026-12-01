@@ -2,9 +2,9 @@
 const StudentPDF = (() => {
   const W = 1600, H = 2263, M = 100, BOTTOM = H - 130;
   const COLORS = { ink: '#26332F', text: '#374151', cream: '#FFF1B8', blue: '#E0F1FA', pale: '#F2F9FD', line: '#D7E1E7', peach: '#F3C18E' };
-  const FAMILY = '"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+  const families = new WeakMap();
   const tick = () => new Promise(resolve => setTimeout(resolve, 0));
-  function font(ctx, size, bold = false) { ctx.font = `${bold ? '600' : '400'} ${size}px ${FAMILY}`; }
+  function font(ctx, size, bold = false) { ctx.font = `${bold ? '600' : '400'} ${size}px ${families.get(ctx) || studentCanvasFamily()}`; }
   function wrap(ctx, value, width, size, bold = false) {
     font(ctx, size, bold);
     const lines = [];
@@ -273,9 +273,11 @@ const StudentPDF = (() => {
   async function create(record, progress, signal) {
     if (!record || !record.nameConfirmedAt || !record.studentName || !record.completedAt) throw new Error('Name required');
     if (signal?.aborted) throw new DOMException('Canceled', 'AbortError');
+    await window.IMIStudentTypography?.loadCanvasFonts(record);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
+    families.set(ctx, studentCanvasFamily(record));
     const artwork = record.listeningScene ? await loadResultScene(record.listeningScene) : null;
     const plan = layout(record, ctx), images = [];
     for (let i = 0; i < plan.pages.length; i++) {

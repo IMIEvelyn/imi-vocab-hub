@@ -40,6 +40,21 @@ function prepareGreeting(script){
   decorate();
  }).catch(()=>{ /* Keep the system font when the custom font is unavailable. */ });
 }
+function canvasFace(record) {
+ const vocabulary=record?.vocabulary;
+ const script=vocabulary?.length
+  ? IMIChineseFont.detect(vocabulary.map(word=>({word:word.text})))
+  : 'traditional';
+ return script==='simplified'?'IMIStudentSimplified':'IMIStudentTraditional';
+}
+function canvasFamily(record) {
+ return canvasFace(record)+', "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+}
+async function loadCanvasFonts(record) {
+ if(!document.fonts?.load)return;
+ const faces=new Set([canvasFace(record),'IMIStudentTraditional']);
+ await Promise.allSettled([...faces].map(face=>document.fonts.load('400 32px '+face,face==='IMIStudentSimplified'?'汉字':'漢字')));
+}
 const originalInit=initGame;
 initGame=function(){
  const script=IMIChineseFont.detect(validWords.map(w=>({word:w.str})));
@@ -49,5 +64,5 @@ initGame=function(){
 };
 const originalMarquee=updateMarquee;
 updateMarquee=function(){originalMarquee();decorate();};
-window.IMIStudentTypography=Object.freeze({decorate,scale,prepareGreeting});
+window.IMIStudentTypography=Object.freeze({decorate,scale,prepareGreeting,canvasFamily,loadCanvasFonts});
 })();
