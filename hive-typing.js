@@ -35,7 +35,7 @@
     if (activity === 'pairing' || activity === 'typing') {
       const thumbnail = node('img');
       thumbnail.src = activity === 'pairing'
-        ? 'assets/hive-matching-icon.svg'
+        ? 'assets/hive-matching-icon.svg?v=twemoji-20261201'
         : 'assets/hive-keyboard-thumb.webp';
       thumbnail.alt = '';
       ribbon.append(thumbnail);
@@ -307,8 +307,9 @@
         const done = entries.some(record => !record.incomplete);
         const status = done ? ['✓ 已完成', 'Done'] : entries.length
           ? ['◐ 未完成', 'Incomplete'] : ['○ 尚未練習', 'Not started'];
-        const badge = bilingual(...status);
-        badge.classList.add('hive-lobby-status');
+        const badge = node('span','hive-lobby-status');
+        const statusLine = bilingual(...status);
+        badge.append(statusLine);
         if (done) {
           badge.classList.add('is-done');
           const latest = entries.find(record => !record.incomplete);
@@ -316,7 +317,7 @@
           if (Number.isFinite(seconds) && seconds >= 0) {
             const duration = node('span', '', (seconds >= 60 ? Math.floor(seconds / 60) + ' 分鐘 ' : '') + seconds % 60 + ' 秒');
             duration.className = 'hive-lobby-duration';
-            badge.prepend(duration);
+            statusLine.firstElementChild.prepend(duration, document.createTextNode('　'));
           }
         }
         card.querySelector('.hive-activity-arrow').replaceWith(badge);
@@ -326,7 +327,19 @@
       const header = notebookHeading(data);
       header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
       const studentName = LearningRecord.studentName();
-      if (studentName) header.append(node('p', '', '👤 ' + studentName));
+      header.querySelector('p')?.remove();
+      const teacher = String(data.tName || '').trim();
+      const date = String(data.dStr || '').trim();
+      const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/^(\d+)-(\d+)-(\d+)$/, (_,y,m,d) => y+' 年 '+Number(m)+' 月 '+Number(d)+' 日') : date;
+      const teacherLine = node('p', 'hive-lobby-teacher');
+      if (teacher) teacherLine.append(node('span','hive-lobby-teacher-name',teacher));
+      if (teacher && dateLabel) teacherLine.append(node('span','', ' · '));
+      if (dateLabel) teacherLine.append(node('span','',dateLabel));
+      if (teacherLine.childNodes.length) header.append(teacherLine);
+      const className = String(data.cName || '').trim();
+      const identity = [className, studentName].filter(Boolean);
+      const unique = [...new Map(identity.map(value => [value.trim().normalize(),value])).values()];
+      if (unique.length) header.append(node('p','hive-lobby-identity',unique.join('　·　')));
       chooser.append(header, trail);
       appendHistory(chooser, records, data);
       chooser.append(notebookArtwork());
