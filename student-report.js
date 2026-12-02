@@ -4,6 +4,7 @@
 
   const WIDTH = 1080;
   const CARD_HEIGHT = 254;
+  const EMPTY_CARD_HEIGHT = 60;
   const CARD_GAP = 14;
   const RECENT_ATTEMPTS = 3;
   const INK = '#39483a';
@@ -120,7 +121,8 @@
       attempts: input.records.filter(record => record.metadata.activityName === activity.label)
         .slice(0, RECENT_ATTEMPTS).reverse()
     }));
-    const footerY = cardY + cards.length * (CARD_HEIGHT + CARD_GAP);
+    const cardHeight = card => card.attempts.length ? CARD_HEIGHT : EMPTY_CARD_HEIGHT;
+    const footerY = cards.reduce((y, card) => y + cardHeight(card) + CARD_GAP, cardY);
     const height = footerY + 138;
     canvas.width = WIDTH;
     canvas.height = height;
@@ -198,11 +200,12 @@
 
     function showActivity(card, y) {
       const [tint, edge] = activityStyle[card.key];
-      rect(60, y + 4, 968, CARD_HEIGHT, 22, '#ddccab');
-      rect(56, y, 968, CARD_HEIGHT, 22, PAPER, edge);
+      const height = cardHeight(card);
+      rect(60, y + 4, 968, height, 22, '#ddccab');
+      rect(56, y, 968, height, 22, PAPER, edge);
       rect(63, y + 7, 954, 46, 16, tint);
       ctx.setLineDash([7, 6]);
-      rect(64, y + 8, 952, CARD_HEIGHT - 16, 16, null, edge);
+      rect(64, y + 8, 952, height - 16, 16, null, edge);
       ctx.setLineDash([]);
       ctx.fillStyle = edge;
       ctx.beginPath();
@@ -231,13 +234,12 @@
         ctx.stroke();
       }
       text(card.label, 154, y + 30, han(33));
-      text('練習次數:' + card.count + '次', 998, y + 31, han(26), MUTED, 'right');
-      line(77, y + 60, 1003, y + 60, '#d6cdb8');
-
       if (!card.attempts.length) {
-        text('尚未練習', 540, y + 142, han(35), MUTED, 'center');
+        text('尚未練習 · 0 次', 998, y + 31, han(26), MUTED, 'right');
         return;
       }
+      text('練習次數:' + card.count + '次', 998, y + 31, han(26), MUTED, 'right');
+      line(77, y + 60, 1003, y + 60, '#d6cdb8');
       const xs = card.attempts.length === 1 ? [659] : card.attempts.length === 2 ? [460, 805] : [437, 664, 891];
       const top = y + 78, bottom = y + 150;
       text('星星得分率', 78, y + 85, bold(26));
@@ -285,7 +287,11 @@
       }
     }
 
-    cards.forEach((card, i) => showActivity(card, cardY + i * (CARD_HEIGHT + CARD_GAP)));
+    let activityY = cardY;
+    for (const card of cards) {
+      showActivity(card, activityY);
+      activityY += cardHeight(card) + CARD_GAP;
+    }
     dot(67, footerY + 13, true, 7);
     text('已完成', 86, footerY + 13, regular(21), MUTED);
     dot(201, footerY + 13, false, 7);
@@ -305,7 +311,7 @@
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', [
       '練習活動總紀錄', input.title, input.identity, review.label + input.reviewWords.join('、'),
-      ...cards.map(card => [card.label + '，練習次數:' + card.count + '次',
+      ...cards.map(card => [card.label + '，練習次數:' + card.count + '次' + (card.count ? '' : '，尚未練習'),
         ...card.attempts.map(record => '第 ' + record.attempt + ' 次，' +
           (record.incomplete ? '未完成' : '已完成') + '，詞彙 ' + record.completedWords + '/' + record.totalWords +
           '，星星 ' + record.stars + '/' + record.totalWords + '，' + formatTime(record))].join('。'))
@@ -333,15 +339,9 @@
     const preview = element('div', 'imi-report-preview');
     preview.style.setProperty('--imi-report-ratio', canvas.width / canvas.height);
     preview.append(canvas);
-    const toolbar = element('div', 'imi-report-toolbar');
-    const close = element('button', 'hive-control imi-report-close', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', '關閉 · Close');
-    close.autofocus = true;
-    close.onclick = () => dialog.close();
-    toolbar.append(close);
-
     const actions = element('div', 'imi-report-actions');
+    const close = control('返回', 'Back', 'imi-report-back');
+    close.onclick = () => dialog.close();
     const save = control('下載圖片', 'Download Image', 'imi-report-download');
     const share = control('分享圖片', 'Share Image', 'imi-report-share');
     const status = element('p');
@@ -362,6 +362,10 @@
       if (file) download(file);
       else showStatus('請直接截圖 · Take a screenshot');
     };
+    function unavailableShare() {
+      showStatus(mobileExportControls.matches
+        ? '請直接截圖 · Take a screenshot' : '請先下載圖片 · Download the image first');
+    }
     share.onclick = async () => {
       status.hidden = true;
       if (!file) {
@@ -371,19 +375,19 @@
       const payload = {files: [file]};
       try {
         if (typeof navigator.share !== 'function' || !navigator.canShare?.(payload)) {
-          showStatus('請先下載圖片 · Download the image first');
+          unavailableShare();
           return;
         }
         share.disabled = true;
         await navigator.share(payload);
       } catch (error) {
-        if (error.name !== 'AbortError') showStatus('請先下載圖片 · Download the image first');
+        if (error.name !== 'AbortError') unavailableShare();
       } finally {
         share.disabled = false;
       }
     };
-    actions.append(save, share, status);
-    dialog.append(toolbar, preview, actions);
+    actions.append(close, save, share, status);
+    dialog.append(preview, actions);
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {once: true});
     dialog.showModal();

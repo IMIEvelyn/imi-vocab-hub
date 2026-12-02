@@ -1003,39 +1003,27 @@ body.imi-hive-pairing {
   overflow: hidden;
 }
 .imi-report-dialog[open] {
-  --imi-report-controls-height: calc(112px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  --imi-report-controls-height: calc(76px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   display: grid;
-  grid-template-rows: auto auto auto;
-  align-content: center;
+  grid-template-rows: auto auto;
+  align-content: start;
   gap: 6px;
 }
 .imi-report-dialog:has([role="status"]:not([hidden])) {
-  --imi-report-controls-height: calc(154px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
-}
-.imi-report-toolbar {
-  width: min(100%, 620px);
-  justify-self: center;
-  display: flex;
-  justify-content: flex-end;
+  --imi-report-controls-height: calc(110px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
 }
 .imi-report-preview { display: grid; place-items: center; min-width: 0; min-height: 0; }
 .imi-report-preview canvas {
   display: block;
-  width: min(100%, 620px, calc((100vh - var(--imi-report-controls-height, 112px)) * var(--imi-report-ratio)));
-  width: min(100%, 620px, calc((100dvh - var(--imi-report-controls-height, 112px)) * var(--imi-report-ratio)));
+  width: min(100%, 620px, calc((100vh - var(--imi-report-controls-height, 76px)) * var(--imi-report-ratio)));
+  width: min(100%, 620px, calc((100dvh - var(--imi-report-controls-height, 76px)) * var(--imi-report-ratio)));
   height: auto;
 }
 .imi-report-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .imi-report-dialog .hive-control { padding: 4px 10px; font-size: .86rem; }
-.imi-report-dialog .imi-report-close {
-  box-sizing: border-box;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  background: #fffaf0;
-  color: #493d2e;
-  border-color: #ddcda9;
-  font-size: 24px;
+@media (hover: none) and (pointer: coarse) {
+  .imi-report-dialog .imi-report-download,
+  .result-actions :is(#downloadPdfBtn, #downloadImageBtn) { display: none; }
+  .imi-report-actions .hive-control { flex: 0 1 9rem; }
 }
 .imi-report-dialog [role="status"] { width: 100%; margin: 0; text-align: center; font-size: .8rem; }

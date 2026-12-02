@@ -392,7 +392,7 @@
       report.disabled = true;
       reportStatus.hidden = true;
       try {
-        await loadImiScript('student-report.js?v=2');
+        await loadImiScript('student-report.js?v=3');
         await window.IMIPracticeReport.open({
           title: data.mName || 'IMI 華語練習',
           identity: identityText,

@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-display-2">
-<link rel="stylesheet" href="hive-typing.css?v=29">
+<link rel="stylesheet" href="hive-typing.css?v=30">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
@@ -2438,6 +2438,7 @@ function drawResultScene(ctx, image, x, y, width, height) {
   const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
   ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
 }
+const mobileExportControls = window.matchMedia?.('(hover: none) and (pointer: coarse)') ?? {matches:false};
 const LearningRecord = (() => {
   const NAME_KEY = 'imi.vocab.studentName.v2.';
   let studentName = '';
@@ -2759,7 +2760,15 @@ const LearningRecord = (() => {
     if (result.style.display === 'none' || result.inert) return;
     if (!historyOpener) {
       const reminder = document.getElementById('closeTypingReminder');
-      if (!reminder.open) reminder.showModal();
+      if (!reminder.open) {
+        const mobile = mobileExportControls.matches;
+        document.getElementById('closeTypingTitle').textContent = mobile ? '要關閉成果頁嗎？' : '下載結果了嗎？';
+        document.getElementById('closeTypingEnglish').textContent = mobile ? 'Close your results?' : 'Have you downloaded your results?';
+        const [zh, en] = document.getElementById('returnToTypingResult').children;
+        zh.textContent = mobile ? '返回成果' : '返回下載';
+        en.textContent = mobile ? 'Back to results' : 'Go back to download';
+        reminder.showModal();
+      }
     } else {
       closeResult();
     }
@@ -2909,7 +2918,14 @@ const StudentExports = (() => {
       for(const id of actionIds[kind]){
         const el=$(id),pending=states[kind]==='loading';
         el.innerHTML=originalLabels.get(id);
-        if(pending){el.querySelector('svg')?.remove();el.insertAdjacentHTML('afterbegin',spinner);}
+        if (pending) {
+          el.querySelector('svg')?.remove();
+          el.insertAdjacentHTML('afterbegin', spinner);
+          if (mobileExportControls.matches && id.startsWith('share')) {
+            el.querySelector('.zh').textContent = kind === 'image' ? '圖片準備中' : 'PDF 準備中';
+            el.querySelector('.en').textContent = kind === 'image' ? 'Preparing image' : 'Preparing PDF';
+          }
+        }
         // Picture Save may queue an automatic preview while the image is being prepared.
         el.disabled=(pending&&(kind==='pdf'||id==='shareImageBtn'))||(sharing&&id.startsWith('share'));
         el.setAttribute('aria-busy',String(pending));
@@ -2935,7 +2951,7 @@ const StudentExports = (() => {
     const job={key:recordKey,controller,promise:null};jobs.set(kind,job);states[kind]='loading';renderButtons();
     job.promise=(async()=>{
       try{
-        if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
+        if(kind==='image'&&!mobileExportControls.matches)while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
         if(kind==='pdf')await loadImiScript('student-pdf.js?v=pdf-fonts-2');
         if(controller.signal.aborted||token!==generation)return null;
@@ -2981,24 +2997,37 @@ const StudentExports = (() => {
     $('pdfReadyLink').click();message('');
   }
   function showPDFFallback(){if(current('pdf'))$('pdfFallback').hidden=false;message('Save first 先儲存');}
+  function shareUnavailable(kind, item, error) {
+    if (mobileExportControls.matches) {
+      message(kind === 'image' ? '請直接截圖 · Take a screenshot' : '無法分享 PDF · PDF sharing unavailable');
+    } else if (kind === 'pdf') {
+      showPDFFallback();
+    } else {
+      openPreview(item);
+      message(error ? 'Save first 先儲存' : 'Hold to save 長按儲存');
+    }
+  }
   async function share(kind){
     if(sharing)return;
     const item=current(kind);
     if(!item){if(states[kind]!=='loading')prepare(kind);return;}
     const token=generation;
-    let supported=false;
-    try{supported=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[item.file]}));}catch(_){}
-    if(!supported){if(kind==='pdf')showPDFFallback();else{openPreview(item);message('Hold to save 長按儲存');}return;}
-    sharing=true;renderButtons();
-    try{
-      // No asynchronous work before this invocation: the file already exists when the student clicks.
-      await navigator.share({files:[item.file]});
+    const payload={files:[item.file]};
+    try {
+      if (!navigator.share || !navigator.canShare?.(payload)) {
+        shareUnavailable(kind, item);
+        return;
+      }
+      sharing=true;
+      // The already-prepared file is passed during the student's tap.
+      const pendingShare=navigator.share(payload);
+      renderButtons();
+      await pendingShare;
       if(token===generation)message('');
     }catch(error){
       if(token===generation){
         if(error.name==='AbortError')message('Cancel 已取消');
-        else if(kind==='pdf')showPDFFallback();
-        else{openPreview(item);message('Save first 先儲存');}
+        else shareUnavailable(kind,item,error);
       }
     }finally{sharing=false;renderButtons();}
   }
@@ -3104,7 +3133,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=35"></script>
+<script src="hive-typing.js?v=36"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
