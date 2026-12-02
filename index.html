@@ -772,7 +772,8 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=hive-display-2">
+<link rel="stylesheet" href="teacher.css?v=student-html-1">
+<style>[data-student-en][hidden]{display:none!important}</style>
 <link rel="stylesheet" href="hive-typing.css?v=30">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
@@ -892,19 +893,19 @@ body {
   </div>
 </div>
     
-  <button id="openRoundResult" type="button" aria-controls="winModal" hidden>本輪成果 · Result</button>
+  <button id="openRoundResult" type="button" aria-controls="winModal" hidden>本輪成果<span data-student-en="Result" data-student-prefix=" · "> · Result</span></button>
   <div id="winModal" class="win-overlay" role="dialog" aria-modal="true" aria-labelledby="resultHeading" style="display: none;">
     <div class="result-shell">
-      <button id="closeRoundResult" class="imi-student-close" type="button" aria-label="關閉成果 · Close result">×</button>
+      <button id="closeRoundResult" class="imi-student-close" type="button" aria-label="關閉成果 · Close result" data-student-aria="[&quot;關閉成果&quot;, &quot;Close result&quot;, &quot; · &quot;, false]">×</button>
       <div id="achievementCard" class="win-content">
         <p id="resultMaterial" class="result-material"></p>
         <p id="resultActivity" hidden></p>
-        <p id="resultIncomplete" hidden><strong>😢 不好意思，請你再練習一次 💪</strong><small>Sorry, please try again. You can do it!</small></p>
-        <h1 id="resultHeading" aria-label="太棒了！ tài bàng le — Good job!">
+        <p id="resultIncomplete" hidden><strong>😢 不好意思，請你再練習一次 💪</strong><small data-student-en="Sorry, please try again. You can do it!">Sorry, please try again. You can do it!</small></p>
+        <h1 id="resultHeading" aria-label="太棒了！ tài bàng le — Good job!" data-student-aria="[&quot;太棒了！ tài bàng le&quot;, &quot;Good job!&quot;, &quot; — &quot;, false]">
 <span class="congrats-unit"><span>太</span><span class="congrats-zhuyin"><span>ㄊ</span><span>ㄞ</span><span class="congrats-tone">ˋ</span></span></span>
 <span class="congrats-unit"><span>棒</span><span class="congrats-zhuyin"><span>ㄅ</span><span>ㄤ</span><span class="congrats-tone">ˋ</span></span></span>
 <span class="congrats-unit"><span>了</span><span class="congrats-zhuyin"><span class="congrats-tone light">˙</span><span>ㄌ</span><span>ㄜ</span></span></span><span class="congrats-mark">！</span></h1><p class="congrats-pinyin">tài bàng le</p>
-        <p class="result-congratulations">Good job!</p>
+        <p class="result-congratulations" data-student-en="Good job!">Good job!</p>
         <img id="resultListeningScene" alt="本輪揭圖成果" hidden>
         <div id="finalStarsContainer" class="final-stars" aria-hidden="true"></div>
         <p id="finalStarText" class="final-star-text"></p>
@@ -921,19 +922,19 @@ body {
         <div id="resultNeededReview" hidden></div>
         <div id="resultActions" hidden>
           <div class="result-actions">
-            <button id="downloadPdfBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save PDF</span><span class="zh">儲存 PDF</span></span></button>
-            <button id="sharePdfBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg><span class="action-label"><span class="en">Share PDF</span><span class="zh">分享 PDF</span></span></button>
-            <button id="downloadImageBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save</span><span class="zh">圖片儲存</span></span></button>
-            <button id="shareImageBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg><span class="action-label"><span class="en">Share</span><span class="zh">圖片分享</span></span></button>
-            <a id="imageReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save</span><span class="zh">圖片儲存</span></span></a>
-            <button id="openReviewBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q6 4 0 8M19 4q10 8 0 16"/></svg><span class="action-label"><span class="en">Review</span><span class="zh">複習</span></span></button>
-            <a id="pdfReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en">Save PDF</span><span class="zh">儲存 PDF</span></span></a>
-              <button id="restartBtn" type="button" onclick="restartGame()"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 9M4 3v7h7"/></svg><span class="action-label" id="resultAgain"><span class="en">Again</span><span class="zh">再次練習</span></span><span class="action-label" id="resultTryAgain" hidden><span class="en">Try Again</span><span class="zh">✓ 再練習一次</span></span></button>
+            <button id="downloadPdfBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en" data-student-en="Save PDF">Save PDF</span><span class="zh">儲存 PDF</span></span></button>
+            <button id="sharePdfBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg><span class="action-label"><span class="en" data-student-en="Share PDF">Share PDF</span><span class="zh">分享 PDF</span></span></button>
+            <button id="downloadImageBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en" data-student-en="Save">Save</span><span class="zh">圖片儲存</span></span></button>
+            <button id="shareImageBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg><span class="action-label"><span class="en" data-student-en="Share">Share</span><span class="zh">圖片分享</span></span></button>
+            <a id="imageReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en" data-student-en="Save">Save</span><span class="zh">圖片儲存</span></span></a>
+            <button id="openReviewBtn" type="button"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q6 4 0 8M19 4q10 8 0 16"/></svg><span class="action-label"><span class="en" data-student-en="Review">Review</span><span class="zh">複習</span></span></button>
+            <a id="pdfReadyLink" hidden><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span class="action-label"><span class="en" data-student-en="Save PDF">Save PDF</span><span class="zh">儲存 PDF</span></span></a>
+              <button id="restartBtn" type="button" onclick="restartGame()"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 9M4 3v7h7"/></svg><span class="action-label" id="resultAgain"><span class="en" data-student-en="Again">Again</span><span class="zh">再次練習</span></span><span class="action-label" id="resultTryAgain" hidden><span class="en" data-student-en="Try again">Try Again</span><span class="zh">✓ 再練習一次</span></span></button>
           </div>
-          <p id="pdfStatus" role="status" aria-live="polite"></p><div id="pdfFallback" hidden><p>Save PDF → LINE ＋ File<br>先儲存，再到 LINE 附加檔案</p><div class="pdf-fallback-actions"><a id="pdfFallbackSave"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg>Save PDF 儲存</a><a id="pdfFallbackOpen" target="_blank" rel="noopener"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7"/></svg>Open PDF 開啟</a></div></div>
+          <p id="pdfStatus" role="status" aria-live="polite"></p><div id="pdfFallback" hidden><p><span data-student-en="Save PDF → LINE ＋ File">Save PDF → LINE ＋ File</span><br>先儲存，再到 LINE 附加檔案</p><div class="pdf-fallback-actions"><a id="pdfFallbackSave"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span><span data-student-en="Save PDF" data-student-suffix=" ">Save PDF </span>儲存</span></a><a id="pdfFallbackOpen" target="_blank" rel="noopener"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7"/></svg><span><span data-student-en="Open PDF" data-student-suffix=" ">Open PDF </span>開啟</span></a></div></div>
         </div>
         <details id="learningHistory" hidden>
-          <summary>My record 學習紀錄</summary>
+          <summary><span data-student-en="My record">My record</span> 學習紀錄</summary>
           <ol id="learningTimeline"></ol>
         </details>
       </div>
@@ -942,27 +943,27 @@ body {
 
 <dialog id="closeTypingReminder" aria-labelledby="closeTypingTitle" aria-describedby="closeTypingEnglish">
   <h2 id="closeTypingTitle">下載結果了嗎？</h2>
-  <p id="closeTypingEnglish" lang="en">Have you downloaded your results?</p>
-  <button id="returnToTypingResult" class="hive-control" type="button" autofocus><span>返回下載</span><span lang="en">Go back to download</span></button>
-  <button id="dismissTypingResult" class="hive-control" type="button"><span>關閉成果頁</span><span lang="en">Close results</span></button>
-  <button id="retryTypingResult" class="hive-control" type="button"><span>再練習一次</span><span lang="en">Practice again</span></button>
+  <p id="closeTypingEnglish" lang="en" data-student-en="Have you downloaded your results?">Have you downloaded your results?</p>
+  <button id="returnToTypingResult" class="hive-control" type="button" autofocus><span>返回下載</span><span lang="en" data-student-en="Go back to download">Go back to download</span></button>
+  <button id="dismissTypingResult" class="hive-control" type="button"><span>關閉成果頁</span><span lang="en" data-student-en="Close results">Close results</span></button>
+  <button id="retryTypingResult" class="hive-control" type="button"><span>再練習一次</span><span lang="en" data-student-en="Practice again">Practice again</span></button>
 </dialog>
 
-<section id="imagePreview" role="dialog" aria-modal="true" aria-labelledby="pictureTitle" hidden><div class="picture-page"><header class="picture-toolbar"><button id="pictureBack" type="button" aria-label="Back 返回成果"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg>Back 返回</button><h2 id="pictureTitle"><span>Picture</span><small>圖片</small></h2><button id="pictureShare" type="button" aria-label="Share 分享圖片"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>Share 分享</button></header><p class="picture-hint">Hold to save<br>長按儲存</p><img id="picturePreviewImage" alt="學生成果圖片 Student result" draggable="false"><div class="picture-subactions"><a id="pictureSave" class="picture-save" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:14px;background:#e0f1fa;color:#26332f;text-decoration:none;min-height:44px" download><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg>Save 儲存</a></div><p id="pictureStatus" class="picture-status" role="status" aria-live="polite"></p></div></section>
+<section id="imagePreview" role="dialog" aria-modal="true" aria-labelledby="pictureTitle" hidden><div class="picture-page"><header class="picture-toolbar"><button id="pictureBack" type="button" aria-label="Back 返回成果" data-student-aria="[&quot;返回成果&quot;, &quot;Back&quot;, &quot; &quot;, true]"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg><span><span data-student-en="Back" data-student-suffix=" ">Back </span>返回</span></button><h2 id="pictureTitle"><span data-student-en="Picture">Picture</span><small>圖片</small></h2><button id="pictureShare" type="button" aria-label="Share 分享圖片" data-student-aria="[&quot;分享圖片&quot;, &quot;Share&quot;, &quot; &quot;, true]"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg><span><span data-student-en="Share" data-student-suffix=" ">Share </span>分享</span></button></header><p class="picture-hint"><span data-student-en="Hold to save">Hold to save</span><br>長按儲存</p><img id="picturePreviewImage" alt="學生成果圖片 Student result" draggable="false"><div class="picture-subactions"><a id="pictureSave" class="picture-save" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:14px;background:#e0f1fa;color:#26332f;text-decoration:none;min-height:44px" download><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-8h10v8"/></svg><span><span data-student-en="Save" data-student-suffix=" ">Save </span>儲存</span></a></div><p id="pictureStatus" class="picture-status" role="status" aria-live="polite"></p></div></section>
 <section id="reviewOverlay" role="dialog" aria-modal="true" aria-labelledby="reviewTitle" hidden>
   <div class="review-page">
-    <header class="review-heading"><h2 id="reviewTitle"></h2><button id="reviewReturn" class="review-return" type="button" aria-label="Back 返回成果"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg><span>Back</span></button></header>
+    <header class="review-heading"><h2 id="reviewTitle"></h2><button id="reviewReturn" class="review-return" type="button" aria-label="Back 返回成果" data-student-aria="[&quot;返回成果&quot;, &quot;Back&quot;, &quot; &quot;, true]"><svg class="imi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg><span data-student-en="Back">Back</span></button></header>
     <div id="reviewControls" class="scaffold-controls" aria-label="顯示設定">
       <button id="reviewTrans" class="toggle-btn" type="button" aria-pressed="true"></button>
-      <button id="reviewPy" class="toggle-btn" type="button" aria-pressed="true">👁️ 拼音 Pinyin</button>
+      <button id="reviewPy" class="toggle-btn" type="button" aria-pressed="true">👁️ 拼音 <span data-student-en="Pinyin">Pinyin</span></button>
       <button id="reviewZy" class="toggle-btn" type="button" aria-pressed="true">👁️ 注音ㄅㄆㄇ</button>
     </div>
     <main class="review-main"><article id="reviewCard" aria-label="詞彙學習卡">
       <div id="reviewWord"></div><p id="reviewPinyin"></p><p id="reviewForeign"></p>
-      <button id="reviewSpeak" type="button" aria-label="聽發音 Listen"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19h8l11-9v28l-11-9H8z" fill="currentColor"/><path d="M33 16q10 8 0 16M37 10q17 14 0 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <button id="reviewSpeak" type="button" aria-label="聽發音 Listen" data-student-aria="[&quot;聽發音&quot;, &quot;Listen&quot;, &quot; &quot;, false]"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19h8l11-9v28l-11-9H8z" fill="currentColor"/><path d="M33 16q10 8 0 16M37 10q17 14 0 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
       <p id="reviewError" role="status" hidden></p><span id="reviewAudioStatus" class="review-sr" role="status"></span>
     </article></main>
-    <nav class="review-navigation" aria-label="切換詞彙"><button id="reviewPrev" type="button" aria-label="上一個詞彙 Previous">‹</button><span id="reviewProgress" aria-live="polite"></span><button id="reviewNext" type="button" aria-label="下一個詞彙 Next">›</button></nav>
+    <nav class="review-navigation" aria-label="切換詞彙"><button id="reviewPrev" type="button" aria-label="上一個詞彙 Previous" data-student-aria="[&quot;上一個詞彙&quot;, &quot;Previous&quot;, &quot; &quot;, false]">‹</button><span id="reviewProgress" aria-live="polite"></span><button id="reviewNext" type="button" aria-label="下一個詞彙 Next" data-student-aria="[&quot;下一個詞彙&quot;, &quot;Next&quot;, &quot; &quot;, false]">›</button></nav>
     <footer class="review-signature">Made by IMI Teacher Evelyn</footer>
   </div>
 </section>
@@ -988,7 +989,7 @@ body {
     <div class="hive-header-controls" id="pairingControls">
       <button class="hive-control" id="btnTrans" onclick="toggleTranslation()">👁️ 外語</button>
       <div class="hive-annotation-controls">
-        <button class="hive-control" id="btnPy" onclick="togglePinyin()">👁️ 拼音 Pinyin</button>
+        <button class="hive-control" id="btnPy" onclick="togglePinyin()">👁️ 拼音 <span data-student-en="Pinyin">Pinyin</span></button>
         <button class="hive-control" id="btnZy" onclick="toggleZhuyin()">👁️ 注音ㄅㄆㄇ</button>
       </div>
     </div>
@@ -1007,6 +1008,7 @@ body {
 
   </div><!-- gameViewport -->
 
+<script src="student-language.js?v=1"></script>
 <script id="imiEmbeddedPako">
 /*
 (The MIT License)
@@ -1057,6 +1059,9 @@ THE SOFTWARE.
 
 </script>
 <script>
+const guideCopy = (zh, en, separator, reverse) => window.IMIStudentLanguage.pair(zh, en, separator, reverse);
+const translate = english => window.IMIStudentLanguage.get(english);
+window.IMIStudentLanguage.localize(document);
 // Versioned, self-contained lesson links. No account, upload or shortening service.
 const StudentLinks = (() => {
   const MAX_BYTES = 8 * 1024 * 1024, MAX_TOKEN = 2 * 1024 * 1024;
@@ -1115,7 +1120,7 @@ const StudentLinks = (() => {
     return '';
   }
   function notice(message,error=false){const el=document.getElementById('linkNotice');el.textContent=message;el.hidden=!message;el.classList.toggle('link-error',error);}
-  function init(){const reason=locationProblem();const warning=document.getElementById('linkEnvironmentWarning');warning.hidden=!reason;warning.textContent=reason;const button=document.getElementById('generateStudentLinkBtn');button.disabled=!!reason;button.title=reason;}
+  function init(){const reason=locationProblem();const warning=document.getElementById('linkEnvironmentWarning');warning.hidden=!reason;warning.textContent=reason;const button=document.getElementById('tuPublishLinks')||document.getElementById('generateStudentLinkBtn');button.disabled=!!reason;button.title=reason;}
   function guard(){const reason=locationProblem();if(!reason)return true;document.getElementById('generatedUrl').value='';document.getElementById('linkResult').style.display='none';notice(reason,true);init();return false;}
   return Object.freeze({encode,decode,locationProblem,notice,guard,init});
 })();
@@ -1391,13 +1396,13 @@ function generateLink() {
         <div id="startOverlay" class="start-overlay" style="display: none;">
           <div class="start-card">
             <div id="startGreeting" class="start-greeting" role="group" aria-label="招呼語">
-              <button type="button" class="imi-student-close greeting-close" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting">×</button>
+              <button type="button" class="imi-student-close greeting-close" id="closeStartGreeting" aria-label="關閉招呼語 · Close greeting" data-student-aria="[&quot;關閉招呼語&quot;, &quot;Close greeting&quot;, &quot; · &quot;, false]">×</button>
               <div class="greeting-body">
                 <div class="greeting-copy">
-                  <div class="greeting-en">Are you ready?</div>
+                  <div class="greeting-en" data-student-en="Are you ready?">Are you ready?</div>
                   <div class="greeting-zh-container" id="greetingZhContainer">
                     <div class="greeting-salutation">
-                      <button type="button" class="hive-control" id="playStartGreeting" aria-label="播放招呼語 · Play greeting">🔊</button>
+                      <button type="button" class="hive-control" id="playStartGreeting" aria-label="播放招呼語 · Play greeting" data-student-aria="[&quot;播放招呼語&quot;, &quot;Play greeting&quot;, &quot; · &quot;, false]">🔊</button>
                       <div class="greeting-line" id="greetingTime"></div>
                     </div>
                     <div class="greeting-line" id="greetingReady"></div>
@@ -1419,6 +1424,7 @@ function generateLink() {
     const countdownDiv = document.getElementById('startCountdown');
     const filmCircle = document.getElementById('filmCircle');
     const countNum = document.getElementById('countdownNumber');
+    window.IMIStudentLanguage.localize(wrapper);
     const speaker = document.getElementById('playStartGreeting');
     const close = document.getElementById('closeStartGreeting');
     const hour = new Date().getHours();
@@ -1753,7 +1759,7 @@ function generateLink() {
   let annotationAvailable = { py: true, zy: true };
   function syncAnnotationVisibility() {
     for (const [kind, visible, id, label] of [
-      ['py', pinyinVisible, 'btnPy', '拼音 Pinyin'],
+      ['py', pinyinVisible, 'btnPy', guideCopy('拼音', 'Pinyin', ' ')],
       ['zy', zhuyinVisible, 'btnZy', '注音ㄅㄆㄇ']
     ]) {
       const allowed = !studentTestMode && annotationAvailable[kind];
@@ -2117,7 +2123,7 @@ function toggleTranslation() {
   }
   
   function failSelection() { 
-    showToast("請你再找找看。\nTry again please.", true, 1200); 
+    showToast(guideCopy("請你再找找看。", "Try again please.", "\n"), true, 1200);
     document.querySelectorAll('.hint-glow').forEach(el => el.classList.remove('hint-glow'));
     hintUsedThisTurn = false; // 配對失敗也解鎖，讓學生有機會靠自己拿星
     setTimeout(() => { 
@@ -2176,7 +2182,7 @@ function toggleTranslation() {
       hideRescueUI(); 
       hintUsedThisTurn = false; 
       
-      showToast("無法配對牌卡，為您重新洗牌！\nAuto Shuffling...", false, 1500); 
+      showToast(guideCopy("無法配對牌卡，為您重新洗牌！", "Auto Shuffling...", "\n"), false, 1500);
       
       SLOTS.forEach(s => { 
         if (s.el) { 
@@ -2241,7 +2247,7 @@ function toggleTranslation() {
       starContainer.appendChild(starEl);
     }
     
-  document.getElementById('finalStarText').innerText = `Stars 星星：${stars}`;
+  document.getElementById('finalStarText').innerText = guideCopy('星星', 'Stars', ' ', true) + '：' + stars;
 
    // 💐 終極版：滿分專屬尊榮花束 (精準對齊時機與巨大化)
     if (!incomplete && Number(stars) === Number(validWords.length) && Number(validWords.length) > 0) {
@@ -2364,8 +2370,8 @@ function usesTypingResults(activity) {
 }
 function studentActivityLabel(record) {
   const activity = record.metadata.activityName;
-  if (activity === '聽音辨字') return '聽音辨字 · Listen and Type';
-  if (activity === '打字練習') return '打字練習 · Typing Practice';
+  if (activity === '聽音辨字') return guideCopy('聽音辨字', 'Listen and Type', ' · ');
+  if (activity === '打字練習') return guideCopy('打字練習', 'Typing Practice', ' · ');
   return activity || '詞序配對';
 }
 function studentCanvasFamily(record) {
@@ -2495,7 +2501,7 @@ const LearningRecord = (() => {
       if (index >= record.stars) star.style.opacity = '.35';
       starContainer.append(star);
     }
-    document.getElementById('finalStarText').textContent = `Stars 星星：${record.stars}`;
+    document.getElementById('finalStarText').textContent = guideCopy('星星', 'Stars', ' ', true) + '：' + record.stars;
     document.getElementById('restartBtn').hidden = true;
     opener.closest('main').inert = true;
     renderInfo();
@@ -2694,7 +2700,7 @@ const LearningRecord = (() => {
     const resultScore = document.getElementById('resultScore');
     resultScore.hidden = !score;
     resultScore.textContent = score || '';
-    document.getElementById('resultCount').textContent = count || `Done 完成 ${result.completedWords} / ${result.totalWords}`;
+    document.getElementById('resultCount').textContent = count || guideCopy('完成', 'Done', ' ', true) + ` ${result.completedWords} / ${result.totalWords}`;
     document.getElementById('resultIncomplete').hidden = !result.incomplete;
     document.getElementById('winModal').setAttribute('aria-labelledby', result.incomplete ? 'resultIncomplete' : 'resultHeading');
     document.getElementById('resultAgain').hidden = !!result.incomplete;
@@ -2709,9 +2715,9 @@ const LearningRecord = (() => {
       time.dateTime = event.at;
       time.textContent = formatTime(event.at, result.timeZone);
       const text = document.createElement('span');
-      if (event.type === 'started') text.textContent = 'Start 開始練習';
+      if (event.type === 'started') text.textContent = guideCopy('開始練習', 'Start', ' ', true);
       else if (event.type === 'word_completed') text.textContent = `${event.word} · ${event.completedWords} / ${result.totalWords}`;
-      else text.textContent = `${result.incomplete ? '本輪結束' : 'Done 完成練習'} · ${result.stars} ★`;
+      else text.textContent = `${result.incomplete ? '本輪結束' : guideCopy('完成練習', 'Done', ' ', true)} · ${result.stars} ★`;
       li.append(time, text);
       list.append(li);
     });
@@ -2763,10 +2769,10 @@ const LearningRecord = (() => {
       if (!reminder.open) {
         const mobile = mobileExportControls.matches;
         document.getElementById('closeTypingTitle').textContent = mobile ? '要關閉成果頁嗎？' : '下載結果了嗎？';
-        document.getElementById('closeTypingEnglish').textContent = mobile ? 'Close your results?' : 'Have you downloaded your results?';
+        document.getElementById('closeTypingEnglish').textContent = translate(mobile ? 'Close your results?' : 'Have you downloaded your results?');
         const [zh, en] = document.getElementById('returnToTypingResult').children;
         zh.textContent = mobile ? '返回成果' : '返回下載';
-        en.textContent = mobile ? 'Back to results' : 'Go back to download';
+        en.textContent = translate(mobile ? 'Back to results' : 'Go back to download');
         reminder.showModal();
       }
     } else {
@@ -2923,13 +2929,15 @@ const StudentExports = (() => {
           el.insertAdjacentHTML('afterbegin', spinner);
           if (mobileExportControls.matches && id.startsWith('share')) {
             el.querySelector('.zh').textContent = kind === 'image' ? '圖片準備中' : 'PDF 準備中';
-            el.querySelector('.en').textContent = kind === 'image' ? 'Preparing image' : 'Preparing PDF';
+            const foreign = el.querySelector('.en');
+            foreign.textContent = translate(kind === 'image' ? 'Preparing image' : 'Preparing PDF');
+            foreign.hidden = !foreign.textContent;
           }
         }
         // Picture Save may queue an automatic preview while the image is being prepared.
         el.disabled=(pending&&(kind==='pdf'||id==='shareImageBtn'))||(sharing&&id.startsWith('share'));
         el.setAttribute('aria-busy',String(pending));
-        el.setAttribute('aria-label',(pending?'Wait 準備中 · ':'')+el.textContent.replace(/\s+/g,' ').trim());
+        el.setAttribute('aria-label',(pending?guideCopy('準備中', 'Wait', ' ', true)+' · ':'')+el.textContent.replace(/\s+/g,' ').trim());
       }
     }
     $('pictureShare').disabled=sharing||!current('image');
@@ -2976,7 +2984,7 @@ const StudentExports = (() => {
         if(kind==='image'&&wantPreview){wantPreview=false;openPreview(item);}
         return item;
       }catch(error){
-        if(token===generation&&!controller.signal.aborted){states[kind]='error';message('Try again 請重試');console.error('Export failed',error);}
+        if(token===generation&&!controller.signal.aborted){states[kind]='error';message(guideCopy('請重試', 'Try again', ' ', true));console.error('Export failed',error);}
         return null;
       }finally{if(jobs.get(kind)===job)jobs.delete(kind);if(token===generation)renderButtons();}
     })();
@@ -2996,15 +3004,15 @@ const StudentExports = (() => {
     if(!item||token!==generation)return;
     $('pdfReadyLink').click();message('');
   }
-  function showPDFFallback(){if(current('pdf'))$('pdfFallback').hidden=false;message('Save first 先儲存');}
+  function showPDFFallback(){if(current('pdf'))$('pdfFallback').hidden=false;message(guideCopy('先儲存', 'Save first', ' ', true));}
   function shareUnavailable(kind, item, error) {
     if (mobileExportControls.matches) {
-      message(kind === 'image' ? '請直接截圖 · Take a screenshot' : '無法分享 PDF · PDF sharing unavailable');
+      message(kind === 'image' ? guideCopy('請直接截圖', 'Take a screenshot', ' · ') : guideCopy('無法分享 PDF', 'PDF sharing unavailable', ' · '));
     } else if (kind === 'pdf') {
       showPDFFallback();
     } else {
       openPreview(item);
-      message(error ? 'Save first 先儲存' : 'Hold to save 長按儲存');
+      message(error ? guideCopy('先儲存', 'Save first', ' ', true) : guideCopy('長按儲存', 'Hold to save', ' ', true));
     }
   }
   async function share(kind){
@@ -3026,7 +3034,7 @@ const StudentExports = (() => {
       if(token===generation)message('');
     }catch(error){
       if(token===generation){
-        if(error.name==='AbortError')message('Cancel 已取消');
+        if(error.name==='AbortError')message(guideCopy('已取消', 'Cancel', ' ', true));
         else shareUnavailable(kind,item,error);
       }
     }finally{sharing=false;renderButtons();}
@@ -3035,7 +3043,7 @@ const StudentExports = (() => {
     if(!item||item!==current('image'))return;
     if($('imagePreview').hidden){previewScroll=document.body.style.overflow;previewFocus=document.activeElement;}
     $('picturePreviewImage').src=item.url;$('pictureSave').href=item.url;$('pictureSave').download=item.filename;
-    $('picturePreviewImage').alt='Picture 圖片 · '+LearningRecord.getConfirmedResult().studentName;
+    $('picturePreviewImage').alt=guideCopy('圖片', 'Picture', ' ', true)+' · '+LearningRecord.getConfirmedResult().studentName;
     $('pictureStatus').textContent='';$('winModal').inert=true;document.body.style.overflow='hidden';
     $('imagePreview').hidden=false;$('imagePreview').scrollTop=0;renderButtons();$('pictureBack').focus({preventScroll:true});
   }
@@ -3077,7 +3085,7 @@ const StudentReview = (() => {
   const annotations=tile=>{const raw=Array.isArray(tile.zy)?tile.zy.join(''):String(tile.zy||'');let tone=String(tile.tone||'')||(raw.match(/[ˊˇˋ˙]/)||[''])[0];tone=({'1':'','2':'ˊ','3':'ˇ','4':'ˋ','5':'˙'})[tone]??tone;return{symbols:Array.from(raw.replace(/[ˊˇˋ˙]/g,'')),tone}};
   function stop(){serial++;clearTimeout(guard);if('speechSynthesis'in window)speechSynthesis.cancel();utterance=null;$('reviewSpeak').classList.remove('playing');$('reviewAudioStatus').textContent='';}
   function sync(){
-    const settings=[['foreign','reviewTrans',transVisible,record.metadata.language||'外語','hide-review-foreign'],['py','reviewPy',pinyinVisible,'拼音 Pinyin','hide-review-py'],['zy','reviewZy',zhuyinVisible,'注音ㄅㄆㄇ','hide-review-zy']];
+    const settings=[['foreign','reviewTrans',transVisible,record.metadata.language||'外語','hide-review-foreign'],['py','reviewPy',pinyinVisible,guideCopy('拼音', 'Pinyin', ' '),'hide-review-py'],['zy','reviewZy',zhuyinVisible,'注音ㄅㄆㄇ','hide-review-zy']];
     settings.forEach(([kind,id,on,label,klass])=>{const el=$(id);el.hidden=!has[kind];el.textContent=(on?'👁️ ':'🙈 ')+label;el.classList.toggle('off',!on);el.setAttribute('aria-pressed',String(on));card.classList.toggle(klass,!on || !has[kind]);});
   }
   function render(){
@@ -3100,7 +3108,7 @@ const StudentReview = (() => {
     const token=serial;
     if(!('speechSynthesis'in window)){showError();return;}
     const done=()=>{if(token!==serial)return;clearTimeout(guard);$('reviewSpeak').classList.remove('playing');$('reviewAudioStatus').textContent='播放結束';};
-    function showError(){if(token!==undefined&&token!==serial)return;clearTimeout(guard);$('reviewSpeak').classList.remove('playing');$('reviewError').textContent='無法播放，請再試一次。Try again.';$('reviewError').hidden=false;}
+    function showError(){if(token!==undefined&&token!==serial)return;clearTimeout(guard);$('reviewSpeak').classList.remove('playing');$('reviewError').textContent=guideCopy('無法播放，請再試一次。', 'Try again', '') + (translate('Try again') ? '.' : '');$('reviewError').hidden=false;}
     const word=record.vocabulary[index];
     utterance=playAudio(word.speechPlan||word.ttsText||word.text,{start(){if(token!==serial)return;clearTimeout(guard);$('reviewSpeak').classList.add('playing');$('reviewAudioStatus').textContent='正在播放';},end:done,error:showError});
     guard=setTimeout(()=>{if(token===serial&&!speechSynthesis.speaking)showError();},6000);
@@ -3131,10 +3139,10 @@ window.IMIStudentReview=StudentReview;
 </script>
 <script src="vocab-data.js?v=1.5.7"></script>
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
-<script src="hive-typing-keyboard.js?v=7"></script>
+<script src="hive-typing-keyboard.js?v=8"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=37"></script>
-<script src="hive-listening.js?v=6"></script>
+<script src="hive-typing.js?v=38"></script>
+<script src="hive-listening.js?v=7"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>
 <script>
@@ -3183,7 +3191,7 @@ async function startImi(){
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=2');
-    await loadImiScript('teacher.js?v=hive-display-3');
+    await loadImiScript('teacher.js?v=student-html-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

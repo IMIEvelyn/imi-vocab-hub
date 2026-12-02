@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const copy = (zh, en, separator = ' · ') => window.IMIStudentLanguage?.pair(zh, en, separator) ?? (zh + separator + en);
   const toneMarks = ['ˉ', 'ˊ', 'ˇ', 'ˋ', '˙'];
   // Standard IMI Multimodal Zhuyin layout. The bottom row adds answer-editing controls.
   const zhuyinRows = [
@@ -118,7 +119,7 @@
       render();
     }
     const toggle = button('⌨', () => setOpen(panel.hidden), 'hive-control hive-keyboard-toggle');
-    toggle.setAttribute('aria-label', '站內鍵盤 Keyboard');
+    toggle.setAttribute('aria-label', copy('站內鍵盤', 'Keyboard', " "));
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', panel.id);
     form.insertBefore(toggle, form.querySelector('button[type="submit"]'));
@@ -158,7 +159,7 @@
       choices.append(label);
       if (!parsed) return;
       const characters = findCharacters(mode, parsed);
-      if (!characters.length) choices.append(create('span', 'hive-candidate-reading', '沒有候選字 · No matches'));
+      if (!characters.length) choices.append(create('span', 'hive-candidate-reading', copy('沒有候選字', 'No matches', ' · ')));
       for (const character of characters) {
         choices.append(button(character, event => {
           if (input.readOnly) return;
@@ -173,7 +174,7 @@
     function render() {
       panel.dataset.phonetics = mode;
       const modes = create('div', 'hive-keyboard-modes');
-      for (const [value, title] of [['pinyin', '拼音 Pinyin'], ['zhuyin', '注音 Zhuyin']]) {
+      for (const [value, title] of [['pinyin', copy('拼音', 'Pinyin', ' ')], ['zhuyin', copy('注音', 'Zhuyin', ' ')]]) {
         const control = button(title, event => {
           if (mode !== value) {
             if (findCharacters) reading = '';
@@ -193,7 +194,7 @@
           renderChoices();
         } else setValue(Array.from(input.value.trimEnd()).slice(0, -1).join(''));
       }, 'hive-control hive-key-delete');
-      remove.setAttribute('aria-label', '刪除 Delete');
+      remove.setAttribute('aria-label', copy('刪除', 'Delete', " "));
       modes.append(remove);
       panel.replaceChildren(modes);
       if (findCharacters) {
@@ -206,7 +207,7 @@
         for (const symbol of symbols) {
           const index = toneMarks.indexOf(symbol);
           const css = index >= 0 ? 'hive-key hive-key-tone' : 'hive-key';
-          const caption = mode === 'pinyin' && index === 4 ? '輕聲 Neutral tone' : symbol;
+          const caption = mode === 'pinyin' && index === 4 ? copy('輕聲', 'Neutral tone', " ") : symbol;
           const key = button(caption, () => insert(mode === 'pinyin' && index >= 0 ? String(index + 1) : symbol, index >= 0), css);
           if (index >= 0) key.setAttribute('aria-label', caption === symbol ? toneNames[index] : caption);
           row.append(key);
@@ -215,7 +216,7 @@
       }
       if (mode === 'zhuyin') {
         const spaceRow = create('div', 'hive-keyboard-row');
-        const space = button('一聲 First tone', () => insert('ˉ', true), 'hive-key hive-key-tone hive-key-space');
+        const space = button(copy('一聲', 'First tone', " "), () => insert('ˉ', true), 'hive-key hive-key-tone hive-key-space');
         spaceRow.append(space);
         panel.append(spaceRow);
       }

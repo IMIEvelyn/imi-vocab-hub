@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('index.html','utf8');
 function extract(name){const start=html.indexOf('  function '+name+'('),body=html.indexOf('{',start);let depth=1,end=body+1;for(;depth;end++){if(html[end]==='{')depth++;if(html[end]==='}')depth--;}return html.slice(start,end);}
 const classes=new Set(),els={};const cl={add:k=>classes.add(k),remove:k=>classes.delete(k),toggle(k,on){on?classes.add(k):classes.delete(k)}};
-const ctx={window:null,document:{body:{classList:cl},getElementById(id){return els[id]??=( {style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},innerText:'',setAttribute(){}});}},initGame(){}};
+const ctx={window:null,guideCopy:(zh,en,separator)=>zh+separator+en,document:{body:{classList:cl},getElementById(id){return els[id]??=( {style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},innerText:'',setAttribute(){}});}},initGame(){}};
 ctx.window=ctx;vm.createContext(ctx);vm.runInContext('let studentTestMode=false,pinyinVisible=true,zhuyinVisible=true,annotationAvailable={py:true,zy:true},tileQueue=[],validWords=[],originalVocabString="";'+['syncAnnotationVisibility','togglePinyin','toggleZhuyin','parseAndStart'].map(extract).join('\n'),ctx);
 function run(s){return vm.runInContext(s,ctx)}
 for(const [py,zy] of [['','ㄎㄜ'],['kè',''],['',''],['kè','ㄎㄜ']]){

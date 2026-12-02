@@ -1,6 +1,8 @@
 // One canvas supplies both the on-screen report and the PNG export.
 (() => {
   'use strict';
+  const copy = (zh, en, separator = ' · ') => window.IMIStudentLanguage?.pair(zh, en, separator) ?? (zh + separator + en);
+  const translate = english => window.IMIStudentLanguage?.get(english) ?? english;
 
   const WIDTH = 1080;
   const CARD_HEIGHT = 254;
@@ -55,8 +57,9 @@
     const button = element('button', 'hive-control ' + (className || ''));
     button.type = 'button';
     const label = element('span', 'hive-bilingual');
-    const translation = element('span', '', english);
-    translation.lang = 'en';
+    const translation = element('span', '', translate(english));
+    translation.lang = window.IMIStudentLanguage?.language || 'en';
+    translation.hidden = !translation.textContent;
     label.append(element('span', '', chinese), translation);
     button.append(label);
     return button;
@@ -353,7 +356,7 @@
     const [images] = await Promise.all([loadAssets(), document.fonts.load('36px ' + hanFamily)]);
     const canvas = render(input, images, hanFamily);
     const dialog = element('dialog', 'imi-report-dialog');
-    dialog.setAttribute('aria-label', '練習活動總紀錄 · Practice Report');
+    dialog.setAttribute('aria-label', copy('練習活動總紀錄', 'Practice Report', ' · '));
     const preview = element('div', 'imi-report-preview');
     preview.style.setProperty('--imi-report-ratio', canvas.width / canvas.height);
     preview.append(canvas);
@@ -378,16 +381,16 @@
     save.onclick = () => {
       status.hidden = true;
       if (file) download(file);
-      else showStatus('請直接截圖 · Take a screenshot');
+      else showStatus(copy('請直接截圖', 'Take a screenshot', ' · '));
     };
     function unavailableShare() {
       showStatus(mobileExportControls.matches
-        ? '請直接截圖 · Take a screenshot' : '請先下載圖片 · Download the image first');
+        ? copy('請直接截圖', 'Take a screenshot', ' · ') : copy('請先下載圖片', 'Download the image first', ' · '));
     }
     share.onclick = async () => {
       status.hidden = true;
       if (!file) {
-        showStatus('請直接截圖 · Take a screenshot');
+        showStatus(copy('請直接截圖', 'Take a screenshot', ' · '));
         return;
       }
       const payload = {files: [file]};

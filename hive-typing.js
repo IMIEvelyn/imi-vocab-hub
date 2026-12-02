@@ -1,5 +1,7 @@
 (() => {
   'use strict';
+  const copy = (zh, en, separator = ' · ') => window.IMIStudentLanguage?.pair(zh, en, separator) ?? (zh + separator + en);
+  const translate = english => window.IMIStudentLanguage?.get(english) ?? english;
   const byId = id => document.getElementById(id);
 
   function node(tag, className, text) {
@@ -27,8 +29,9 @@
 
   function activityLabel(label, english, activity) {
     const labelGroup = node('span', 'hive-activity-caption');
-    const translation = node('span', '', english);
-    translation.lang = 'en';
+    const translation = node('span', '', translate(english));
+    translation.lang = window.IMIStudentLanguage?.language || 'en';
+    translation.hidden = !translation.textContent;
     labelGroup.append(node('strong', '', label), translation);
 
     const ribbon = node('span', 'hive-notebook-ribbon');
@@ -146,7 +149,7 @@
   }
 
   function addActivityLink(parent) {
-    const back = activityLink('← 返回 Back', '');
+    const back = activityLink(copy('← 返回', 'Back', ' '), '');
     parent.prepend(back);
   }
 
@@ -271,7 +274,7 @@
       if (foreign && word.native) card.append(node('div','listen-review-foreign',word.native));
       const speaker = button('🔊');
       speaker.classList.add('hive-review-speaker');
-      speaker.setAttribute('aria-label', '播放 / Play ' + word.str);
+      speaker.setAttribute('aria-label', copy('播放', 'Play', ' / ') + ' ' + word.str);
       speaker.onclick = () => {
         reset();
         const token = generation;
@@ -282,7 +285,7 @@
           speaker.removeAttribute('data-playing');
           playing = null;
           if (failed) {
-            status.textContent = '請再點一次喇叭 · Tap to retry';
+            status.textContent = copy('請再點一次喇叭', 'Tap to retry', ' · ');
             status.hidden = false;
           }
         };
@@ -306,8 +309,9 @@
 
   function bilingual(zh, en) {
     const label = node('span', 'hive-bilingual');
-    const english = node('small', '', en);
-    english.lang = 'en';
+    const english = node('small', '', translate(en));
+    english.lang = window.IMIStudentLanguage?.language || 'en';
+    english.hidden = !english.textContent;
     label.append(node('span', '', zh), english);
     return label;
   }
@@ -392,7 +396,7 @@
       report.disabled = true;
       reportStatus.hidden = true;
       try {
-        await loadImiScript('student-report.js?v=4');
+        await loadImiScript('student-report.js?v=5');
         await window.IMIPracticeReport.open({
           title: data.mName || 'IMI 華語練習',
           identity: identityText,
@@ -404,7 +408,7 @@
         });
       } catch (error) {
         console.error(error);
-        reportStatus.textContent = '無法開啟總紀錄，請再試一次 · Please try again';
+        reportStatus.textContent = copy('無法開啟總紀錄，請再試一次', 'Please try again', ' · ');
         reportStatus.hidden = false;
       } finally {
         report.disabled = false;
@@ -423,7 +427,7 @@
     if (reviewing) {
       chooser.append(materialCard(data));
       addActivityLink(chooser);
-      const heading = node('h2', 'listen-review-heading', '詞彙學習卡 · Word cards');
+      const heading = node('h2', 'listen-review-heading', copy('詞彙學習卡', 'Word cards', ' · '));
       const view = makeReviewCards(IMIStudentVocabulary.read(data.vText), {
         pinyin:!studentTestMode, zhuyin:!studentTestMode, foreign:studentForeignEnabled
       });
@@ -434,7 +438,7 @@
       chooser.classList.add('hive-notebook', 'hive-progress-lobby');
       const records = LearningRecord.history();
       const trail = node('nav', 'hive-notebook-activities');
-      trail.setAttribute('aria-label', '練習活動 / Activities');
+      trail.setAttribute('aria-label', copy('練習活動', 'Activities', ' / '));
       trail.append(activityCard('詞彙學習卡','Word cards','review'));
       for (const activity of available) {
         const [label, english] = activityNames[activity];
@@ -460,7 +464,8 @@
         trail.append(card);
       }
       const header = notebookHeading(data);
-      header.querySelector('h1').append(node('small', 'hive-material-english', 'Vocabulary practice'));
+      const subtitle = translate('Vocabulary practice');
+      if (subtitle) header.querySelector('h1').append(node('small', 'hive-material-english', subtitle));
       const studentName = LearningRecord.studentName();
       const teacher = String(data.tName || '').trim();
       const dateLabel = courseDate(data.dStr || '');
@@ -732,8 +737,8 @@
     marquee.append(track);
     const form = node('form', 'hive-form');
     const input = node('input', 'hive-input');
-    input.placeholder = '打字 Typing';
-    input.setAttribute('aria-label', '打字 Typing');
+    input.placeholder = copy('打字', 'Typing', ' ');
+    input.setAttribute('aria-label', copy('打字', 'Typing', ' '));
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.required = true;
@@ -800,11 +805,11 @@
       const actions = node('div', 'hive-header-actions');
       const speed = node('label', 'hive-control hive-speed');
       const icon = node('span', 'hive-speed-icon');
-      const caption = node('span', 'hive-speed-caption', '速度 · Speed');
+      const caption = node('span', 'hive-speed-caption', copy('速度', 'Speed', ' · '));
       icon.setAttribute('aria-hidden', 'true');
       caption.setAttribute('aria-hidden', 'true');
       const select = node('select');
-      select.setAttribute('aria-label', '掉卡速度 · Drop speed');
+      select.setAttribute('aria-label', copy('掉卡速度', 'Drop speed', ' · '));
       for (const milliseconds of dropIntervals) {
         const option = node('option', '', milliseconds / 1000 + ' 秒 · ' + milliseconds / 1000 + ' s');
         option.value = String(milliseconds);
@@ -1144,7 +1149,7 @@
       if (!words.length) showMessage('請再試一次');
       else if (!resolveAnswer(words)) {
         pendingWords = words;
-        showMessage('已送出 · Sent');
+        showMessage(copy('已送出', 'Sent', ' · '));
       }
     });
 
@@ -1281,7 +1286,7 @@
 
   function showNamePage(data, available) {
     const nameGate = node('form', 'hive-name-gate hive-notebook');
-    const nameLabel = node('label', '', '名字 Name');
+    const nameLabel = node('label', '', copy('名字', 'Name', ' '));
     nameLabel.htmlFor = 'hiveStudentName';
     const name = node('input', 'hive-input');
     name.id = 'hiveStudentName';
@@ -1292,7 +1297,7 @@
     name.required = true;
     const confirm = button('✓ 確定');
     confirm.type = 'submit';
-    const nameError = node('p', '', '請輸入名字 · Enter your name');
+    const nameError = node('p', '', copy('請輸入名字', 'Enter your name', ' · '));
     nameError.id = 'hiveNameError';
     nameError.setAttribute('role', 'alert');
     nameError.hidden = true;

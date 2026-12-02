@@ -1,6 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),{JSDOM}=require(process.argv[2]||'jsdom');
 const html=fs.readFileSync('index.html','utf8'),dom=new JSDOM(html,{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
 const start=html.indexOf('function usesTypingResults('),end=html.indexOf('LearningRecord.init();',start);
+w.eval(fs.readFileSync('student-language.js','utf8'));
+w.guideCopy=w.IMIStudentLanguage.pair;
 w.eval('function playAudio(){};function hideRescueUI(){};function syncAnnotationVisibility(){};let validWords=[],stars=0;'+html.slice(start,end)+';window.recordAPI=LearningRecord;');
 const api=w.recordAPI,word={str:'眼睛',tiles:[{zh:'眼'},{zh:'睛'}]};
 for(const activityName of ['詞序配對','打字練習','聽音辨字'])for(const incomplete of [false,true]){

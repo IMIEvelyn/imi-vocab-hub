@@ -1,6 +1,6 @@
-/* IMI teacher upgrade 1.5.6. No paid APIs, no server, no student workflow changes. */
+/* IMI teacher upgrade 1.5.6. Student links are generated locally. */
 (()=>{'use strict';const D=IMIVocabData,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,lastPublished='',publishedData='',publicationEpoch=0,lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
+let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,publishedData='',publicationEpoch=0,lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
 let publishingAwaitingAudit=false;
 let unifiedDisplayMode='false', activityDisplayModes={};
 const displayActivities = [
@@ -118,8 +118,16 @@ input.setAttribute('aria-label','詞彙資料輸入區');
 manual.append(input);
 setupMaterialModes(mode,source,auto,manual,generationStatus,input);
 const manage=el('div',undefined,'tu-row');manage.append(button('清除資料',()=>{if(!input.value||confirm('清除目前詞彙？已產生的學生連結不會被修改。')){input.value='';source.value='';source.dispatchEvent(new Event('input'));scan();}}),button('新增詞彙',()=>openWord(null)));imports.append(manage);
-student.append(studentHeading,makeActivitySettings(),displaySetting);const publish=el('div',undefined,'tu-row');publish.append(button('預覽學生版',preview));const gen=$('generateStudentLinkBtn');gen.textContent='產生學生連結';gen.className='tu-button tu-primary';gen.onclick=generate;publish.append(gen);student.append(publish,$('linkEnvironmentWarning'),$('linkNotice'));
-const result=$('linkResult');result.replaceChildren();const pubmsg=el('p','學生連結已產生');pubmsg.id='tuPublishedMessage';const url=$('generatedUrl')||el('input');url.id='generatedUrl';url.readOnly=true;url.hidden=true;url.setAttribute('aria-label','學生連結');const links=el('div',undefined,'tu-row');const copy=button('複製連結',copyLink);copy.id='tuCopyLink';const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');short.href='https://reurl.cc/main/tw';short.target=view.target='_blank';short.rel=view.rel='noopener noreferrer';view.id='tuPublishedView';links.append(copy,short,view);const qr=el('div');qr.id='tuQR';const info=el('p',undefined,'tu-status');info.id='linkCompressionInfo';info.hidden=true;const qrDownload=button('下載 QR',downloadQR);qrDownload.id='tuDownloadQR';qrDownload.hidden=true;result.append(pubmsg,url,links,qr,qrDownload,info);student.append(result);result.style.display='none';
+student.append(studentHeading,makeActivitySettings(),displaySetting);
+const gen=$('generateStudentLinkBtn');
+gen.textContent='學生HTML設定';
+gen.className='tu-button tu-primary';
+gen.onclick=openHTMLSettings;
+student.append(gen);
+makeHTMLSettings();
+StudentLinks.init();
+gen.disabled=false;
+gen.title='';
 const tabs=el('div',undefined,'tu-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','教師工作區');for(const [id,label,pdf,panel]of [['tuWordsTab','詞彙校正',false,'tuWordsPanel'],['tuPDFTab','PDF',true,'tuPDFPanel']]){const b=button(label,()=>showTab(pdf));b.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(!pdf));b.setAttribute('aria-controls',panel);tabs.append(b);}const wp=el('section');wp.id='tuWordsPanel';wp.setAttribute('role','tabpanel');wp.setAttribute('aria-labelledby','tuWordsTab');const summary=el('p',undefined,'tu-status');summary.id='tuSummary';const dash=$('auditDashboard');dash.replaceChildren();dash.style.display='block';wp.append(summary,dash);work.append(tabs,wp,makePDF());
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
 compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(scan,100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
@@ -127,7 +135,7 @@ for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputD
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage'])$(id).addEventListener('input',()=>{stale();schedulePDF();});
 window.IMICommonNames.mount($('inputClassName'));
 // Original paste/input listeners remain installed; route their delayed calls to the new scanner.
-window.scanVocabForAudit=scan;window.clearVocab=()=>{input.value='';scan();};window.generateLink=generate;window.copyUrl=copyLink;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
+window.scanVocabForAudit=scan;window.clearVocab=()=>{input.value='';scan();};window.generateLink=openHTMLSettings;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
 scan();}
 let generatedSource='';
 function setupMaterialModes(mode,source,auto,manual,status,input){
@@ -189,9 +197,19 @@ function loadMaterialPhonetics(){
   return materialPhoneticsPromise;
 }
 function toggleLabel(){const b=[...document.querySelectorAll('.tu-sidebar button')].find(x=>['展開資料','收合資料'].includes(x.textContent));if(b)b.textContent=$('vocabInput').hidden?'展開資料':'收合資料';}
-function resetCopy(){const b=$('tuCopyLink');b.textContent='複製連結';b.classList.remove('tu-copy-success');}
-function invalidatePublication(){publicationEpoch++;lastPublished='';publishedData='';resetCopy();$('generatedUrl').value='';$('generatedUrl').hidden=true;$('tuPublishedView').removeAttribute('href');$('tuQR').replaceChildren();$('tuDownloadQR').hidden=true;$('linkResult').style.display='none';}
-function stale(){if(lastPublished){let same=false;try{same=JSON.stringify(payload())===publishedData;}catch(_){}if(!same)invalidatePublication();}}
+function invalidatePublication(){
+  publicationEpoch++;
+  publishedData='';
+  $('linkResult').replaceChildren();
+  $('linkResult').hidden=true;
+  $('tuPublishLinks').textContent='產生學生連結';
+}
+function stale(){
+  if (!publishedData) return;
+  let same=false;
+  try { same=JSON.stringify(payload())===publishedData; } catch (_) {}
+  if (!same) invalidatePublication();
+}
 
 function scan(){try{const old=new Map(words.map(w=>[w.id,w]));words=D.parse(IMITeacherMaterialInput.importText($('vocabInput').value)).map(w=>{const previous=old.get(w.id);return previous&&JSON.stringify(previous)===JSON.stringify(w)?previous:w;});$('tuImportError')?.remove();const translations=JSON.stringify([...new Set(words.map(w=>w.meaning))].sort());if(translations!==lastLanguageImport){lastLanguageImport=translations;const language=IMITeacherLanguage.detect(words);if(language)$('inputLanguage').value=language;}}catch(e){words=[];const p=el('p',e.message,'tu-error');p.id='tuImportError';p.setAttribute('role','alert');$('vocabInput').after(p);}render();stale();schedulePDF();}
 function render(){const dash=$('auditDashboard'),existing=new Map([...dash.querySelectorAll('.tu-word')].map(row=>[row.dataset.wordId,row]));const zones=[];let confirmed=0;for(const risk of [true,false]){const group=words.filter(w=>D.isRisk(w)===risk),zone=el('section',undefined,'tu-zone '+(risk?'tu-red':'tu-green'));zone.setAttribute('aria-label',risk?'紅燈區':'綠燈區');const head=el('div',undefined,'tu-zonehead');head.append(el('h2',risk?'● 紅燈區 · 優先校正（輕聲、多音字）':'● 綠燈區 · 無多音義字（待確認）'));const controls=el('div',undefined,'tu-row');controls.append(button((risk?'紅燈':'綠燈')+'一鍵確認',()=>{let blocked=0;group.forEach(w=>{if(w.errors.length)blocked++;else states.set(w.id,{signature:signature(w),confirmed:true});});render();say(blocked?'已確認可用詞彙；'+blocked+'組錯誤須先修正。':'本區已確認。');}),button('全部解鎖',()=>{group.forEach(w=>states.delete(w.id));render();}));head.append(controls);zone.append(head);if(!group.length)zone.append(el('p','目前無詞彙','tu-status'));
@@ -542,8 +560,132 @@ function payload(){
   }
   return data;
 }
+function makeHTMLSettings(){
+  const panel=dialog('tuHTMLSettings','學生HTML設定');
+  panel.classList.add('tu-html-dialog');
+  panel.firstElementChild.id='tuHTMLTitle';
+  panel.setAttribute('aria-labelledby','tuHTMLTitle');
+
+  const picker=el('details',undefined,'tu-html-languages');
+  const selected=el('span','請選擇輔助語言');
+  const summary=el('summary');
+  summary.append(selected);
+  const choices=el('div',undefined,'tu-html-choices');
+  const label=el('p','輔助語言（僅活動引導）','tu-html-label');
+  label.id='tuHTMLLanguages';
+  choices.setAttribute('role','group');
+  choices.setAttribute('aria-labelledby',label.id);
+  const detail=el('p','中文維持顯示。輔助語言用於操作提示、回饋與紀錄介面。');
+  for(const [code,name] of Object.entries(IMIStudentLanguage.languages)){
+    const option=el('label');
+    const input=el('input');
+    input.type='checkbox';
+    input.value=code;
+    option.append(input,document.createTextNode(name));
+    choices.append(option);
+  }
+  function syncChoice(){
+    const codes=selectedGuideLanguages();
+    selected.textContent=codes.length>2?'已選 '+codes.length+' 種語言':
+      codes.map(code=>IMIStudentLanguage.languages[code]).join('、')||'請選擇輔助語言';
+  }
+  picker.id='tuHTMLLanguagesPicker';
+  choices.addEventListener('change',syncChoice);
+  picker.append(summary,detail,choices,button('完成選擇',()=>{picker.open=false;summary.focus();}));
+
+  const actions=el('div',undefined,'tu-row');
+  const produce=button('產生學生連結',generate,true);
+  produce.id='tuPublishLinks';
+  actions.append(produce,button('關閉',()=>panel.close()));
+  const status=el('p',undefined,'tu-status');
+  status.id='tuHTMLStatus';
+  status.setAttribute('role','status');
+  const result=$('linkResult');
+  const legacyURL=$('generatedUrl');
+  legacyURL.hidden=true;
+  panel.append(legacyURL);
+  result.replaceChildren();
+  result.style.removeProperty('display');
+  result.hidden=true;
+  panel.append(label,picker,actions,$('linkEnvironmentWarning'),$('linkNotice'),status,result);
+}
+function selectedGuideLanguages(){
+  return [...$('tuHTMLLanguagesPicker').querySelectorAll('input:checked')].map(input=>input.value);
+}
+function openHTMLSettings(){
+  stale();
+  const panel=$('tuHTMLSettings');
+  if(!panel.open)panel.showModal();
+}
+function publicationRow(code,url){
+  const row=el('section',undefined,'tu-published-language');
+  row.dataset.language=code;
+  const wording=el('div');
+  const title=el('h3',IMIStudentLanguage.languages[code]);
+  const links=el('div',undefined,'tu-row');
+  const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');
+  short.href='https://reurl.cc/main/tw';
+  view.href=url;
+  short.target=view.target='_blank';
+  short.rel=view.rel='noopener noreferrer';
+  const manual=el('input');
+  manual.readOnly=true;
+  manual.hidden=true;
+  manual.value=url;
+  manual.setAttribute('aria-label',title.textContent+'學生連結');
+  const copy=button('複製連結',async()=>{
+    const epoch=publicationEpoch;
+    try{
+      await navigator.clipboard.writeText(url);
+      if(epoch!==publicationEpoch) return;
+      copy.textContent='已複製連結';
+      copy.classList.add('tu-copy-success');
+    }catch(_){
+      if(epoch!==publicationEpoch) return;
+      manual.hidden=false;
+      manual.focus();
+      manual.select();
+    }
+  });
+  links.append(copy,short,view);
+  wording.append(title,links,manual);
+  row.append(wording);
+  try {
+    const qr=qrcode(0,'M');
+    qr.addData(url);
+    qr.make();
+    const figure=el('figure');
+    const canvas=el('canvas');
+    const ctx=canvas.getContext('2d');
+    const size=qr.getModuleCount(), scale=4, pad=4;
+    canvas.width=canvas.height=(size+pad*2)*scale;
+    canvas.className='tu-qr';
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',title.textContent+' QR Code');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#30303d';
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      if(qr.isDark(y,x))ctx.fillRect((x+pad)*scale,(y+pad)*scale,scale,scale);
+    }
+    figure.append(canvas,button('下載 QR',()=>{
+      const a=el('a');
+      a.href=canvas.toDataURL('image/png');
+      a.download=(($('inputMaterialName').value||'IMI').replace(/[^\p{L}\p{N} _-]/gu,'_'))+'_'+code+'_QR.png';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }));
+    row.append(figure);
+  }catch(_){
+    wording.append(el('p','連結太長，請使用複製連結分享。','tu-status'));
+  }
+  return row;
+}
 function generate(){
   publishingAwaitingAudit=false;
+  const status=$('tuHTMLStatus');
+  status.textContent='';
   StudentLinks.notice('');
   try{
     valid();
@@ -554,12 +696,26 @@ function generate(){
       return;
     }
     if(!StudentLinks.guard())return;
-invalidatePublication();const data=payload(),packed=StudentLinks.encode(data),url=SCRIPT_URL+'?data='+packed.token;lastPublished=url;publishedData=JSON.stringify(data);$('generatedUrl').value=url;$('generatedUrl').hidden=true;$('tuPublishedView').href=url;$('tuPublishedMessage').textContent='學生連結已產生';$('linkCompressionInfo').textContent='';$('linkResult').style.display='block';try{const qr=qrcode(0,'M');qr.addData(url);qr.make();const n=qr.getModuleCount(),c=el('canvas'),ctx=c.getContext('2d'),scale=4,pad=4;c.width=c.height=(n+pad*2)*scale;c.className='tu-qr';c.style.width=Math.min(240,c.width)+'px';c.setAttribute('role','img');c.setAttribute('aria-label','學生連結 QR code');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#30303d';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+pad)*scale,(y+pad)*scale,scale,scale);$('tuQR').append(c);$('tuDownloadQR').hidden=false;}catch(_){$('tuQR').append(el('p','詞彙較多，請改用複製連結分享。','tu-status'));}say('');
-  }catch(e){StudentLinks.notice(e.message,true);}
+    const selected=selectedGuideLanguages();
+    if(!selected.length){
+      status.textContent='請先選擇至少一種輔助語言。';
+      $('tuHTMLLanguagesPicker').open=true;
+      return;
+    }
+    const data=payload(),token=StudentLinks.encode(data).token;
+    const rows=selected.map(code=>{
+      const url=SCRIPT_URL+'?data='+token+(code==='en'?'':'&lang='+code);
+      return publicationRow(code,url);
+    });
+    invalidatePublication();
+    publishedData=JSON.stringify(data);
+    const result=$('linkResult');
+    result.append(el('p','每種語言的學生連結已產生，請複製保存。'),...rows);
+    result.hidden=false;
+    $('tuHTMLLanguagesPicker').open=false;
+    $('tuPublishLinks').textContent='更新本次學生連結';
+  }catch(error){StudentLinks.notice(error.message,true);}
 }
-async function copyLink(){stale();if(!lastPublished)return;const url=lastPublished,epoch=publicationEpoch;try{await navigator.clipboard.writeText(url);if(epoch!==publicationEpoch||lastPublished!==url)return;const b=$('tuCopyLink');b.textContent='已複製連結';b.classList.add('tu-copy-success');say('');}catch(_){if(epoch!==publicationEpoch||lastPublished!==url)return;resetCopy();$('generatedUrl').hidden=false;$('generatedUrl').focus();$('generatedUrl').select();say('請複製已選取的完整網址。');}}
-function downloadQR(){stale();const c=$('tuQR').querySelector('canvas');if(!lastPublished||!c)return;try{const a=el('a');a.href=c.toDataURL('image/png');a.download=($('inputMaterialName').value.replace(/[\\/:*?"<>|]/g,'_')||'IMI')+'_QR.png';document.body.append(a);a.click();a.remove();}catch(_){say('QR圖片無法下載，請重新產生連結後再試。');}}
-function preview(){try{valid();const packed=StudentLinks.encode(payload()),url=new URL(location.href);url.search='?data='+packed.token;url.hash='';const opened=window.open(url.href,'_blank');if(opened){opened.opener=null;say('已開啟學生預覽。');}else say('瀏覽器阻擋預覽視窗，請允許此頁開啟新分頁。');}catch(e){say(e.message);}}
 function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,pages);return p;}
 function pdfRecords(){return words.map(w=>({...w,atoms:w.atoms.map(a=>({...a}))}));}
 function presentation(){const config=IMIVocabExport.presentation($('tuPDFStyle').value,$('tuPDFMeaning').checked);config.chineseFont=IMIVocabExport.detectChineseFont(words);config.title=$('inputMaterialName').value||'IMI 華語詞序配對';config.header={date:$('inputDate').value,className:$('inputClassName').value,language:$('inputLanguage').value,teacherName:$('inputTeacherName').value};return config;}

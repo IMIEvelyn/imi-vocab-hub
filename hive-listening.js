@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const copy = (zh, en, separator = ' · ') => window.IMIStudentLanguage?.pair(zh, en, separator) ?? (zh + separator + en);
 
   const scenes = [
     'planting.webp', 'garden.webp', 'cabin.webp', 'library.webp',
@@ -171,12 +172,12 @@
     scroller.append(landscape);
     const welcome = node('div', 'hive-welcome-host listen-welcome');
     const review = node('section','listen-review');
-    const reviewHeading = node('h2','listen-review-heading','複習字卡 · Review');
+    const reviewHeading = node('h2','listen-review-heading',copy('複習字卡', 'Review', ' · '));
     reviewHeading.id = 'listenReviewHeading';
     reviewHeading.tabIndex = -1;
     review.setAttribute('aria-labelledby',reviewHeading.id);
     let reviewView;
-    const begin = button('✓ 開始 Start');
+    const begin = button(copy('✓ 開始', 'Start', ' '));
     review.hidden = true;
     board.append(scroller,welcome,review);
     function refreshReviewCards() {
@@ -197,10 +198,10 @@
     const speakerFinger = finger.cloneNode(true);
     speaker.classList.add('listen-speaker');
     speaker.append(speakerFinger);
-    speaker.setAttribute('aria-label','播放／重聽 · Listen');
+    speaker.setAttribute('aria-label',copy('播放／重聽', 'Listen', ' · '));
     const input = node('input','hive-input');
-    input.placeholder = '打字 Typing';
-    input.setAttribute('aria-label','打字 Typing');
+    input.placeholder = copy('打字', 'Typing', ' ');
+    input.setAttribute('aria-label',copy('打字', 'Typing', ' '));
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.required = true;
@@ -473,14 +474,14 @@
       updateTime();
       if(phase!=='answer') return;
       if (keyboard.hasDraft) {
-        show('選一個字 · Choose a character');
+        show(copy('選一個字', 'Choose a character', ' · '));
         return;
       }
       const answer=input.value.trim().normalize(), cue=words[index].cue;
       const matched=words.findIndex((word,position)=>!states[position] && word.cue===cue && word.answer===answer);
       if (matched===-1) {
         if (answer) LearningRecord.reviewWord(words[index]);
-        show('再試一次 · Try again');
+        show(copy('再試一次', 'Try again', ' · '));
         return;
       }
       pauseTime();

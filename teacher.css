@@ -223,3 +223,32 @@ body.imi-teacher{padding:24px 48px}
   outline: 2px solid #746181;
   outline-offset: 2px;
 }
+
+.imi-teacher .tu-html-dialog {width:min(690px,calc(100% - 24px));max-height:85dvh;overflow:auto}
+.imi-teacher .tu-html-dialog h2 {font-size:22px;margin:0 0 14px}
+.imi-teacher .tu-html-dialog .tu-button {font-size:1rem;min-height:44px}
+.imi-teacher .tu-html-label {font-weight:700;margin:0 0 5px}
+.imi-teacher .tu-html-languages {margin-bottom:14px}
+.imi-teacher .tu-html-languages summary {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:8px 12px;border:1px solid #b5a9bd;border-radius:10px;cursor:pointer}
+.imi-teacher .tu-html-languages summary::after {content:"⌄"}
+.imi-teacher .tu-html-languages[open] summary {outline:2px solid #887492;outline-offset:1px}
+.imi-teacher .tu-html-languages[open] {padding-bottom:10px;background:#fffaf3;border-radius:10px}
+.imi-teacher .tu-html-languages > p {margin:10px 12px;font-size:1rem}
+.imi-teacher .tu-html-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0 10px 10px}
+.imi-teacher .tu-html-dialog .tu-html-choices label {display:flex;align-items:center;gap:8px;min-height:42px;margin:0;padding:6px 8px;border-radius:8px;font-size:1.05rem;cursor:pointer}
+.imi-teacher .tu-html-choices label:has(input:checked) {background:#887492;color:white}
+.imi-teacher .tu-html-dialog .tu-html-choices input {width:18px;height:18px;margin:0;flex:none;accent-color:#396b4b}
+.imi-teacher .tu-html-languages > button {margin-left:10px}
+.imi-teacher .tu-html-dialog #generatedUrl[hidden] {display:none}
+.imi-teacher .tu-html-dialog #linkResult {display:block;margin:12px 0 0;padding:0;background:none;border:0;text-align:left}
+.imi-teacher .tu-html-dialog #linkResult[hidden] {display:none}
+.imi-teacher .tu-html-dialog #linkResult p {font-size:1rem!important}
+.imi-teacher .tu-published-language input[hidden] {display:none}
+.imi-teacher .tu-published-language {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,170px);gap:12px;align-items:center;border-top:1px solid #d8cedd;padding:14px 0}
+.imi-teacher .tu-published-language h3 {font-size:1.1rem;margin:0 0 8px}
+.imi-teacher .tu-published-language figure {margin:0;text-align:center;min-width:0}
+.imi-teacher .tu-published-language .tu-qr {width:100%;height:auto;margin:0 auto 6px}
+@media(max-width:420px){
+  .imi-teacher .tu-html-dialog {padding:14px}
+  .imi-teacher .tu-published-language {grid-template-columns:minmax(0,1fr) minmax(0,128px);gap:8px}
+}
