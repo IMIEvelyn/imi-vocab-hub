@@ -19,8 +19,8 @@ body.imi-teacher{padding:20px;background-color:#fff8ee;color:#30303d;align-items
 .imi-teacher .setting-item{margin:0;width:100%}.imi-teacher .setting-item label{font-size:15px}
 .imi-teacher .setting-item input,.imi-teacher .setting-item select{font-size:16px;padding:11px;width:100%;min-width:0}
 .imi-teacher .custom-dropdown{z-index:30}
-.imi-teacher .tu-importhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0 10px}
-.imi-teacher .tu-importhead h2{margin:0}.imi-teacher .tu-importhead a{color:#786582;font-size:13px}
+.imi-teacher .tu-importhead{display:flex;align-items:center;margin:8px 0 12px}
+.imi-teacher .tu-importhead a{display:inline-flex;align-items:center;min-height:42px;padding-block:4px;color:#786582;font-size:17px;line-height:1.5}
 .imi-teacher .tu-sidebar textarea{width:100%;min-height:130px;height:150px;font:13px/1.5 monospace;padding:12px;border:1px solid #d9d0df;border-radius:10px;margin:10px 0}
 .imi-teacher .tu-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .imi-teacher .tu-activity-settings{min-width:0;margin:0 0 12px;padding:10px;border:1px solid #e3dbe8;border-radius:10px}
@@ -182,10 +182,14 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-listening-time-error{margin:5px 0 0}
 .imi-teacher #tuListeningMinutes[aria-invalid=true]{border-color:#ad303a}
 
-.imi-teacher .tu-sidebar .tu-activity-settings :is(legend,label),
 .imi-teacher .tu-display-dialog .tu-activity-settings :is(legend,label) {font-size:1rem}
-.imi-teacher .tu-sidebar .tu-activity-settings :is(select,input:not([type=checkbox])) {font-size:18px;min-height:46px}
-.imi-teacher .tu-sidebar .tu-listening-presets button {font-size:1rem;min-height:44px;padding:6px 10px}
+.imi-teacher .tu-sidebar .tu-activity-settings :is(legend,label) {font-size:18px}
+.imi-teacher .tu-sidebar .tu-activity-row {min-height:36px}
+.imi-teacher .tu-sidebar .tu-activity-settings :is(select,input:not([type=checkbox])) {font-size:20px;min-height:50px}
+.imi-teacher .tu-sidebar .tu-listening-presets button {font-size:18px;min-height:46px;padding:7px 10px}
+.imi-teacher [aria-labelledby="tuStudentHeading"] > .setting-item > label {font-size:17px}
+.imi-teacher #inputDisableTransTrigger {font-size:18px;min-height:52px;text-wrap:balance}
+.imi-teacher #inputDisableTransList [role=option] {font-size:18px}
 .imi-teacher .tu-sidebar .tu-listening-time-error {font-size:15px}
 
 .imi-teacher .tu-display-dialog { box-sizing: border-box; max-height: 90dvh; }
