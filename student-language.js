@@ -34,6 +34,7 @@ Speed|Tốc độ|Kecepatan|속도|速度|Vitesse|Velocidad|Rychlost|Bilis|ค�
 Drop speed|Tốc độ rơi|Kecepatan jatuh|낙하 속도|落下速度|Vitesse de chute|Velocidad de caída|Rychlost pádu|Bilis ng bagsak|ความเร็วที่ตก|ល្បឿនធ្លាក់
 Sent|Đã gửi|Terkirim|전송됨|送信済み|Envoyé|Enviado|Odesláno|Naipadala|ส่งแล้ว|បានផ្ញើ
 Name|Tên|Nama|이름|名前|Nom|Nombre|Jméno|Pangalan|ชื่อ|ឈ្មោះ
+Confirm|Xác nhận|Konfirmasi|확인|確定|Confirmer|Confirmar|Potvrdit|Kumpirmahin|ยืนยัน|បញ្ជាក់
 Enter your name|Nhập tên|Masukkan nama|이름을 입력하세요|名前を入力|Saisissez votre nom|Escribe tu nombre|Zadejte jméno|Ilagay ang pangalan|กรอกชื่อ|បញ្ចូលឈ្មោះ
 Look and type|Nhìn rồi gõ|Lihat lalu ketik|보고 입력|見て入力|Regarder et saisir|Mira y escribe|Dívejte se a pište|Tumingin at mag-type|ดูแล้วพิมพ์|មើលហើយវាយ
 Listen and type|Nghe rồi gõ|Dengar lalu ketik|듣고 입력|聞いて入力|Écouter et saisir|Escucha y escribe|Poslouchejte a pište|Makinig at mag-type|ฟังแล้วพิมพ์|ស្តាប់ហើយវាយ

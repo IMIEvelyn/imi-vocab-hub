@@ -17,6 +17,13 @@
     return control;
   }
 
+  function confirmButton() {
+    const control = button('');
+    control.type = 'submit';
+    control.append(bilingual('確定', 'Confirm'));
+    return control;
+  }
+
   function activityLink(label, activity) {
     const link = node('a', 'hive-control', label);
     const url = new URL(location.href);
@@ -510,7 +517,7 @@
       mount(data);
     } else if (activity === 'listening') {
       LearningRecord.setMetadata(data, '聽音辨字');
-      IMIHiveListening.mount(data, {node,button,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls}, true);
+      IMIHiveListening.mount(data, {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls}, true);
     } else {
       showLobby(data, available, reviewing);
     }
@@ -742,8 +749,7 @@
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.required = true;
-    const submit = button('✓ 確定');
-    submit.type = 'submit';
+    const submit = confirmButton();
     submit.addEventListener('mousedown', event => {
       if (event.button === 0 && document.activeElement === input) event.preventDefault();
     });
@@ -1295,8 +1301,7 @@
     name.enterKeyHint = 'done';
     name.maxLength = 80;
     name.required = true;
-    const confirm = button('✓ 確定');
-    confirm.type = 'submit';
+    const confirm = confirmButton();
     const nameError = node('p', '', copy('請輸入名字', 'Enter your name', ' · '));
     nameError.id = 'hiveNameError';
     nameError.setAttribute('role', 'alert');

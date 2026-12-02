@@ -114,7 +114,7 @@
   }
 
   function mount(data, ui, hasBack) {
-    const {node,button,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls} = ui;
+    const {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls} = ui;
     const byId = id => document.getElementById(id);
     const words = prepareWords(data.vText);
     if (!words.length) throw Error('找不到可使用的詞彙。');
@@ -205,8 +205,7 @@
     input.autocomplete = 'off';
     input.enterKeyHint = 'done';
     input.required = true;
-    const submit = button('✓ 確定');
-    submit.type = 'submit';
+    const submit = confirmButton();
     form.append(speaker,input,submit);
     const message = node('p','listen-message');
     message.setAttribute('role','status');
