@@ -123,7 +123,12 @@ const gen=$('generateStudentLinkBtn');
 gen.textContent='學生HTML設定';
 gen.className='tu-button tu-primary';
 gen.onclick=openHTMLSettings;
-student.append(gen);
+gen.setAttribute('aria-haspopup','dialog');
+gen.setAttribute('aria-controls','tuHTMLSettings');
+const studentHTML=el('section',undefined,'tu-sidebar-section tu-html-entry');
+studentHTML.setAttribute('aria-labelledby',gen.id);
+studentHTML.append(gen);
+side.append(studentHTML);
 makeHTMLSettings();
 StudentLinks.init();
 gen.disabled=false;
@@ -567,6 +572,7 @@ function makeHTMLSettings(){
   panel.setAttribute('aria-labelledby','tuHTMLTitle');
 
   const picker=el('details',undefined,'tu-html-languages');
+  picker.open=true;
   const selected=el('span','請選擇輔助語言');
   const summary=el('summary');
   summary.append(selected);
@@ -591,7 +597,7 @@ function makeHTMLSettings(){
   }
   picker.id='tuHTMLLanguagesPicker';
   choices.addEventListener('change',syncChoice);
-  picker.append(summary,detail,choices,button('完成選擇',()=>{picker.open=false;summary.focus();}));
+  picker.append(summary,detail,choices);
 
   const actions=el('div',undefined,'tu-row');
   const produce=button('產生學生連結',generate,true);
@@ -607,7 +613,55 @@ function makeHTMLSettings(){
   result.replaceChildren();
   result.style.removeProperty('display');
   result.hidden=true;
-  panel.append(label,picker,actions,$('linkEnvironmentWarning'),$('linkNotice'),status,result);
+  const settings=el('div');
+  settings.id='tuHTMLControls';
+  settings.append(label,picker,actions,$('linkEnvironmentWarning'),$('linkNotice'),status,result);
+
+  const preview=el('section',undefined,'tu-html-preview');
+  preview.id='tuHTMLPreview';
+  preview.hidden=true;
+  const toolbar=el('div',undefined,'tu-html-preview-toolbar');
+  const title=el('h3');
+  title.id='tuHTMLPreviewTitle';
+  preview.setAttribute('aria-labelledby',title.id);
+  const back=button('返回',()=>closeHTMLPreview(true));
+  back.id='tuHTMLPreviewBack';
+  toolbar.append(title,back);
+  const frame=el('iframe');
+  frame.id='tuHTMLPreviewFrame';
+  preview.append(toolbar,frame);
+  panel.append(settings,preview);
+  panel.addEventListener('cancel',event=>{
+    if(preview.hidden)return;
+    event.preventDefault();
+    closeHTMLPreview(true);
+  });
+  panel.addEventListener('close',()=>closeHTMLPreview(false));
+}
+let previewPosition=0,previewOpener=null;
+function openHTMLPreview(url,name,opener){
+  const panel=$('tuHTMLSettings'), preview=$('tuHTMLPreview'), frame=$('tuHTMLPreviewFrame');
+  previewPosition=panel.scrollTop;
+  previewOpener=opener;
+  $('tuHTMLPreviewTitle').textContent='預覽已發布版 · '+name;
+  frame.title='學生版預覽 · '+name;
+  frame.src=url;
+  $('tuHTMLControls').hidden=true;
+  preview.hidden=false;
+  panel.scrollTop=0;
+  $('tuHTMLPreviewBack').focus();
+}
+function closeHTMLPreview(restoreFocus){
+  const preview=$('tuHTMLPreview');
+  if(preview.hidden)return;
+  preview.hidden=true;
+  $('tuHTMLPreviewFrame').removeAttribute('src');
+  $('tuHTMLControls').hidden=false;
+  if(restoreFocus){
+    $('tuHTMLSettings').scrollTop=previewPosition;
+    previewOpener?.focus({preventScroll:true});
+  }
+  previewOpener=null;
 }
 function selectedGuideLanguages(){
   return [...$('tuHTMLLanguagesPicker').querySelectorAll('input:checked')].map(input=>input.value);
@@ -623,11 +677,11 @@ function publicationRow(code,url){
   const wording=el('div');
   const title=el('h3',IMIStudentLanguage.languages[code]);
   const links=el('div',undefined,'tu-row');
-  const short=el('a','縮短網址 ↗','tu-button'),view=el('a','預覽已發布版 ↗','tu-button');
+  const short=el('a','縮短網址 ↗','tu-button');
   short.href='https://reurl.cc/main/tw';
-  view.href=url;
-  short.target=view.target='_blank';
-  short.rel=view.rel='noopener noreferrer';
+  short.target='_blank';
+  short.rel='noopener noreferrer';
+  const view=button('預覽已發布版',()=>openHTMLPreview(url,title.textContent,view));
   const manual=el('input');
   manual.readOnly=true;
   manual.hidden=true;
