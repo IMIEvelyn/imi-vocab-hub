@@ -568,8 +568,14 @@ function payload(){
 function makeHTMLSettings(){
   const panel=dialog('tuHTMLSettings','學生HTML設定');
   panel.classList.add('tu-html-dialog');
-  panel.firstElementChild.id='tuHTMLTitle';
-  panel.setAttribute('aria-labelledby','tuHTMLTitle');
+  const heading=panel.firstElementChild;
+  heading.id='tuHTMLTitle';
+  panel.setAttribute('aria-labelledby',heading.id);
+  const header=el('header',undefined,'tu-html-header');
+  const close=button('關閉',()=>panel.close());
+  close.classList.add('tu-html-close');
+  header.append(heading,close);
+  panel.append(header);
 
   const picker=el('details',undefined,'tu-html-languages');
   picker.open=true;
@@ -602,7 +608,7 @@ function makeHTMLSettings(){
   const actions=el('div',undefined,'tu-row');
   const produce=button('產生學生連結',generate,true);
   produce.id='tuPublishLinks';
-  actions.append(produce,button('關閉',()=>panel.close()));
+  actions.append(produce);
   const status=el('p',undefined,'tu-status');
   status.id='tuHTMLStatus';
   status.setAttribute('role','status');
