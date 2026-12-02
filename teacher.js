@@ -98,7 +98,7 @@ for(const [value,label] of [['auto','自動生成拼注音'],['import','匯入 J
 mode.value='import';
 const auto=el('div'),manual=el('div');
 const source=field(auto,'tuChineseWords','中文詞彙','textarea');
-source.placeholder='一行一詞，或用逗號隔開';
+source.placeholder='一行一詞，或用頓號（、）或逗號（,，）隔開';
 const generationStatus=el('p',undefined,'tu-status');
 generationStatus.setAttribute('role','status');
 auto.append(generationStatus);

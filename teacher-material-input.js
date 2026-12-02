@@ -43,11 +43,11 @@
   }
 
   function generate(source, phonetics) {
-    const words = source.split(/[,，\r\n]+/u).map(word => word.trim()).filter(Boolean);
+    const words = source.split(/[,，、､\r\n]+/u).map(word => word.trim()).filter(Boolean);
     const unresolved = new Set();
     const rows = words.flatMap((word, index) => {
       if (!/^\p{Script=Han}+$/u.test(word)) {
-        throw Error('「' + word + '」包含非中文字元。詞與詞之間請用換行或逗號。');
+        throw Error('「' + word + '」包含非中文字元。詞與詞之間請用換行、頓號或逗號。');
       }
       return phonetics.generate(word, 'both').map(atom => {
         if (!atom.pinyin || !atom.zhuyin || !atom.tone) {

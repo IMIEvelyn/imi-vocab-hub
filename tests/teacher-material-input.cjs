@@ -14,6 +14,11 @@ const parsed = data.parse(result.text);
 assert.equal(JSON.stringify(parsed.map(word => [word.word, word.pinyin, word.meaning, word.errors.length])),
   JSON.stringify([['銀行', 'yín háng', '', 0], ['行走', 'xíng zǒu', '', 0], ['一個', 'yí ge', '', 0], ['學校', 'xué xiào', '', 0]]));
 assert.equal(result.unresolved.length, 0);
+const mixed = input.generate('銀行、行走､一個,學校，，　、　早安　\r\n晚上、', context.SortPhonetics);
+assert.equal(mixed.count, 6);
+assert.equal(JSON.stringify(data.parse(mixed.text).map(word => word.word)),
+  JSON.stringify(['銀行', '行走', '一個', '學校', '早安', '晚上']));
+assert.equal(input.generate('、､，,\r\n', context.SortPhonetics).count, 0);
 assert.equal(input.generate('𠮷', context.SortPhonetics).unresolved[0], '𠮷');
 assert.throws(() => input.generate('School', context.SortPhonetics), /非中文/);
 const legacy = 'W1,1,書,shū,ㄕㄨ,,book';
