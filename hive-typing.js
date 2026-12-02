@@ -330,15 +330,21 @@
     if (!records.length) return;
     const history = node('section', 'hive-lobby-history');
     const heading = node('h2');
-    heading.append(node('span', '', '▤ '), bilingual('練習的紀錄', 'Practice history'));
+    const label = bilingual('▤ 練習的紀錄', 'Practice history');
+    label.classList.add('hive-history-report-title');
+    const row = label.firstElementChild;
+    row.classList.add('hive-history-report-heading-row');
+    if (identityText) {
+      const identity = node('span', 'hive-history-report-identity', identityText);
+      identity.title = identityText;
+      row.append(identity);
+    }
+    heading.append(label);
     const summary = node('header', 'hive-history-report-header');
-    const title = node('div', 'hive-history-report-title');
-    title.append(heading);
-    if (identityText) title.append(node('p', 'hive-history-report-identity', identityText));
     const report = button('');
     report.classList.add('hive-history-report-button');
-    report.append(bilingual('查看總紀錄', 'View Report'));
-    summary.append(title, report);
+    report.append(bilingual('作業繳交', 'Submit Homework'));
+    summary.append(heading, report);
     const table = node('table');
     const header = table.createTHead().insertRow();
     for (const [zh, en] of [['活動','Activity'], ['次數','Times'], ['練習結果','Result'], ['成果','Details']]) {

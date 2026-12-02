@@ -254,9 +254,18 @@ const StudentPDF = (() => {
     append(bytes(`trailer\n<< /Size ${objects.length} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
     return new Blob(parts, { type: 'application/pdf' });
   }
-  async function create(record, progress, signal) {
+  async function create(record, progress, signal, lessonToken) {
     if (!record || !record.nameConfirmedAt || !record.studentName || !record.completedAt) throw new Error('Name required');
     if (signal?.aborted) throw new DOMException('Canceled', 'AbortError');
+    if (lessonToken) {
+      const lesson = window.IMIStudentLinks.decode(lessonToken);
+      const vocabulary = window.IMIStudentVocabulary.read(lesson.vText, true).map(word => ({
+        text: word.str,
+        tiles: word.tiles,
+        translation: word.native
+      }));
+      record = {...record, vocabulary};
+    }
     await window.IMIStudentTypography?.loadCanvasFonts(record);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;

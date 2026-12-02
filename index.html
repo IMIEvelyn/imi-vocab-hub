@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=hive-display-2">
-<link rel="stylesheet" href="hive-typing.css?v=27">
+<link rel="stylesheet" href="hive-typing.css?v=28">
 <link rel="stylesheet" href="hive-listening.css?v=7">
 <link rel="stylesheet" href="student-typography.css?v=pdf-fonts-1">
 </head>
@@ -2937,9 +2937,11 @@ const StudentExports = (() => {
       try{
         if(kind==='image')while(!LearningRecord.getLastCompleted()?.readyForExport){if(controller.signal.aborted||token!==generation)return null;await wait(100);}
         if(controller.signal.aborted||token!==generation)return null;
-        if(kind==='pdf')await loadImiScript('student-pdf.js?v=pdf-fonts-1');
+        if(kind==='pdf')await loadImiScript('student-pdf.js?v=pdf-fonts-2');
         if(controller.signal.aborted||token!==generation)return null;
-        const result=kind==='pdf'?await window.IMIStudentPDF.create(record,null,controller.signal):await image(record);
+        const result = kind === 'pdf'
+          ? await window.IMIStudentPDF.create(record, null, controller.signal, URL_DATA)
+          : await image(record);
         if(controller.signal.aborted||token!==generation||key(LearningRecord.getConfirmedResult())!==recordKey)return null;
         const type=kind==='pdf'?'application/pdf':'image/png';
         if(!result.blob.size||result.blob.type!==type)throw Error('File type');
@@ -3102,7 +3104,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=7"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=33"></script>
+<script src="hive-typing.js?v=34"></script>
 <script src="hive-listening.js?v=6"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

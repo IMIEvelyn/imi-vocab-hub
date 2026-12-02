@@ -954,13 +954,28 @@ body.imi-hive-pairing {
   gap: 8px;
   margin: 10px 0 8px;
 }
-.hive-history-report-title { min-width: 0; }
-.hive-history-report-header h2 { margin: 0; }
+.hive-history-report-header h2 { flex: 1; min-width: 0; margin: 0; }
+.hive-history-report-title { display: flex; min-width: 0; }
+.hive-history-report-heading-row {
+  display: flex;
+  align-items: baseline;
+  gap: .35em;
+  font-size: clamp(.9rem, 4vw, 1.15rem);
+  white-space: nowrap;
+}
 .hive-history-report-identity {
-  margin: 4px 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #595c46;
-  font-size: .8rem;
-  overflow-wrap: anywhere;
+  font-size: .75rem;
+  font-weight: 400;
+}
+.hive-history-report-header .hive-history-report-button {
+  flex: none;
+  padding-inline: 8px;
+  font-size: .84rem;
+  white-space: nowrap;
 }
 .hive-picker .hive-history-report-button, .imi-report-dialog .hive-control {
   min-height: 44px;
