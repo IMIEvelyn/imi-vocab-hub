@@ -313,21 +313,15 @@
     return canvas;
   }
 
-  function download(canvas, name, onFailure) {
-    canvas.toBlob(blob => {
-      if (!blob) {
-        onFailure();
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = element('a');
-      link.href = url;
-      link.download = name + '.png';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }, 'image/png');
+  function download(file) {
+    const url = URL.createObjectURL(file);
+    const link = element('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   async function open(input) {
@@ -339,23 +333,57 @@
     const preview = element('div', 'imi-report-preview');
     preview.style.setProperty('--imi-report-ratio', canvas.width / canvas.height);
     preview.append(canvas);
+    const toolbar = element('div', 'imi-report-toolbar');
+    const close = element('button', 'hive-control imi-report-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '關閉 · Close');
+    close.autofocus = true;
+    close.onclick = () => dialog.close();
+    toolbar.append(close);
+
     const actions = element('div', 'imi-report-actions');
     const save = control('下載圖片', 'Download Image', 'imi-report-download');
-    const close = control('回大廳', 'Back to Lobby', 'imi-report-close');
+    const share = control('分享圖片', 'Share Image', 'imi-report-share');
     const status = element('p');
     status.hidden = true;
     status.setAttribute('role', 'status');
-    close.onclick = () => dialog.close();
+
+    const filename = (input.title + '-' + input.studentName + '-練習活動總紀錄')
+      .replace(/[\\/:*?"<>|]/g, '-').slice(0, 100) + '.png';
+    // Encode before the click so Web Share is called with the tap's user activation.
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const file = blob && new File([blob], filename, {type: 'image/png'});
+    function showStatus(message) {
+      status.textContent = message;
+      status.hidden = false;
+    }
     save.onclick = () => {
       status.hidden = true;
-      const filename = (input.title + '-' + input.studentName + '-練習活動總紀錄').replace(/[\\/:*?"<>|]/g, '-').slice(0, 100);
-      download(canvas, filename, () => {
-        status.textContent = '無法下載，可直接截圖 · Take a screenshot';
-        status.hidden = false;
-      });
+      if (file) download(file);
+      else showStatus('請直接截圖 · Take a screenshot');
     };
-    actions.append(close, save, status);
-    dialog.append(preview, actions);
+    share.onclick = async () => {
+      status.hidden = true;
+      if (!file) {
+        showStatus('請直接截圖 · Take a screenshot');
+        return;
+      }
+      const payload = {files: [file]};
+      try {
+        if (typeof navigator.share !== 'function' || !navigator.canShare?.(payload)) {
+          showStatus('請先下載圖片 · Download the image first');
+          return;
+        }
+        share.disabled = true;
+        await navigator.share(payload);
+      } catch (error) {
+        if (error.name !== 'AbortError') showStatus('請先下載圖片 · Download the image first');
+      } finally {
+        share.disabled = false;
+      }
+    };
+    actions.append(save, share, status);
+    dialog.append(toolbar, preview, actions);
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {once: true});
     dialog.showModal();

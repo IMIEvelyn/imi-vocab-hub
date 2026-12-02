@@ -343,7 +343,7 @@
     const summary = node('header', 'hive-history-report-header');
     const report = button('');
     report.classList.add('hive-history-report-button');
-    report.append(bilingual('作業繳交', 'Submit Homework'));
+    report.append(bilingual('繳交作業', 'Submit Homework'));
     summary.append(heading, report);
     const table = node('table');
     const header = table.createTHead().insertRow();
@@ -392,7 +392,7 @@
       report.disabled = true;
       reportStatus.hidden = true;
       try {
-        await loadImiScript('student-report.js?v=1');
+        await loadImiScript('student-report.js?v=2');
         await window.IMIPracticeReport.open({
           title: data.mName || 'IMI 華語練習',
           identity: identityText,
