@@ -114,7 +114,7 @@ First tone|Thanh 1|Nada 1|1성|第一声|Ton 1|Tono 1|1. tón|Unang tono|เส�
       const translated = get(node.dataset.studentEn);
       node.textContent = translated
         ? (node.dataset.studentPrefix || '') + translated + (node.dataset.studentSuffix || '')
-        : '';
+        : language === 'zh' ? (node.dataset.studentZh || '') : '';
       node.lang = language;
       node.hidden = !node.textContent;
     });
