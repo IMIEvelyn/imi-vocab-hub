@@ -6,6 +6,8 @@
   const CARD_HEIGHT = 254;
   const EMPTY_CARD_HEIGHT = 60;
   const CARD_GAP = 14;
+  const MAX_CHART_EXTRA = 104;
+  const REVIEW_LINE_HEIGHT = 35;
   const RECENT_ATTEMPTS = 3;
   const INK = '#39483a';
   const MUTED = '#595c46';
@@ -82,11 +84,12 @@
     return lines;
   }
 
-  function reviewLines(ctx, words, font) {
+  function reviewLines(ctx, words, font, labelFont) {
     const label = '需加強（' + words.length + '詞）：';
-    ctx.font = font;
+    ctx.font = labelFont;
     const start = 64;
     const listStart = start + Math.ceil(ctx.measureText(label).width) + 3;
+    ctx.font = font;
     const lines = [{x: listStart, text: ''}];
     words.forEach((word, index) => {
       const token = word + (index < words.length - 1 ? '、' : '');
@@ -106,6 +109,13 @@
     return {label, lines};
   }
 
+  function availableReportHeight() {
+    const viewport = window.visualViewport;
+    const width = Math.min((viewport?.width ?? document.documentElement.clientWidth) - 12, 620);
+    const height = (viewport?.height ?? window.innerHeight) - 76;
+    return width > 0 ? Math.floor(height * WIDTH / width) : 0;
+  }
+
   function render(input, images, hanFamily) {
     const canvas = element('canvas');
     const ctx = canvas.getContext('2d');
@@ -114,16 +124,21 @@
     const bold = size => '700 ' + regular(size);
     const titles = layoutText(ctx, input.title, han(37), 735);
     const identities = layoutText(ctx, input.identity, han(32), 735);
-    const review = reviewLines(ctx, input.reviewWords, han(26));
-    const cardY = 247 + 42 * (titles.length - 1) + 37 * identities.length + 31 * (review.lines.length - 1);
+    const review = reviewLines(ctx, input.reviewWords, han(28), han(29));
+    const cardY = 247 + 42 * (titles.length - 1) + 37 * identities.length + REVIEW_LINE_HEIGHT * (review.lines.length - 1);
     const cards = input.activities.map(activity => ({
       ...activity,
       attempts: input.records.filter(record => record.metadata.activityName === activity.label)
         .slice(0, RECENT_ATTEMPTS).reverse()
     }));
-    const cardHeight = card => card.attempts.length ? CARD_HEIGHT : EMPTY_CARD_HEIGHT;
-    const footerY = cards.reduce((y, card) => y + cardHeight(card) + CARD_GAP, cardY);
-    const height = footerY + 138;
+    const activeCount = cards.filter(card => card.attempts.length).length;
+    const emptyCount = cards.length - activeCount;
+    const baseHeight = cardY + activeCount * CARD_HEIGHT + emptyCount * EMPTY_CARD_HEIGHT + cards.length * CARD_GAP + 138;
+    const chartExtra = activeCount ? Math.max(0, Math.min(MAX_CHART_EXTRA,
+      Math.floor((availableReportHeight() - baseHeight) / activeCount))) : 0;
+    const cardHeight = card => card.attempts.length ? CARD_HEIGHT + chartExtra : EMPTY_CARD_HEIGHT;
+    const height = baseHeight + activeCount * chartExtra;
+    const footerY = height - 138;
     canvas.width = WIDTH;
     canvas.height = height;
 
@@ -195,8 +210,8 @@
     ctx.setLineDash([7, 6]);
     line(56, reviewY - 22, 1024, reviewY - 22, GOLD);
     ctx.setLineDash([]);
-    text(review.label, 64, reviewY, han(27), '#524867');
-    review.lines.forEach((row, i) => text(row.text, row.x, reviewY + 31 * i, han(26)));
+    text(review.label, 64, reviewY, han(29), '#524867');
+    review.lines.forEach((row, i) => text(row.text, row.x, reviewY + REVIEW_LINE_HEIGHT * i, han(28)));
 
     function showActivity(card, y) {
       const [tint, edge] = activityStyle[card.key];
@@ -241,15 +256,18 @@
       text('練習次數:' + card.count + '次', 998, y + 31, han(26), MUTED, 'right');
       line(77, y + 60, 1003, y + 60, '#d6cdb8');
       const xs = card.attempts.length === 1 ? [659] : card.attempts.length === 2 ? [460, 805] : [437, 664, 891];
-      const top = y + 78, bottom = y + 150;
-      text('星星得分率', 78, y + 85, bold(26));
+      const top = y + 78, bottom = y + 150 + Math.round(chartExtra * .62);
+      const attemptY = y + 173 + Math.round(chartExtra * .72);
+      const progressY = y + 205 + Math.round(chartExtra * .85);
+      const timeY = y + 233 + Math.round(chartExtra * .95);
+      text('星星得分率', 78, y + 85, bold(28));
       for (const rate of [0, 50, 100]) {
         const axis = bottom - (bottom - top) * rate / 100;
-        text(rate + '%', 313, axis, regular(24), MUTED, 'right');
+        text(rate + '%', 313, axis, regular(26), MUTED, 'right');
         line(330, axis, 985, axis, '#d6cdb8');
       }
-      text('完成狀態／詞彙', 78, y + 204, regular(24), MUTED);
-      text('練習時間', 78, y + 234, regular(25), MUTED);
+      text('完成狀態／詞彙', 78, progressY, regular(26), MUTED);
+      text('練習時間', 78, timeY, regular(27), MUTED);
 
       const points = card.attempts.map((record, index) => {
         const rate = record.totalWords > 0 && Number.isFinite(record.stars)
@@ -268,22 +286,22 @@
           if (py + 10 < bottom) line(x, py + 10, x, bottom, '#dce4d9');
           dot(x, py, complete);
           const label = rate + '% · ' + record.stars + '/' + record.totalWords;
-          if (points.length < 3) {
-            ctx.font = bold(24);
-            rect(x + 12, py - 13, Math.ceil(ctx.measureText(label).width) + 12, 26, 5, PAPER);
-            text(label, x + 18, py, bold(24), color);
+          const labelFont = bold(points.length < 3 ? 27 : 25);
+          ctx.font = labelFont;
+          const labelWidth = ctx.measureText(label).width;
+          if (points.length < 3 && x + 18 + labelWidth <= 1000) {
+            rect(x + 12, py - 15, Math.ceil(labelWidth) + 12, 30, 5, PAPER);
+            text(label, x + 18, py, labelFont, color);
           } else {
-            ctx.font = bold(22);
-            const labelWidth = ctx.measureText(label).width;
-            const labelX = Math.min(x + 15, 1000 - labelWidth);
-            const labelY = py > top + 25 ? py - 19 : py + 19;
-            rect(labelX - 3, labelY - 12, labelWidth + 6, 24, 5, PAPER);
-            text(label, labelX, labelY, bold(22), color);
+            const labelX = Math.min(x, 1000 - labelWidth / 2);
+            const labelY = py > top + 28 ? py - 22 : py + 22;
+            rect(labelX - labelWidth / 2 - 4, labelY - 14, labelWidth + 8, 28, 5, PAPER);
+            text(label, labelX, labelY, labelFont, color, 'center');
           }
         }
-        text('第 ' + record.attempt + ' 次', x, y + 173, bold(23), MUTED, 'center');
-        text((complete ? '已完成' : '未完成') + ' · ' + record.completedWords + '/' + record.totalWords, x, y + 204, bold(26), color, 'center');
-        text(formatTime(record), x, y + 234, regular(25), INK, 'center');
+        text('第 ' + record.attempt + ' 次', x, attemptY, bold(24), MUTED, 'center');
+        text((complete ? '已完成' : '未完成') + ' · ' + record.completedWords + '/' + record.totalWords, x, progressY, bold(27), color, 'center');
+        text(formatTime(record), x, timeY, regular(27), INK, 'center');
       }
     }
 
