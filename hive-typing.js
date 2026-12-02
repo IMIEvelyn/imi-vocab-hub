@@ -326,11 +326,19 @@
     return {section, reset:view.reset};
   }
 
-  function appendHistory(chooser, records, data) {
+  function appendHistory(chooser, records, data, available, identityText) {
     if (!records.length) return;
     const history = node('section', 'hive-lobby-history');
     const heading = node('h2');
     heading.append(node('span', '', '▤ '), bilingual('練習的紀錄', 'Practice history'));
+    const summary = node('header', 'hive-history-report-header');
+    const title = node('div', 'hive-history-report-title');
+    title.append(heading);
+    if (identityText) title.append(node('p', 'hive-history-report-identity', identityText));
+    const report = button('');
+    report.classList.add('hive-history-report-button');
+    report.append(bilingual('查看總紀錄', 'View Report'));
+    summary.append(title, report);
     const table = node('table');
     const header = table.createTHead().insertRow();
     for (const [zh, en] of [['活動','Activity'], ['次數','Times'], ['練習結果','Result'], ['成果','Details']]) {
@@ -362,13 +370,40 @@
       view.onclick = () => LearningRecord.openHistory(record, view);
       row.insertCell().append(view);
     }
-    history.append(heading, table, bilingual('紀錄保存在此裝置', 'Saved on this device'));
+    history.append(summary, table, bilingual('紀錄保存在此裝置', 'Saved on this device'));
     chooser.append(history);
 
     const pending = new Set(records.flatMap(record => (record.reviewWords || []).map(word => word.text.normalize())));
-    const words = IMIStudentVocabulary.read(data.vText, true)
+    const vocabulary = IMIStudentVocabulary.read(data.vText, true);
+    const words = vocabulary
       .filter(word => pending.has(word.str.normalize()))
       .map(word => ({text:word.str, tiles:word.tiles, translation:word.native, speechPlan:word.speechPlan}));
+    const reportStatus = node('p', 'hive-history-report-status');
+    reportStatus.setAttribute('role', 'status');
+    reportStatus.hidden = true;
+    summary.append(reportStatus);
+    report.onclick = async () => {
+      report.disabled = true;
+      reportStatus.hidden = true;
+      try {
+        await loadImiScript('student-report.js?v=1');
+        await window.IMIPracticeReport.open({
+          title: data.mName || 'IMI 華語練習',
+          identity: identityText,
+          studentName: LearningRecord.studentName(),
+          script: IMIChineseFont.detect(vocabulary.map(word => ({word:word.str}))),
+          activities: available.map(key => ({key, label: activityNames[key][0], count: counts.get(activityNames[key][0]) || 0})),
+          records: records.map(record => ({...record, attempt:attempts.get(record.id)})),
+          reviewWords: [...new Map(words.map(word => [word.text.normalize(), word.text])).values()]
+        });
+      } catch (error) {
+        console.error(error);
+        reportStatus.textContent = '無法開啟總紀錄，請再試一次 · Please try again';
+        reportStatus.hidden = false;
+      } finally {
+        report.disabled = false;
+      }
+    };
     const review = makeNeededReview(words);
     if (review) {
       chooser.append(review.section);
@@ -433,7 +468,7 @@
       if (identityText) header.append(node('p','hive-lobby-identity',identityText));
       addLobbyPortrait(header);
       chooser.append(header, trail);
-      appendHistory(chooser, records, data);
+      appendHistory(chooser, records, data, available, identityText);
       chooser.append(notebookArtwork());
       window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     }
