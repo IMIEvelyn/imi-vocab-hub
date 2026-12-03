@@ -86,10 +86,11 @@
     const formStatus = element('p');
     formStatus.setAttribute('role', 'alert');
     const cancel = button('取消', () => editor.close());
+    const remove = button('刪除書籍', () => confirmBookRemoval(editedBook), 'tu-button tml-remove-book');
     const save = element('button', '確認儲存', 'tu-button tu-primary');
     save.type = 'submit';
     const formActions = element('div', undefined, 'tu-row');
-    formActions.append(cancel, save);
+    formActions.append(remove, cancel, save);
     form.append(fields, formStatus, formActions);
     editor.append(editorTitle, form);
     document.body.append(editor);
@@ -102,6 +103,8 @@
     let calendarOpen = false;
     let calendarMonth;
     let applyEdit;
+    let editedBook;
+    let afterEdit;
 
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -110,9 +113,11 @@
         formStatus.textContent = error;
         return;
       }
-      editor.close();
+      const next = afterEdit;
+      if (!next) editor.close();
       persist();
       render();
+      next?.();
     });
 
     function persist() {
@@ -124,10 +129,19 @@
       }
     }
 
-    function editFields(title, definitions, apply) {
+    function prepareEditor(title, action = '確認儲存') {
       editorTitle.textContent = title;
       formStatus.textContent = '';
       fields.replaceChildren();
+      remove.hidden = true;
+      save.hidden = false;
+      save.classList.remove('tml-confirm-delete');
+      save.textContent = action;
+      afterEdit = undefined;
+    }
+
+    function editFields(title, definitions, apply) {
+      prepareEditor(title);
       for (const [name, caption, value, type = 'text', required = false] of definitions) {
         const label = element('label', caption);
         const input = element('input');
@@ -143,6 +157,7 @@
     }
 
     function editBook(book) {
+      editedBook = book;
       editFields(book ? '編輯書名' : '新增教材書名',
         [['name', '書名', book?.name ?? '', 'text', true]], values => {
           const name = values.get('name').trim();
@@ -151,6 +166,54 @@
           if (book) book.name = name;
           else library.books.push({id: crypto.randomUUID(), name});
         });
+      remove.hidden = !book;
+    }
+
+    function confirmBookRemoval(book) {
+      const materials = library.materials.filter(material => material.bookId === book.id);
+      if (materials.length) {
+        prepareEditor('移動教材', '確認移動');
+        fields.append(element('p', `《${book.name}》還有 ${materials.length} 份教材。請先移動教材，再刪除書籍。`));
+        const destinations = library.books.filter(entry => entry !== book);
+        if (!destinations.length) {
+          fields.append(element('p', '請先新增另一本書籍，再移動教材。'));
+          applyEdit = () => '請先新增另一本書籍。';
+          save.hidden = true;
+          cancel.focus();
+          return;
+        }
+        const label = element('label', '移動到');
+        const target = element('select');
+        target.name = 'destination';
+        target.required = true;
+        const placeholder = element('option', '請選擇書籍');
+        placeholder.value = '';
+        target.append(placeholder);
+        for (const entry of destinations) {
+          const option = element('option', entry.name);
+          option.value = entry.id;
+          target.append(option);
+        }
+        label.append(target);
+        fields.append(label);
+        applyEdit = values => {
+          const destination = destinations.find(entry => entry.id === values.get('destination'));
+          if (!destination) return '請選擇要移到哪本書。';
+          for (const material of materials) material.bookId = destination.id;
+        };
+        afterEdit = () => confirmBookRemoval(book);
+        target.focus();
+        return;
+      }
+
+      prepareEditor('刪除書籍', '確認刪除');
+      save.classList.add('tml-confirm-delete');
+      fields.append(element('p', `要刪除《${book.name}》嗎？`));
+      applyEdit = () => {
+        if (library.materials.some(material => material.bookId === book.id)) return '請先移動書中的教材。';
+        library.books = library.books.filter(entry => entry !== book);
+      };
+      cancel.focus();
     }
 
     function editMaterial(material) {

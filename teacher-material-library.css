@@ -217,3 +217,16 @@
 @media (max-width: 480px) {
   .tml-paper { padding: 14px 12px; }
 }
+
+.imi-teacher .tml-editor .tml-remove-book {
+  margin-inline-end: auto;
+  color: #a1303d;
+}
+
+.imi-teacher .tml-editor .tml-confirm-delete {
+  background-color: #96313c;
+  border-color: #96313c;
+  color: #fff;
+}
+
+.imi-teacher .tml-editor .tu-button[hidden] { display: none; }
