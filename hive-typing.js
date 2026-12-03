@@ -487,11 +487,18 @@
         const card = activityCard(label, english, activity);
         const entries = records.filter(record => record.metadata.activityName === label);
         const done = entries.some(record => !record.incomplete);
-        const status = done ? ['✓ 已完成', 'Done'] : entries.length
-          ? ['◐ 未完成', 'Incomplete'] : ['○ 尚未練習', 'Not started'];
+        const status = done ? ['已完成', 'Done'] : entries.length
+          ? ['未完成', 'Incomplete'] : ['○ 尚未練習', 'Not started'];
         const badge = node('span','hive-lobby-status');
         const statusLine = bilingual(...status);
-        badge.append(statusLine);
+        const statusGroup = node('span', 'hive-lobby-status-group');
+        if (entries.length) {
+          const mark = node('span', 'hive-lobby-status-mark ' + (done ? 'is-star' : 'is-half-circle'));
+          mark.setAttribute('aria-hidden', 'true');
+          statusGroup.append(mark);
+        }
+        statusGroup.append(statusLine);
+        badge.append(statusGroup);
         if (done) {
           badge.classList.add('is-done');
           const latest = entries.find(record => !record.incomplete);
@@ -499,7 +506,7 @@
           if (Number.isFinite(seconds) && seconds >= 0) {
             const duration = node('span', '', '🕒 ' + (seconds >= 60 ? Math.floor(seconds / 60) + ' 分鐘 ' : '') + seconds % 60 + ' 秒');
             duration.className = 'hive-lobby-duration';
-            statusLine.firstElementChild.prepend(duration, document.createTextNode('　'));
+            badge.prepend(duration);
           }
         }
         card.querySelector('.hive-activity-arrow').replaceWith(badge);

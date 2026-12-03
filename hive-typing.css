@@ -712,8 +712,35 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-progress-lobby .hive-activity-caption strong { font-size: clamp(.92rem, 4.3vw, 1.2rem); }
 .hive-bilingual { display: inline-flex; flex-direction: column; line-height: 1.25; }
 .hive-bilingual small, .hive-material-english { display: block; font-size: .77em; font-weight: 500; }
-.hive-lobby-status { font-size: .78rem; color: #554b60; text-align: center; }
+.hive-lobby-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px 7px;
+  font-size: .78rem;
+  color: #554b60;
+  text-align: center;
+}
+.hive-lobby-status-group { display: inline-flex; align-items: flex-start; gap: 4px; }
+.hive-lobby-status .hive-bilingual { align-items: center; }
+.hive-lobby-status small[hidden] { display: none; }
+.hive-lobby-duration { line-height: 1.25; white-space: nowrap; }
+.hive-lobby-status-mark { flex: none; width: 1em; height: 1em; margin-block-start: .12em; }
+.hive-lobby-status-mark.is-star {
+  background: #326b58;
+  clip-path: polygon(50% 0%, 64% 31%, 98% 35%, 73% 57%, 79% 92%, 50% 75%, 21% 92%, 27% 57%, 2% 35%, 36% 31%);
+}
+.hive-lobby-status-mark.is-half-circle {
+  box-sizing: border-box;
+  border: 1px solid #80384d;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #80384d 50%, #fffcf5 50%);
+}
 .hive-lobby-status.is-done { color: #28603c; }
+@media (max-width: 360px) {
+  .hive-lobby-status { max-width: 7.25rem; }
+}
 .hive-lobby-history h2, .hive-needed-review h2 { font-size: 1.15rem; margin: 10px 0 8px; color: #292b43; }
 .hive-lobby-history table {
   width: 100%;
