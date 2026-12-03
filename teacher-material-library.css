@@ -44,7 +44,13 @@
 
 .tml-count { font-size: .9rem; color: #655b63; }
 .tml-date-control { position: relative; }
-.imi-teacher .tml-date-trigger { display: inline-flex; align-items: center; gap: 7px; }
+.imi-teacher .tml-date-trigger {
+  min-width: 174px;
+  min-height: 46px;
+  padding-inline: 14px;
+  gap: 9px;
+  font-size: 1.0625rem;
+}
 .tml-date-trigger::after { content: ""; border: 5px solid transparent; border-top-color: #776583; transform: translateY(3px); }
 .tml-paper svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 
@@ -96,7 +102,9 @@
 
 .tml-welcome {
   display: grid;
-  grid-column: span 2;
+  grid-column: 1 / -1;
+  justify-self: end;
+  width: calc(66.6667% - 6px);
   grid-template-columns: minmax(0, 1fr) minmax(80px, 35%);
   align-items: end;
   min-height: 168px;
@@ -120,10 +128,17 @@
   margin-top: -43px;
 }
 .tml-greeting { align-self: center; display: grid; justify-items: start; gap: 7px; min-width: 0; padding-block: 13px; }
-.tml-greeting p { margin: 0; color: #675b58; font-size: .9rem; }
+.tml-greeting p { margin: 0; color: #675b58; font-size: 1.025rem; }
 .tml-greeting p span { white-space: nowrap; }
-.tml-greeting strong { color: #4d3b5a; font-size: .95rem; }
-.tml-greeting .tu-button { margin-top: 4px; }
+.tml-greeting strong { color: #4d3b5a; font-size: 1.1rem; }
+.imi-teacher .tml-greeting .tu-button {
+  max-width: 100%;
+  min-height: 43px;
+  margin-top: 4px;
+  padding-inline: clamp(10px, 2.3cqw, 19px);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
 
 .tml-calendar {
   position: absolute;
@@ -192,7 +207,7 @@
 
 @container (max-width: 570px) {
   .tml-books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px 13px; }
-  .tml-welcome { margin-top: 10px; }
+  .tml-welcome { width: 100%; margin-top: 10px; }
 }
 @container (max-width: 470px) {
   .tml-welcome { border-radius: 40px; padding-inline: 15px; }

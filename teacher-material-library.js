@@ -282,7 +282,7 @@
       writing.append(dateLine, element('strong', message),
         button('＋ 新增教材書名', () => editBook(), 'tu-button tu-primary'));
       welcome.append(writing, image);
-      grid.insertBefore(welcome, grid.children[4] ?? null);
+      grid.append(welcome);
       return grid;
     }
 
