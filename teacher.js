@@ -788,6 +788,8 @@ function showMaterialSave(closeAfter){
     book.append(option);
   }
   book.required=true;
+  const className=field(form,'tuSaveClass','班級分類');
+  className.value=draft.className;
   const group=field(form,'tuSaveGroup','課次／主題');
   group.required=true;
   const error=el('p');
@@ -809,7 +811,7 @@ function showMaterialSave(closeAfter){
       return;
     }
     try{
-      const saved=materialLibrary.saveLinks({...draft,bookId:book.value,group:group.value});
+      const saved=materialLibrary.saveLinks({...draft,bookId:book.value,group:group.value,className:className.value});
       savedMaterialId=saved.id;
       $('tuSaveMaterial').hidden=true;
       hideLinkAction();
@@ -818,8 +820,11 @@ function showMaterialSave(closeAfter){
     }catch(problem){error.textContent=problem.message;}
   });
 }
+function materialLocation(saved){
+  return ['「'+saved.bookName+'」',saved.className,saved.group].filter(Boolean).join(' · ');
+}
 function showSavedLocation(saved, action){
-  $('tuHTMLStatus').textContent=action+'至「'+saved.bookName+'」 · '+saved.group;
+  $('tuHTMLStatus').textContent=action+'至'+materialLocation(saved);
 }
 function copyLink(url,manual){
   const copy=button('複製連結',async()=>{
@@ -876,7 +881,7 @@ function openSavedMaterialUpdate(id){
   for(const choice of picker.querySelectorAll('input'))choice.checked=codes.has(choice.value);
   picker.querySelector('.tu-html-choices').dispatchEvent(new Event('change'));
   openHTMLSettings();
-  $('tuHTMLStatus').textContent='準備更新「'+saved.bookName+'」 · '+saved.group+' · '+saved.title+'。';
+  $('tuHTMLStatus').textContent='準備更新'+materialLocation(saved)+' · '+saved.title+'。';
 }
 function publicationRow(code,url,materialTitle){
   const row=el('section',undefined,'tu-published-language');
@@ -929,7 +934,7 @@ function generate(){
     }
     const data=payload(),token=StudentLinks.encode(data).token;
     const draft={
-      title:data.mName,date:data.dStr,
+      title:data.mName,date:data.dStr,className:data.cName.trim(),
       variants:selected.map(code=>({
         code,language:IMIStudentLanguage.languages[code],
         url:SCRIPT_URL+'?data='+token+(code==='en'?'':'&lang='+code)
@@ -970,7 +975,7 @@ function generate(){
     });
     const actions=el('div',undefined,'tu-row');
     actions.append(button('取消',hideLinkAction),newMaterial,update);
-    section.append(el('p','將更新「'+saved.bookName+'」 · '+saved.group+' · '+saved.title+'。'),
+    section.append(el('p','將更新'+materialLocation(saved)+' · '+saved.title+'。'),
       el('p','更新後的指引版本：'+draft.variants.map(item=>item.language).join('、')),error,actions);
   }catch(error){StudentLinks.notice(error.message,true);}
 }

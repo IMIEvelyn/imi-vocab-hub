@@ -81,6 +81,19 @@
 
   function mount({copyLink, makeQR, openUpdate}) {
     const library = loadLibrary();
+    for (const material of library.materials) {
+      if (typeof material.className === 'string') continue;
+      const url = studentUrl(material.variants?.[0]?.url);
+      material.className = '';
+      if (url) {
+        try {
+          const data = StudentLinks.decode(new URL(url).searchParams.get('data'));
+          material.className = typeof data.cName === 'string' ? data.cName.trim() : '';
+        } catch {
+          // Older entries without a readable student link remain unclassified.
+        }
+      }
+    }
     const panel = element('section');
     panel.id = 'tuMaterialLibraryPanel';
     panel.hidden = true;
@@ -109,6 +122,7 @@
 
     let currentBook;
     let currentGroup = '';
+    let currentClass = null;
     let selectedDate = '';
     let highlightedMaterial = '';
     let openedDate;
@@ -232,19 +246,23 @@
       editFields('編輯教材', [
         ['title', '教材名稱', material.title, 'text', true],
         ['date', '日期', material.date, 'date', true],
-        ['group', '冊別／課次／主題', material.group]
+        ['group', '冊別／課次／主題', material.group],
+        ['className', '班級分類', material.className]
       ], values => {
         const title = values.get('title').trim();
         if (!title) return '請輸入教材名稱。';
         material.title = title;
         material.date = values.get('date');
         material.group = values.get('group').trim();
+        material.className = values.get('className').trim();
         currentGroup = material.group;
+        currentClass = null;
       });
     }
 
     function viewBook(book, material) {
       currentBook = book;
+      currentClass = null;
       currentGroup = material?.group ?? library.materials.find(entry => entry.bookId === book.id)?.group ?? '';
       highlightedMaterial = material?.id ?? '';
       calendarOpen = false;
@@ -379,7 +397,7 @@
         if (!book) continue;
         const result = button('', () => viewBook(book, material), 'tml-search-item');
         result.append(element('strong', material.title),
-          element('span', [book.name, material.group].filter(Boolean).join(' · ')));
+          element('span', [book.name, material.group, material.className].filter(Boolean).join(' · ')));
         section.append(result);
       }
       return section;
@@ -412,13 +430,43 @@
       select.value = groups.includes(currentGroup) ? currentGroup : groups[0];
       select.addEventListener('change', () => {
         currentGroup = select.value;
+        currentClass = null;
         highlightedMaterial = '';
         render();
         panel.querySelector('.tml-inner select').focus();
       });
       inner.append(select);
-      const visible = materials.filter(material => material.group === select.value);
-      visible.forEach((material, index) => inner.append(materialCard(material, index)));
+      const lessonMaterials = materials.filter(material => material.group === select.value);
+      const classes = [...new Set(lessonMaterials.map(material => material.className))];
+      if (currentClass !== null && !classes.includes(currentClass)) currentClass = null;
+      const filters = element('div', undefined, 'tml-class-filters');
+      filters.setAttribute('role', 'group');
+      filters.setAttribute('aria-label', '依班級篩選');
+      for (const className of [null, ...classes]) {
+        const filter = button(className === null ? '全部班級' : className || '未分類', () => {
+          currentClass = className;
+          highlightedMaterial = '';
+          render();
+          panel.querySelector('.tml-class-filters [aria-pressed="true"]').focus();
+        });
+        filter.setAttribute('aria-pressed', String(className === currentClass));
+        filters.append(filter);
+      }
+      inner.append(filters);
+      const byTitle = new Map();
+      for (const material of lessonMaterials) {
+        if (currentClass !== null && material.className !== currentClass) continue;
+        if (!byTitle.has(material.title)) byTitle.set(material.title, []);
+        byTitle.get(material.title).push(material);
+      }
+      for (const [title, entries] of byTitle) {
+        const section = element('section', undefined, 'tml-lesson');
+        const heading = element('h3', title);
+        const cards = element('div', undefined, 'tml-class-cards');
+        entries.forEach(material => cards.append(materialCard(material, classes.indexOf(material.className))));
+        section.append(heading, cards);
+        inner.append(section);
+      }
       return inner;
     }
 
@@ -430,7 +478,12 @@
       const head = element('header');
       const ribbon = element('span', undefined, 'tml-ribbon');
       ribbon.append(icon('book-open'));
-      head.append(ribbon, element('h3', material.title));
+      head.append(ribbon, element('h4', material.className || '未分類'));
+      if (material.date) {
+        const date = element('time', '製作日期 ' + material.date.replaceAll('-', '/'), 'tml-material-date');
+        date.dateTime = material.date;
+        head.append(date);
+      }
       card.append(head);
       for (const variant of material.variants ?? []) {
         const row = element('div', undefined, 'tml-material-row');
@@ -446,7 +499,9 @@
           view.href = url;
           view.target = '_blank';
           view.rel = 'noopener noreferrer';
-          actions.append(copyLink(url, manual));
+          const copy = copyLink(url, manual);
+          copy.classList.add('tu-primary');
+          actions.append(copy);
           try {
             actions.append(makeQR(url, material.title, variant.code, variant.language).download);
           } catch {
@@ -493,7 +548,7 @@
       return book ? {...material, bookName: book.name} : null;
     }
 
-    function saveLinks({id, bookId, group, title, date, variants}) {
+    function saveLinks({id, bookId, group, className = '', title, date, variants}) {
       const previous = savedMaterial(id);
       if (id && !previous) throw Error('找不到原教材，請重新選擇書籍。');
       const book = library.books.find(entry => entry.id === (previous?.bookId ?? bookId));
@@ -502,7 +557,8 @@
         id: previous?.id ?? crypto.randomUUID(),
         bookId: book.id,
         group: previous?.group ?? group.trim(),
-        title, date, variants
+        className: previous?.className ?? className.trim(),
+        title, date: previous?.date ?? date, variants
       };
       const materials = previous
         ? library.materials.map(entry => entry.id === id ? material : entry)

@@ -773,7 +773,7 @@ body {
 
 </style>
 <link rel="stylesheet" href="teacher.css?v=teacher-readable-3">
-<link rel="stylesheet" href="teacher-material-library.css?v=6">
+<link rel="stylesheet" href="teacher-material-library.css?v=7">
 <style>[data-student-en][hidden]{display:none!important}</style>
 <link rel="stylesheet" href="hive-typing.css?v=30">
 <link rel="stylesheet" href="hive-listening.css?v=7">
@@ -3189,10 +3189,10 @@ async function startImi(){
     await Promise.all([
       'vendor/pdf-lib.min.js','vendor/qrcode.js','pdf-font-coverage.js?v=1.5.12',
       'teacher-pdf.js?v=1.5.12','teacher-icons.js','teacher-speech-map.js?v=1.5.7',
-      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11','teacher-material-library.js?v=4'
+      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11','teacher-material-library.js?v=5'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=2');
-    await loadImiScript('teacher.js?v=material-library-2');
+    await loadImiScript('teacher.js?v=material-library-3');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){
