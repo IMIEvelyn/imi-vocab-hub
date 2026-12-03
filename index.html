@@ -3184,6 +3184,11 @@ async function startImi(){
     bootImiPage(data);
     return;
   }
+  // Keep existing student links on GitHub Pages and route teachers through central authorization.
+  if(location.origin==='https://imievelyn.github.io'){
+    location.replace('https://imi-mandarin-activities-evelyn.mauvelady1123.chatgpt.site/vocab-managed');
+    return;
+  }
   const logo=document.getElementById('teacherLogo');
   logo.src=logo.dataset.src;
   try{
