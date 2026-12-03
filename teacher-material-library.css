@@ -230,3 +230,18 @@
 }
 
 .imi-teacher .tml-editor .tu-button[hidden] { display: none; }
+
+.imi-teacher #tuSaveMaterial[hidden], .imi-teacher .tu-link-action[hidden],
+.imi-teacher .tml-material-actions input[hidden] { display: none; }
+
+.imi-teacher .tu-link-action {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #d7ccdf;
+  border-radius: 12px;
+  background: #faf5fc;
+}
+.imi-teacher .tu-link-action h3 { margin: 0; }
+.imi-teacher .tu-link-action [role="alert"]:empty { display: none; }
+.imi-teacher .tu-link-action [role="alert"] { color: #a1303d; }
+.imi-teacher .tml-material-actions input { flex: 1 0 100%; min-width: 0; }

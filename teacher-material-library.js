@@ -67,7 +67,19 @@
     return svg;
   }
 
-  function mount() {
+  function studentUrl(value) {
+    try {
+      const url = new URL(value);
+      const pagePath = path => path.replace(/index\.html$/, '');
+      if (url.origin === location.origin && pagePath(url.pathname) === pagePath(location.pathname)
+          && url.searchParams.get('data')) return url.href;
+    } catch {
+      // A missing or invalid stored URL has no available link actions.
+    }
+    return null;
+  }
+
+  function mount({copyLink, makeQR, openUpdate}) {
     const library = loadLibrary();
     const panel = element('section');
     panel.id = 'tuMaterialLibraryPanel';
@@ -423,16 +435,39 @@
       for (const variant of material.variants ?? []) {
         const row = element('div', undefined, 'tml-material-row');
         const actions = element('div', undefined, 'tml-material-actions');
-        for (const caption of ['複製連結', '下載 QR', '預覽學生版']) {
-          const action = element('button', caption, caption === '複製連結' ? 'tu-button tu-primary' : 'tu-button');
-          action.type = 'button';
-          action.disabled = true;
-          actions.append(action);
+        const url = studentUrl(variant.url);
+        if (url) {
+          const manual = element('input');
+          manual.readOnly = true;
+          manual.hidden = true;
+          manual.value = url;
+          manual.setAttribute('aria-label', variant.language + '學生連結');
+          const view = element('a', '預覽學生版', 'tu-button');
+          view.href = url;
+          view.target = '_blank';
+          view.rel = 'noopener noreferrer';
+          actions.append(copyLink(url, manual));
+          try {
+            actions.append(makeQR(url, material.title, variant.code, variant.language).download);
+          } catch {
+            actions.append(element('span', '連結太長，請使用複製連結分享。', 'tu-status'));
+          }
+          actions.append(view, manual);
+        } else {
+          for (const caption of ['複製連結', '下載 QR', '預覽學生版']) {
+            const action = element('button', caption, 'tu-button');
+            action.type = 'button';
+            action.disabled = true;
+            actions.append(action);
+          }
         }
         row.append(element('strong', variant.language), actions);
         card.append(row);
       }
       const controls = element('div', undefined, 'tml-material-controls');
+      if (material.variants?.some(item => studentUrl(item.url))) {
+        controls.append(button('更新學生連結', () => openUpdate(material.id)));
+      }
       controls.append(button('編輯教材', () => editMaterial(material)),
         button('移出教材', () => {
           if (!confirm(`將「${material.title}」移出「${currentBook.name}」？`)) return;
@@ -451,8 +486,42 @@
       panel.replaceChildren(paper, status);
     }
 
+    function savedMaterial(id) {
+      const material = library.materials.find(entry => entry.id === id);
+      if (!material) return null;
+      const book = library.books.find(entry => entry.id === material.bookId);
+      return book ? {...material, bookName: book.name} : null;
+    }
+
+    function saveLinks({id, bookId, group, title, date, variants}) {
+      const previous = savedMaterial(id);
+      if (id && !previous) throw Error('找不到原教材，請重新選擇書籍。');
+      const book = library.books.find(entry => entry.id === (previous?.bookId ?? bookId));
+      if (!book) throw Error('請先選擇書籍。');
+      const material = {
+        id: previous?.id ?? crypto.randomUUID(),
+        bookId: book.id,
+        group: previous?.group ?? group.trim(),
+        title, date, variants
+      };
+      const materials = previous
+        ? library.materials.map(entry => entry.id === id ? material : entry)
+        : [...library.materials, material];
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({...library, materials}));
+      } catch {
+        throw Error('無法保存到此瀏覽器。學生連結仍可複製，請確認瀏覽器儲存空間後再試。');
+      }
+      library.materials = materials;
+      if (openedDate) render();
+      return {...material, bookName: book.name};
+    }
+
     return {
       panel,
+      books: () => library.books.map(({id, name}) => ({id, name})),
+      savedMaterial,
+      saveLinks,
       open() {
         if (!openedDate) {
           openedDate = new Date();

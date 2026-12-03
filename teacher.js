@@ -1,7 +1,8 @@
 /* IMI teacher upgrade 1.5.6. Student links are generated locally. */
 (()=>{'use strict';const D=IMIVocabData,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,publishedData='',publicationEpoch=0,lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
+let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,publishedData='',lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
 let publishingAwaitingAudit=false, materialLibrary;
+let generatedMaterial=null, savedMaterialId=null;
 let unifiedDisplayMode='false', activityDisplayModes={};
 const displayActivities = [
   ['pairing', 'tuPairing', '詞序配對'],
@@ -180,7 +181,7 @@ const dash=$('auditDashboard');
 dash.replaceChildren();
 dash.style.display='block';
 wp.append(summary,dash);
-materialLibrary=IMITeacherMaterialLibrary.mount();
+materialLibrary=IMITeacherMaterialLibrary.mount({copyLink, makeQR:studentLinkQR, openUpdate:openSavedMaterialUpdate});
 work.append(tabs,wp,makePDF(),materialLibrary.panel);
 const firstTab=tabs.firstElementChild;
 firstTab.setAttribute('aria-selected','true');
@@ -257,11 +258,14 @@ function loadMaterialPhonetics(){
 }
 function toggleLabel(){const b=[...document.querySelectorAll('.tu-sidebar button')].find(x=>['展開資料','收合資料'].includes(x.textContent));if(b)b.textContent=$('vocabInput').hidden?'展開資料':'收合資料';}
 function invalidatePublication(){
-  publicationEpoch++;
   publishedData='';
   $('linkResult').replaceChildren();
   $('linkResult').hidden=true;
-  $('tuPublishLinks').textContent='產生學生連結';
+  const saved=materialLibrary?.savedMaterial(savedMaterialId);
+  $('tuPublishLinks').textContent=saved?'更新本次學生連結':'產生學生連結';
+  $('tuSaveMaterial').hidden=true;
+  $('tuLinkAction').hidden=true;
+  generatedMaterial=null;
 }
 function stale(){
   if (!publishedData) return;
@@ -626,7 +630,7 @@ function makeHTMLSettings(){
   heading.id='tuHTMLTitle';
   panel.setAttribute('aria-labelledby',heading.id);
   const header=el('header',undefined,'tu-html-header');
-  const close=button('關閉',()=>panel.close());
+  const close=button('關閉',requestHTMLClose);
   close.classList.add('tu-html-close');
   header.append(heading,close);
   panel.append(header);
@@ -662,7 +666,13 @@ function makeHTMLSettings(){
   const actions=el('div',undefined,'tu-row');
   const produce=button('產生學生連結',generate,true);
   produce.id='tuPublishLinks';
-  actions.append(produce);
+  const saveMaterial=button('保存/加入教材管理區',()=>showMaterialSave(false));
+  saveMaterial.id='tuSaveMaterial';
+  saveMaterial.hidden=true;
+  actions.append(produce,saveMaterial);
+  const linkAction=el('section',undefined,'tu-link-action');
+  linkAction.id='tuLinkAction';
+  linkAction.hidden=true;
   const status=el('p',undefined,'tu-status');
   status.id='tuHTMLStatus';
   status.setAttribute('role','status');
@@ -675,7 +685,7 @@ function makeHTMLSettings(){
   result.hidden=true;
   const settings=el('div');
   settings.id='tuHTMLControls';
-  settings.append(label,picker,actions,$('linkEnvironmentWarning'),$('linkNotice'),status,result);
+  settings.append(label,picker,actions,linkAction,$('linkEnvironmentWarning'),$('linkNotice'),status,result);
 
   const preview=el('section',undefined,'tu-html-preview');
   preview.id='tuHTMLPreview';
@@ -692,11 +702,14 @@ function makeHTMLSettings(){
   preview.append(toolbar,frame);
   panel.append(settings,preview);
   panel.addEventListener('cancel',event=>{
-    if(preview.hidden)return;
     event.preventDefault();
-    closeHTMLPreview(true);
+    if(preview.hidden) requestHTMLClose();
+    else closeHTMLPreview(true);
   });
-  panel.addEventListener('close',()=>closeHTMLPreview(false));
+  panel.addEventListener('close',()=>{
+    closeHTMLPreview(false);
+    $('tuLinkAction').hidden=true;
+  });
 }
 let previewPosition=0,previewOpener=null;
 function openHTMLPreview(url,name,opener){
@@ -731,7 +744,141 @@ function openHTMLSettings(){
   const panel=$('tuHTMLSettings');
   if(!panel.open)panel.showModal();
 }
-function publicationRow(code,url){
+function linkActionPanel(title){
+  const section=$('tuLinkAction');
+  const heading=el('h3',title);
+  heading.id='tuLinkActionTitle';
+  heading.tabIndex=-1;
+  section.replaceChildren(heading);
+  section.setAttribute('aria-labelledby',heading.id);
+  section.hidden=false;
+  heading.focus();
+  return section;
+}
+function hideLinkAction(){
+  $('tuLinkAction').hidden=true;
+  const save=$('tuSaveMaterial');
+  (save.hidden?$('tuPublishLinks'):save).focus();
+}
+function requestHTMLClose(){
+  const panel=$('tuHTMLSettings');
+  if(!generatedMaterial || $('tuSaveMaterial').hidden){
+    panel.close();
+    return;
+  }
+  closeHTMLPreview(false);
+  const section=linkActionPanel('加入教材管理');
+  const actions=el('div',undefined,'tu-row');
+  actions.append(button('保存/加入教材管理區',()=>showMaterialSave(true),true),button('直接關閉',()=>panel.close()));
+  section.append(el('p','要把本次學生連結保存到教材管理嗎？'),actions);
+}
+function showMaterialSave(closeAfter){
+  const draft=generatedMaterial;
+  if(!draft)return;
+  const section=linkActionPanel('保存/加入教材管理區');
+  const form=el('form');
+  const book=field(form,'tuSaveBook','書名','select');
+  const blank=el('option','請選擇書籍');
+  blank.value='';
+  book.append(blank);
+  const books=materialLibrary.books();
+  for(const entry of books){
+    const option=el('option',entry.name);
+    option.value=entry.id;
+    book.append(option);
+  }
+  book.required=true;
+  const group=field(form,'tuSaveGroup','課次／主題');
+  group.required=true;
+  const error=el('p');
+  error.setAttribute('role','alert');
+  const submit=el('button','確認保存','tu-button tu-primary');
+  submit.type='submit';
+  submit.disabled=!books.length;
+  if(!books.length)error.textContent='請先到教材管理新增書籍。';
+  const controls=el('div',undefined,'tu-row');
+  controls.append(button('取消',hideLinkAction),submit);
+  form.append(error,controls);
+  section.append(el('p',[draft.title,draft.date,draft.variants.map(item=>item.language).join('、')].filter(Boolean).join(' · ')),form);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(draft!==generatedMaterial)return;
+    if(!group.value.trim()){
+      error.textContent='請填寫課次或主題。';
+      group.focus();
+      return;
+    }
+    try{
+      const saved=materialLibrary.saveLinks({...draft,bookId:book.value,group:group.value});
+      savedMaterialId=saved.id;
+      $('tuSaveMaterial').hidden=true;
+      hideLinkAction();
+      showSavedLocation(saved,'已保存');
+      if(closeAfter)$('tuHTMLSettings').close();
+    }catch(problem){error.textContent=problem.message;}
+  });
+}
+function showSavedLocation(saved, action){
+  $('tuHTMLStatus').textContent=action+'至「'+saved.bookName+'」 · '+saved.group;
+}
+function copyLink(url,manual){
+  const copy=button('複製連結',async()=>{
+    try{
+      await navigator.clipboard.writeText(url);
+      if(!copy.isConnected)return;
+      copy.textContent='已複製連結';
+      copy.classList.add('tu-copy-success');
+    }catch(_){
+      if(!copy.isConnected)return;
+      manual.hidden=false;
+      manual.focus();
+      manual.select();
+    }
+  });
+  return copy;
+}
+function studentLinkQR(url,title,code,language){
+  const qr=qrcode(0,'M');
+  qr.addData(url);
+  qr.make();
+  const canvas=el('canvas');
+  const ctx=canvas.getContext('2d');
+  const size=qr.getModuleCount(),scale=4,pad=4;
+  canvas.width=canvas.height=(size+pad*2)*scale;
+  canvas.className='tu-qr';
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',language+' QR Code');
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#30303d';
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    if(qr.isDark(y,x))ctx.fillRect((x+pad)*scale,(y+pad)*scale,scale,scale);
+  }
+  const download=button('下載 QR',()=>{
+    const a=el('a');
+    a.href=canvas.toDataURL('image/png');
+    a.download=(title||'IMI').replace(/[^\p{L}\p{N} _-]/gu,'_')+'_'+code+'_QR.png';
+    document.body.append(a);
+    a.click();
+    a.remove();
+  });
+  return {canvas,download};
+}
+function openSavedMaterialUpdate(id){
+  const saved=materialLibrary.savedMaterial(id);
+  if(!saved)return;
+  if(generatedMaterial&&!$('tuSaveMaterial').hidden &&
+      !confirm('本次學生連結尚未保存。要改為更新「'+saved.title+'」嗎？'))return;
+  savedMaterialId=id;
+  invalidatePublication();
+  const picker=$('tuHTMLLanguagesPicker');
+  const codes=new Set(saved.variants.map(item=>item.code));
+  for(const choice of picker.querySelectorAll('input'))choice.checked=codes.has(choice.value);
+  picker.querySelector('.tu-html-choices').dispatchEvent(new Event('change'));
+  openHTMLSettings();
+  $('tuHTMLStatus').textContent='準備更新「'+saved.bookName+'」 · '+saved.group+' · '+saved.title+'。';
+}
+function publicationRow(code,url,materialTitle){
   const row=el('section',undefined,'tu-published-language');
   row.dataset.language=code;
   const wording=el('div');
@@ -747,49 +894,13 @@ function publicationRow(code,url){
   manual.hidden=true;
   manual.value=url;
   manual.setAttribute('aria-label',title.textContent+'學生連結');
-  const copy=button('複製連結',async()=>{
-    const epoch=publicationEpoch;
-    try{
-      await navigator.clipboard.writeText(url);
-      if(epoch!==publicationEpoch) return;
-      copy.textContent='已複製連結';
-      copy.classList.add('tu-copy-success');
-    }catch(_){
-      if(epoch!==publicationEpoch) return;
-      manual.hidden=false;
-      manual.focus();
-      manual.select();
-    }
-  });
-  links.append(copy,short,view);
+  links.append(copyLink(url,manual),short,view);
   wording.append(title,links,manual);
   row.append(wording);
   try {
-    const qr=qrcode(0,'M');
-    qr.addData(url);
-    qr.make();
+    const {canvas,download}=studentLinkQR(url,materialTitle,code,title.textContent);
     const figure=el('figure');
-    const canvas=el('canvas');
-    const ctx=canvas.getContext('2d');
-    const size=qr.getModuleCount(), scale=4, pad=4;
-    canvas.width=canvas.height=(size+pad*2)*scale;
-    canvas.className='tu-qr';
-    canvas.setAttribute('role','img');
-    canvas.setAttribute('aria-label',title.textContent+' QR Code');
-    ctx.fillStyle='#fff';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle='#30303d';
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      if(qr.isDark(y,x))ctx.fillRect((x+pad)*scale,(y+pad)*scale,scale,scale);
-    }
-    figure.append(canvas,button('下載 QR',()=>{
-      const a=el('a');
-      a.href=canvas.toDataURL('image/png');
-      a.download=(($('inputMaterialName').value||'IMI').replace(/[^\p{L}\p{N} _-]/gu,'_'))+'_'+code+'_QR.png';
-      document.body.append(a);
-      a.click();
-      a.remove();
-    }));
+    figure.append(canvas,download);
     row.append(figure);
   }catch(_){
     wording.append(el('p','連結太長，請使用複製連結分享。','tu-status'));
@@ -817,17 +928,50 @@ function generate(){
       return;
     }
     const data=payload(),token=StudentLinks.encode(data).token;
-    const rows=selected.map(code=>{
-      const url=SCRIPT_URL+'?data='+token+(code==='en'?'':'&lang='+code);
-      return publicationRow(code,url);
+    const draft={
+      title:data.mName,date:data.dStr,
+      variants:selected.map(code=>({
+        code,language:IMIStudentLanguage.languages[code],
+        url:SCRIPT_URL+'?data='+token+(code==='en'?'':'&lang='+code)
+      }))
+    };
+    const saved=materialLibrary.savedMaterial(savedMaterialId);
+    const showResults=target=>{
+      invalidatePublication();
+      savedMaterialId=target?.id ?? null;
+      generatedMaterial=draft;
+      publishedData=JSON.stringify(data);
+      const result=$('linkResult');
+      result.append(el('p','每種語言的學生連結已產生，請複製保存。'),
+        ...draft.variants.map(item=>publicationRow(item.code,item.url,draft.title)));
+      result.hidden=false;
+      $('tuHTMLLanguagesPicker').open=false;
+      $('tuPublishLinks').textContent='更新本次學生連結';
+      $('tuSaveMaterial').hidden=!!target;
+      if(target)showSavedLocation(target,'已同步更新');
+    };
+    if(!saved){
+      showResults(null);
+      return;
+    }
+    const section=linkActionPanel('更新教材管理');
+    const error=el('p');
+    error.setAttribute('role','alert');
+    const update=button('確認同步更新',()=>{
+      try{
+        const updated=materialLibrary.saveLinks({...draft,id:saved.id});
+        showResults(updated);
+        $('tuPublishLinks').focus();
+      }catch(problem){error.textContent=problem.message;}
+    },true);
+    const newMaterial=button('另存新教材',()=>{
+      showResults(null);
+      showMaterialSave(false);
     });
-    invalidatePublication();
-    publishedData=JSON.stringify(data);
-    const result=$('linkResult');
-    result.append(el('p','每種語言的學生連結已產生，請複製保存。'),...rows);
-    result.hidden=false;
-    $('tuHTMLLanguagesPicker').open=false;
-    $('tuPublishLinks').textContent='更新本次學生連結';
+    const actions=el('div',undefined,'tu-row');
+    actions.append(button('取消',hideLinkAction),newMaterial,update);
+    section.append(el('p','將更新「'+saved.bookName+'」 · '+saved.group+' · '+saved.title+'。'),
+      el('p','更新後的指引版本：'+draft.variants.map(item=>item.language).join('、')),error,actions);
   }catch(error){StudentLinks.notice(error.message,true);}
 }
 function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,pages);return p;}
