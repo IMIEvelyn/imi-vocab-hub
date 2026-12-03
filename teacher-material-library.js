@@ -1,0 +1,403 @@
+/* Teacher-side material management preview. Student publishing will be wired separately. */
+(() => {
+  'use strict';
+
+  const storageKey = 'imi-teacher-material-library-v1';
+  const initialBooks = ['時代華語', '來學華語', '自編教材', '視聽華語', '當代中文'];
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+  const tones = ['lavender', 'green', 'peach', 'blue'];
+  const greetings = [
+    '老師，辛苦了。夜深了，早點休息。',
+    '老師，早安！祝今天上課順利。',
+    '老師，午安！今天也辛苦了。',
+    '老師，晚安！備課辛苦了。'
+  ];
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(text, onClick, className = 'tu-button') {
+    const node = element('button', text, className);
+    node.type = 'button';
+    node.addEventListener('click', onClick);
+    return node;
+  }
+
+  function dayKey(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(part => String(part).padStart(2, '0')).join('-');
+  }
+
+  function greetingAt(date) {
+    const hour = date.getHours();
+    const index = hour < 5 ? 0 : hour < 11 ? 1 : hour < 17 ? 2 : 3;
+    return {
+      date: `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日`,
+      weekday: `星期${weekdays[date.getDay()]}`,
+      message: greetings[index]
+    };
+  }
+
+  function loadLibrary() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(stored?.books) && Array.isArray(stored?.materials)) return stored;
+    } catch {
+      // An unavailable local store still allows a page-session preview.
+    }
+    return {
+      books: initialBooks.map((name, index) => ({id: String(index + 1), name})),
+      materials: []
+    };
+  }
+
+  function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', name === 'book-open'
+      ? 'M12 6c-4-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-6-1-10 2v15'
+      : 'M3 9h18M7 3v4m10-4v4M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z');
+    svg.append(path);
+    return svg;
+  }
+
+  function mount() {
+    const library = loadLibrary();
+    const panel = element('section');
+    panel.id = 'tuMaterialLibraryPanel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', 'tuMaterialLibraryTab');
+
+    const status = element('p', '', 'tml-status');
+    status.setAttribute('role', 'status');
+    const editor = element('dialog', undefined, 'tu-dialog tml-editor');
+    editor.setAttribute('aria-labelledby', 'tmlEditorTitle');
+    const editorTitle = element('h2');
+    editorTitle.id = 'tmlEditorTitle';
+    const form = element('form');
+    const fields = element('div');
+    const formStatus = element('p');
+    formStatus.setAttribute('role', 'alert');
+    const cancel = button('取消', () => editor.close());
+    const save = element('button', '確認儲存', 'tu-button tu-primary');
+    save.type = 'submit';
+    const formActions = element('div', undefined, 'tu-row');
+    formActions.append(cancel, save);
+    form.append(fields, formStatus, formActions);
+    editor.append(editorTitle, form);
+    document.body.append(editor);
+
+    let currentBook;
+    let currentGroup = '';
+    let selectedDate = '';
+    let highlightedMaterial = '';
+    let openedDate;
+    let calendarOpen = false;
+    let calendarMonth;
+    let applyEdit;
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const error = applyEdit(new FormData(form));
+      if (error) {
+        formStatus.textContent = error;
+        return;
+      }
+      editor.close();
+      persist();
+      render();
+    });
+
+    function persist() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(library));
+        status.textContent = '';
+      } catch {
+        status.textContent = '目前的變更僅保留在本次頁面。';
+      }
+    }
+
+    function editFields(title, definitions, apply) {
+      editorTitle.textContent = title;
+      formStatus.textContent = '';
+      fields.replaceChildren();
+      for (const [name, caption, value, type = 'text', required = false] of definitions) {
+        const label = element('label', caption);
+        const input = element('input');
+        input.name = name;
+        input.type = type;
+        input.value = value;
+        input.required = required;
+        label.append(input);
+        fields.append(label);
+      }
+      applyEdit = apply;
+      editor.showModal();
+    }
+
+    function editBook(book) {
+      editFields(book ? '編輯書名' : '新增教材書名',
+        [['name', '書名', book?.name ?? '', 'text', true]], values => {
+          const name = values.get('name').trim();
+          if (!name) return '請輸入書名。';
+          if (library.books.some(entry => entry !== book && entry.name === name)) return '這個書名已存在。';
+          if (book) book.name = name;
+          else library.books.push({id: crypto.randomUUID(), name});
+        });
+    }
+
+    function editMaterial(material) {
+      editFields('編輯教材', [
+        ['title', '教材名稱', material.title, 'text', true],
+        ['date', '日期', material.date, 'date', true],
+        ['group', '冊別／課次／主題', material.group]
+      ], values => {
+        const title = values.get('title').trim();
+        if (!title) return '請輸入教材名稱。';
+        material.title = title;
+        material.date = values.get('date');
+        material.group = values.get('group').trim();
+        currentGroup = material.group;
+      });
+    }
+
+    function viewBook(book, material) {
+      currentBook = book;
+      currentGroup = material?.group ?? library.materials.find(entry => entry.bookId === book.id)?.group ?? '';
+      highlightedMaterial = material?.id ?? '';
+      calendarOpen = false;
+      render();
+      const focus = highlightedMaterial
+        ? [...panel.querySelectorAll('[data-material-id]')].find(node => node.dataset.materialId === highlightedMaterial)
+        : panel.querySelector('.tml-inner h2');
+      focus?.focus();
+    }
+
+    function libraryTitle() {
+      const head = element('header', undefined, 'tml-head');
+      const title = element('div', undefined, 'tml-head-title');
+      title.append(
+        element('h2', '教材大廳'),
+        element('span', '建置中(未開放)', 'tml-construction'),
+        element('span', `${library.books.length} 個書名｜共 ${library.materials.length} 份教材`, 'tml-count')
+      );
+      head.append(title, dateSearch());
+      return head;
+    }
+
+    function dateSearch() {
+      const control = element('div', undefined, 'tml-date-control');
+      const trigger = button('', () => {
+        calendarOpen = !calendarOpen;
+        if (calendarOpen) {
+          const [year, month] = (selectedDate || dayKey(openedDate)).split('-').map(Number);
+          calendarMonth = new Date(year, month - 1);
+        }
+        render();
+        panel.querySelector('.tml-date-trigger').focus();
+      }, 'tu-button tml-date-trigger');
+      trigger.setAttribute('aria-expanded', String(calendarOpen));
+      trigger.setAttribute('aria-label', selectedDate ? `依日期查找，目前為 ${selectedDate}` : '依日期查找');
+      trigger.append(icon('calendar-days'), document.createTextNode(selectedDate.replaceAll('-', '/') || '依日期查找'));
+      control.append(trigger);
+      if (calendarOpen) control.append(calendar());
+      control.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !calendarOpen) return;
+        event.stopPropagation();
+        calendarOpen = false;
+        render();
+        panel.querySelector('.tml-date-trigger').focus();
+      });
+      return control;
+    }
+
+    function calendar() {
+      const year = calendarMonth.getFullYear();
+      const month = calendarMonth.getMonth();
+      const firstDay = calendarMonth.getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      const busy = new Set(library.materials.map(material => material.date));
+      const popup = element('div', undefined, 'tml-calendar');
+      const header = element('div', undefined, 'tml-calendar-head');
+      const changeMonth = offset => {
+        calendarMonth = new Date(year, month + offset);
+        render();
+        panel.querySelector(`[data-month-step="${offset}"]`).focus();
+      };
+      const previous = button('‹', () => changeMonth(-1));
+      previous.dataset.monthStep = '-1';
+      previous.setAttribute('aria-label', '上一個月');
+      const next = button('›', () => changeMonth(1));
+      next.dataset.monthStep = '1';
+      next.setAttribute('aria-label', '下一個月');
+      header.append(previous, element('strong', `${year} 年 ${month + 1} 月`), next);
+      const grid = element('div', undefined, 'tml-calendar-grid');
+      weekdays.forEach(day => grid.append(element('span', day)));
+      for (let blank = 0; blank < firstDay; blank++) grid.append(element('span'));
+      for (let day = 1; day <= days; day++) {
+        const date = dayKey(new Date(year, month, day));
+        const hasMaterial = busy.has(date);
+        const tile = button(String(day), () => {
+          selectedDate = date;
+          calendarOpen = false;
+          render();
+          panel.querySelector('.tml-search-results h3').focus();
+        }, 'tml-calendar-day');
+        tile.classList.toggle('tml-busy-day', hasMaterial);
+        tile.setAttribute('aria-label', `${date}${hasMaterial ? '，有教材' : ''}`);
+        tile.setAttribute('aria-pressed', String(selectedDate === date));
+        grid.append(tile);
+      }
+      popup.append(header, grid, element('p', '紅底＝有教材', 'tml-calendar-legend'));
+      return popup;
+    }
+
+    function bookshelf() {
+      const grid = element('div', undefined, 'tml-books');
+      library.books.forEach((book, index) => {
+        const tile = element('div', undefined, 'tml-book');
+        const count = library.materials.filter(material => material.bookId === book.id).length;
+        const open = button('', () => viewBook(book), `tml-book-open tml-${tones[index % tones.length]}`);
+        open.append(icon('book-open'), element('strong', book.name), element('span', `${count} 份教材`));
+        const edit = button('編輯書名', () => editBook(book), 'tml-edit-book');
+        edit.setAttribute('aria-label', `編輯書名：${book.name}`);
+        tile.append(open, edit);
+        grid.append(tile);
+      });
+      const welcome = element('div', undefined, 'tml-welcome');
+      const writing = element('div', undefined, 'tml-greeting');
+      const {date, weekday, message} = greetingAt(openedDate);
+      const dateLine = element('p', date);
+      dateLine.append(element('span', '・' + weekday));
+      const image = element('img');
+      image.src = 'assets/evelyn-tea.webp';
+      image.alt = '';
+      writing.append(dateLine, element('strong', message),
+        button('＋ 新增教材書名', () => editBook(), 'tu-button tu-primary'));
+      welcome.append(writing, image);
+      grid.insertBefore(welcome, grid.children[4] ?? null);
+      return grid;
+    }
+
+    function searchResults() {
+      const section = element('section', undefined, 'tml-search-results');
+      const matches = library.materials.filter(material => material.date === selectedDate);
+      const head = element('header', undefined, 'tml-result-head');
+      const heading = element('h3', `找到 ${matches.length} 份教材`);
+      heading.tabIndex = -1;
+      head.append(heading, button('清除日期', () => {
+        selectedDate = '';
+        render();
+        panel.querySelector('.tml-date-trigger').focus();
+      }));
+      section.append(head);
+      if (!matches.length) section.append(element('p', '這一天沒有教材', 'tml-empty'));
+      for (const material of matches) {
+        const book = library.books.find(entry => entry.id === material.bookId);
+        if (!book) continue;
+        const result = button('', () => viewBook(book, material), 'tml-search-item');
+        result.append(element('strong', material.title),
+          element('span', [book.name, material.group].filter(Boolean).join(' · ')));
+        section.append(result);
+      }
+      return section;
+    }
+
+    function bookPage() {
+      const inner = element('div', undefined, 'tml-inner');
+      const head = element('header', undefined, 'tml-inner-head');
+      const title = element('h2', currentBook.name);
+      title.tabIndex = -1;
+      head.append(button('返回教材大廳', () => {
+        currentBook = undefined;
+        render();
+        (selectedDate ? panel.querySelector('.tml-search-results h3') : panel.querySelector('.tml-date-trigger')).focus();
+      }), title);
+      inner.append(head);
+      const materials = library.materials.filter(material => material.bookId === currentBook.id);
+      const groups = [...new Set(materials.map(material => material.group))];
+      if (!materials.length) {
+        inner.append(element('p', '目前尚無教材', 'tml-empty'));
+        return inner;
+      }
+      const select = element('select');
+      select.setAttribute('aria-label', '冊別／課次／主題');
+      for (const group of groups) {
+        const option = element('option', group || '未分類');
+        option.value = group;
+        select.append(option);
+      }
+      select.value = groups.includes(currentGroup) ? currentGroup : groups[0];
+      select.addEventListener('change', () => {
+        currentGroup = select.value;
+        highlightedMaterial = '';
+        render();
+        panel.querySelector('.tml-inner select').focus();
+      });
+      inner.append(select);
+      const visible = materials.filter(material => material.group === select.value);
+      visible.forEach((material, index) => inner.append(materialCard(material, index)));
+      return inner;
+    }
+
+    function materialCard(material, index) {
+      const card = element('article', undefined, `tml-material tml-${tones[index % tones.length]}`);
+      card.dataset.materialId = material.id;
+      card.tabIndex = -1;
+      card.classList.toggle('tml-highlight', material.id === highlightedMaterial);
+      const head = element('header');
+      const ribbon = element('span', undefined, 'tml-ribbon');
+      ribbon.append(icon('book-open'));
+      head.append(ribbon, element('h3', material.title));
+      card.append(head);
+      for (const variant of material.variants ?? []) {
+        const row = element('div', undefined, 'tml-material-row');
+        const actions = element('div', undefined, 'tml-material-actions');
+        for (const caption of ['複製連結', '下載 QR', '預覽學生版']) {
+          const action = element('button', caption, caption === '複製連結' ? 'tu-button tu-primary' : 'tu-button');
+          action.type = 'button';
+          action.disabled = true;
+          actions.append(action);
+        }
+        row.append(element('strong', variant.language), actions);
+        card.append(row);
+      }
+      const controls = element('div', undefined, 'tml-material-controls');
+      controls.append(button('編輯教材', () => editMaterial(material)),
+        button('移出教材', () => {
+          if (!confirm(`將「${material.title}」移出「${currentBook.name}」？`)) return;
+          library.materials = library.materials.filter(entry => entry !== material);
+          persist();
+          render();
+        }));
+      card.append(controls);
+      return card;
+    }
+
+    function render() {
+      const paper = element('div', undefined, 'tml-paper');
+      if (currentBook) paper.append(bookPage());
+      else paper.append(libraryTitle(), selectedDate ? searchResults() : bookshelf());
+      panel.replaceChildren(paper, status);
+    }
+
+    return {
+      panel,
+      open() {
+        if (!openedDate) {
+          openedDate = new Date();
+          render();
+        }
+      }
+    };
+  }
+
+  window.IMITeacherMaterialLibrary = {mount};
+})();

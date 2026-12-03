@@ -1,7 +1,7 @@
 /* IMI teacher upgrade 1.5.6. Student links are generated locally. */
 (()=>{'use strict';const D=IMIVocabData,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,publishedData='',publicationEpoch=0,lexiconPromise=null,lastLanguageImport='',manualEdits=new Map,pdfBusy=false,pdfURL=null;
-let publishingAwaitingAudit=false;
+let publishingAwaitingAudit=false, materialLibrary;
 let unifiedDisplayMode='false', activityDisplayModes={};
 const displayActivities = [
   ['pairing', 'tuPairing', '詞序配對'],
@@ -48,7 +48,18 @@ function enhanceSelect(select, onSelect){
   select.closest('dialog')?.addEventListener('close',close);
   select.addEventListener('change',sync);select._tuSync=sync;sync();
 }
-function showTab(pdf){$('tuWordsPanel').hidden=pdf;$('tuPDFPanel').hidden=!pdf;$('tuWordsTab').setAttribute('aria-selected',String(!pdf));$('tuPDFTab').setAttribute('aria-selected',String(pdf));if(pdf)schedulePDF();else scheduleRows();}
+function showTab(panel){
+  const tabs=$('tuWorkTabs').querySelectorAll('[role="tab"]');
+  for(const tab of tabs){
+    const target=tab.getAttribute('aria-controls'),active=target===panel;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+    $(target).hidden=!active;
+  }
+  if(panel==='tuPDFPanel') schedulePDF();
+  if(panel==='tuWordsPanel') scheduleRows();
+  if(panel==='tuMaterialLibraryPanel') materialLibrary.open();
+}
 function compactBrand(header){
   const img=header.querySelector('.imi-logo-container img'),container=img?.parentElement;if(!img)return;
   // Measure transparency for display only. Keep the teacher's source image byte-for-byte.
@@ -133,7 +144,50 @@ makeHTMLSettings();
 StudentLinks.init();
 gen.disabled=false;
 gen.title='';
-const tabs=el('div',undefined,'tu-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','教師工作區');for(const [id,label,pdf,panel]of [['tuWordsTab','詞彙校正',false,'tuWordsPanel'],['tuPDFTab','PDF',true,'tuPDFPanel']]){const b=button(label,()=>showTab(pdf));b.id=id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(!pdf));b.setAttribute('aria-controls',panel);tabs.append(b);}const wp=el('section');wp.id='tuWordsPanel';wp.setAttribute('role','tabpanel');wp.setAttribute('aria-labelledby','tuWordsTab');const summary=el('p',undefined,'tu-status');summary.id='tuSummary';const dash=$('auditDashboard');dash.replaceChildren();dash.style.display='block';wp.append(summary,dash);work.append(tabs,wp,makePDF());
+const tabs=el('div',undefined,'tu-tabs');
+tabs.id='tuWorkTabs';
+tabs.setAttribute('role','tablist');
+tabs.setAttribute('aria-label','教師工作區');
+const workTabs=[
+  ['tuWordsTab','詞彙校正','tuWordsPanel'],
+  ['tuPDFTab','PDF','tuPDFPanel'],
+  ['tuMaterialLibraryTab','教材管理','tuMaterialLibraryPanel']
+];
+for(const [id,label,panel] of workTabs){
+  const b=button(label,()=>showTab(panel));
+  b.id=id;
+  b.setAttribute('role','tab');
+  b.setAttribute('aria-controls',panel);
+  tabs.append(b);
+}
+tabs.addEventListener('keydown',event=>{
+  const index=workTabs.findIndex(([id])=>id===event.target.id);
+  const last=workTabs.length-1;
+  const next={ArrowRight:(index+1)%workTabs.length,ArrowLeft:(index+last)%workTabs.length,Home:0,End:last}[event.key];
+  if(index<0||next===undefined)return;
+  event.preventDefault();
+  const [id,,panel]=workTabs[next];
+  showTab(panel);
+  $(id).focus();
+});
+const wp=el('section');
+wp.id='tuWordsPanel';
+wp.setAttribute('role','tabpanel');
+wp.setAttribute('aria-labelledby','tuWordsTab');
+const summary=el('p',undefined,'tu-status');
+summary.id='tuSummary';
+const dash=$('auditDashboard');
+dash.replaceChildren();
+dash.style.display='block';
+wp.append(summary,dash);
+materialLibrary=IMITeacherMaterialLibrary.mount();
+work.append(tabs,wp,makePDF(),materialLibrary.panel);
+const firstTab=tabs.firstElementChild;
+firstTab.setAttribute('aria-selected','true');
+for(const tab of Array.from(tabs.children).slice(1)){
+  tab.setAttribute('aria-selected','false');
+  tab.tabIndex=-1;
+}
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
 compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(scan,100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputAccent','inputDisableTrans'])$(id).addEventListener('change',()=>{if(id==='inputAccent'){states.clear();render();}stale();schedulePDF();});
