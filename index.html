@@ -2619,6 +2619,7 @@ const LearningRecord = (() => {
       const percent = total ? Math.min(left ? 99 : 100, Math.round(100 * done / total)) : 0;
       current.typingScore = {done, left, percent};
       current.incomplete = incomplete;
+      if (current.metadata.activityName === '打字練習') current.typingReviewTracked = true;
       if (details && current.metadata.activityName === '聽音辨字') {
         current.listeningScene = details.listeningScene;
         current.listeningUsedHint = details.listeningUsedHint;
@@ -3142,7 +3143,7 @@ window.IMIStudentReview=StudentReview;
 <script src="student-data-adapter.js?v=hive-typing-4"></script>
 <script src="hive-typing-keyboard.js?v=8"></script>
 <script src="chinese-font.js?v=1"></script>
-<script src="hive-typing.js?v=39"></script>
+<script src="hive-typing.js?v=40"></script>
 <script src="hive-listening.js?v=8"></script>
 <script src="phonetic.js"></script>
 <script src="speech-runtime.js?v=1.5.7"></script>

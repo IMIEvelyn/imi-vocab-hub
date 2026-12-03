@@ -10,11 +10,13 @@
   const CARD_GAP = 14;
   const MAX_CHART_EXTRA = 104;
   const REVIEW_LINE_HEIGHT = 35;
-  const RECENT_ATTEMPTS = 3;
+  const RECENT_ATTEMPTS = 4;
+  const PLOT_START = 258;
+  const PLOT_END = 1003;
   const INK = '#39483a';
   const MUTED = '#595c46';
   const GREEN = '#326b58';
-  const ORANGE = '#965523';
+  const BURGUNDY = '#80384d';
   const PAPER = '#fffcf5';
   const GOLD = '#b5a37b';
   const activityStyle = {
@@ -131,15 +133,26 @@
     const cardY = 247 + 42 * (titles.length - 1) + 37 * identities.length + REVIEW_LINE_HEIGHT * (review.lines.length - 1);
     const cards = input.activities.map(activity => ({
       ...activity,
+      completed: input.records.some(record => record.metadata.activityName === activity.label &&
+        !record.incomplete && record.totalWords > 0 && record.completedWords === record.totalWords),
       attempts: input.records.filter(record => record.metadata.activityName === activity.label)
         .slice(0, RECENT_ATTEMPTS).reverse()
     }));
+    for (const card of cards) {
+      const width = (PLOT_END - PLOT_START) / card.attempts.length;
+      ctx.font = bold(card.attempts.length < 3 ? 27 : 25);
+      card.scoreSpace = card.attempts.some(record => {
+        if (!record.totalWords || !Number.isFinite(record.stars)) return false;
+        const label = Math.round(100 * record.stars / record.totalWords) + '% · ' + record.stars + '/' + record.totalWords;
+        return ctx.measureText(label).width + 8 > width;
+      }) ? 34 : 0;
+    }
     const activeCount = cards.filter(card => card.attempts.length).length;
-    const emptyCount = cards.length - activeCount;
-    const baseHeight = cardY + activeCount * CARD_HEIGHT + emptyCount * EMPTY_CARD_HEIGHT + cards.length * CARD_GAP + 138;
+    const baseHeight = cardY + cards.reduce((total, card) => total +
+      (card.attempts.length ? CARD_HEIGHT + card.scoreSpace : EMPTY_CARD_HEIGHT) + CARD_GAP, 0) + 138;
     const chartExtra = activeCount ? Math.max(0, Math.min(MAX_CHART_EXTRA,
       Math.floor((availableReportHeight() - baseHeight) / activeCount))) : 0;
-    const cardHeight = card => card.attempts.length ? CARD_HEIGHT + chartExtra : EMPTY_CARD_HEIGHT;
+    const cardHeight = card => card.attempts.length ? CARD_HEIGHT + card.scoreSpace + chartExtra : EMPTY_CARD_HEIGHT;
     const height = baseHeight + activeCount * chartExtra;
     const footerY = height - 138;
     canvas.width = WIDTH;
@@ -176,13 +189,43 @@
       ctx.stroke();
     }
 
-    function dot(x, y, filled, radius = 9) {
+    function roundMark(x, y, complete, radius = 9) {
       ctx.beginPath();
+      if (complete) {
+        for (let step = 0; step < 10; step++) {
+          const angle = -Math.PI / 2 + step * Math.PI / 5;
+          const distance = step % 2 ? radius * .48 : radius;
+          const px = x + Math.cos(angle) * distance;
+          const py = y + Math.sin(angle) * distance;
+          if (step === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = GREEN;
+        ctx.fill();
+        return;
+      }
       ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = filled ? GREEN : PAPER;
+      ctx.fillStyle = PAPER;
       ctx.fill();
-      ctx.strokeStyle = filled ? GREEN : ORANGE;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = BURGUNDY;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, radius, Math.PI / 2, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fillStyle = BURGUNDY;
+      ctx.fill();
+    }
+
+    function activityCheck(x, y) {
+      rect(x, y - 11, 22, 22, 4, '#e6efe5', GREEN);
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y);
+      ctx.lineTo(x + 9, y + 4);
+      ctx.lineTo(x + 17, y - 5);
+      ctx.strokeStyle = GREEN;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     }
 
@@ -252,22 +295,24 @@
         ctx.stroke();
       }
       text(card.label, 154, y + 30, han(33));
+      if (card.completed) activityCheck(169 + ctx.measureText(card.label).width, y + 30);
       if (!card.attempts.length) {
         text('尚未練習 · 0 次', 998, y + 31, han(26), MUTED, 'right');
         return;
       }
       text('練習次數:' + card.count + '次', 998, y + 31, han(26), MUTED, 'right');
       line(77, y + 60, 1003, y + 60, '#d6cdb8');
-      const xs = card.attempts.length === 1 ? [659] : card.attempts.length === 2 ? [460, 805] : [437, 664, 891];
-      const top = y + 78, bottom = y + 150 + Math.round(chartExtra * .62);
-      const attemptY = y + 173 + Math.round(chartExtra * .72);
-      const progressY = y + 205 + Math.round(chartExtra * .85);
-      const timeY = y + 233 + Math.round(chartExtra * .95);
-      text('星星得分率', 78, y + 85, bold(28));
+      const columnWidth = (PLOT_END - PLOT_START) / card.attempts.length;
+      const top = y + 78, bottom = y + 150 + card.scoreSpace + Math.round(chartExtra * .62);
+      const attemptY = y + 173 + card.scoreSpace + Math.round(chartExtra * .72);
+      const progressY = y + 205 + card.scoreSpace + Math.round(chartExtra * .85);
+      const timeY = y + 233 + card.scoreSpace + Math.round(chartExtra * .95);
+      text('練習', 78, y + 84, bold(28));
+      text('歷程', 78, y + 114, bold(28));
       for (const rate of [0, 50, 100]) {
         const axis = bottom - (bottom - top) * rate / 100;
-        text(rate + '%', 313, axis, regular(26), MUTED, 'right');
-        line(330, axis, 985, axis, '#d6cdb8');
+        text(rate + '%', PLOT_START - 15, axis, regular(26), MUTED, 'right');
+        line(PLOT_START, axis, PLOT_END, axis, '#d6cdb8');
       }
       text('完成狀態／詞彙', 78, progressY, regular(26), MUTED);
       text('練習時間', 78, timeY, regular(27), MUTED);
@@ -276,7 +321,7 @@
         const rate = record.totalWords > 0 && Number.isFinite(record.stars)
           ? Math.round(100 * record.stars / record.totalWords) : null;
         return {
-          record, rate, x: xs[index],
+          record, rate, x: PLOT_START + (index + .5) * columnWidth,
           y: rate === null ? null : bottom - (bottom - top) * Math.min(100, Math.max(0, rate)) / 100
         };
       });
@@ -284,10 +329,10 @@
       completed.slice(1).forEach((point, index) => line(completed[index].x, completed[index].y, point.x, point.y, GREEN, 3));
       for (const {record, rate, x, y: py} of points) {
         const complete = !record.incomplete;
-        const color = complete ? GREEN : ORANGE;
+        const color = complete ? GREEN : BURGUNDY;
         if (py !== null) {
           if (py + 10 < bottom) line(x, py + 10, x, bottom, '#dce4d9');
-          dot(x, py, complete);
+          roundMark(x, py, complete, 11);
           const label = rate + '% · ' + record.stars + '/' + record.totalWords;
           const labelFont = bold(points.length < 3 ? 27 : 25);
           ctx.font = labelFont;
@@ -296,14 +341,23 @@
             rect(x + 12, py - 15, Math.ceil(labelWidth) + 12, 30, 5, PAPER);
             text(label, x + 18, py, labelFont, color);
           } else {
-            const labelX = Math.min(x, 1000 - labelWidth / 2);
-            const labelY = py > top + 28 ? py - 22 : py + 22;
-            rect(labelX - labelWidth / 2 - 4, labelY - 14, labelWidth + 8, 28, 5, PAPER);
-            text(label, labelX, labelY, labelFont, color, 'center');
+            const parts = labelWidth + 8 > columnWidth
+              ? [rate + '%', record.stars + '/' + record.totalWords] : [label];
+            const labelY = py > (top + bottom) / 2 ? py - 22 - (parts.length - 1) * 28 : py + 22;
+            parts.forEach((value, index) => {
+              const width = ctx.measureText(value).width;
+              const baseline = labelY + index * 28;
+              rect(x - width / 2 - 4, baseline - 14, width + 8, 28, 5, PAPER);
+              text(value, x, baseline, labelFont, color, 'center');
+            });
           }
         }
         text('第 ' + record.attempt + ' 次', x, attemptY, bold(24), MUTED, 'center');
-        text((complete ? '已完成' : '未完成') + ' · ' + record.completedWords + '/' + record.totalWords, x, progressY, bold(27), color, 'center');
+        const progress = record.completedWords + '/' + record.totalWords;
+        ctx.font = bold(27);
+        const progressWidth = ctx.measureText(progress).width;
+        roundMark(x - progressWidth / 2 - 4, progressY, complete, 9);
+        text(progress, x + 10, progressY, bold(27), color, 'center');
         text(formatTime(record), x, timeY, regular(27), INK, 'center');
       }
     }
@@ -313,12 +367,8 @@
       showActivity(card, activityY);
       activityY += cardHeight(card) + CARD_GAP;
     }
-    dot(67, footerY + 13, true, 7);
-    text('已完成', 86, footerY + 13, regular(21), MUTED);
-    dot(201, footerY + 13, false, 7);
-    text('未完成', 220, footerY + 13, regular(21), MUTED);
     if (cards.some(card => card.attempts.some(record => formatTime(record) === '—'))) {
-      text('— 未記錄用時', 340, footerY + 13, regular(21), MUTED);
+      text('— 未記錄用時', 66, footerY + 13, regular(21), MUTED);
     }
     if (cards.some(card => card.count > RECENT_ATTEMPTS)) {
       text('各活動顯示最近 ' + RECENT_ATTEMPTS + ' 次', 1000, footerY + 13, regular(21), MUTED, 'right');
@@ -332,7 +382,7 @@
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', [
       '練習活動總紀錄', input.title, input.identity, review.label + input.reviewWords.join('、'),
-      ...cards.map(card => [card.label + '，練習次數:' + card.count + '次' + (card.count ? '' : '，尚未練習'),
+      ...cards.map(card => [card.label + '，練習次數:' + card.count + '次' + (card.completed ? '，有完成紀錄' : card.count ? '' : '，尚未練習'),
         ...card.attempts.map(record => '第 ' + record.attempt + ' 次，' +
           (record.incomplete ? '未完成' : '已完成') + '，詞彙 ' + record.completedWords + '/' + record.totalWords +
           '，星星 ' + record.stars + '/' + record.totalWords + '，' + formatTime(record))].join('。'))

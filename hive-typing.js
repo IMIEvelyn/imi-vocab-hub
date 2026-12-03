@@ -337,6 +337,39 @@
     return {section, reset:view.reset};
   }
 
+  function recentReviewPriorities(records) {
+    const priorities = new Map();
+    for (const [activity] of Object.values(activityNames)) {
+      const recent = records.filter(record => record.metadata.activityName === activity &&
+        !record.incomplete && record.completedWords === record.totalWords).slice(0, 3);
+      const latestByWord = new Map();
+      for (const record of recent) {
+        if (!Array.isArray(record.reviewWords)) continue;
+        const errors = new Set(record.reviewWords.map(word => word.text.normalize()));
+        for (const name of errors) {
+          if (!latestByWord.has(name)) latestByWord.set(name, {count: 0, date: record.completedAt});
+          const latest = latestByWord.get(name);
+          if (latest) latest.count++;
+        }
+        // Older typing records did not capture wrong submissions for completed words.
+        if (activity === '打字練習' && !record.typingReviewTracked) continue;
+        for (const word of record.vocabulary || []) {
+          const name = word.text.normalize();
+          if (!latestByWord.has(name)) latestByWord.set(name, null);
+        }
+      }
+      for (const [name, latest] of latestByWord) {
+        if (!latest) continue;
+        const previous = priorities.get(name);
+        if (!previous || latest.count > previous.count ||
+            (latest.count === previous.count && latest.date > previous.date)) {
+          priorities.set(name, latest);
+        }
+      }
+    }
+    return priorities;
+  }
+
   function appendHistory(chooser, records, data, available, identityText) {
     if (!records.length) return;
     const history = node('section', 'hive-lobby-history');
@@ -390,11 +423,13 @@
     history.append(summary, table, bilingual('紀錄保存在此裝置', 'Saved on this device'));
     chooser.append(history);
 
-    const pending = new Set(records.flatMap(record => (record.reviewWords || []).map(word => word.text.normalize())));
+    const priorities = recentReviewPriorities(records);
     const vocabulary = IMIStudentVocabulary.read(data.vText, true);
     const words = vocabulary
-      .filter(word => pending.has(word.str.normalize()))
-      .map(word => ({text:word.str, tiles:word.tiles, translation:word.native, speechPlan:word.speechPlan}));
+      .map(word => ({word, priority:priorities.get(word.str.normalize())}))
+      .filter(({priority}) => priority)
+      .sort((a, b) => b.priority.count - a.priority.count || b.priority.date.localeCompare(a.priority.date))
+      .map(({word}) => ({text:word.str, tiles:word.tiles, translation:word.native, speechPlan:word.speechPlan}));
     const reportStatus = node('p', 'hive-history-report-status');
     reportStatus.setAttribute('role', 'status');
     reportStatus.hidden = true;
@@ -403,7 +438,7 @@
       report.disabled = true;
       reportStatus.hidden = true;
       try {
-        await loadImiScript('student-report.js?v=5');
+        await loadImiScript('student-report.js?v=6');
         await window.IMIPracticeReport.open({
           title: data.mName || 'IMI 華語練習',
           identity: identityText,
@@ -1152,7 +1187,14 @@
       const words = remaining.filter(word => mode
         ? reading && groupReadings.get(word.tiles[0].wordId)?.[mode] === reading
         : word.str.normalize() === answer);
-      if (!words.length) showMessage('請再試一次');
+      if (!words.length) {
+        if (answer && (!mode || reading)) {
+          const cards = answerCards();
+          const targets = remaining.filter(word => matchingCards(word, cards).length);
+          if (targets.length === 1) LearningRecord.reviewWord(targets[0]);
+        }
+        showMessage('請再試一次');
+      }
       else if (!resolveAnswer(words)) {
         pendingWords = words;
         showMessage(copy('已送出', 'Sent', ' · '));
