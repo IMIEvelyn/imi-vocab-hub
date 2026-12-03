@@ -245,3 +245,13 @@
 .imi-teacher .tu-link-action [role="alert"]:empty { display: none; }
 .imi-teacher .tu-link-action [role="alert"] { color: #a1303d; }
 .imi-teacher .tml-material-actions input { flex: 1 0 100%; min-width: 0; }
+
+@media (min-width: 1280px) {
+  .imi-teacher .tml-inner h2 { font-size: 1.6rem; }
+  .imi-teacher .tml-material h3,
+  .imi-teacher .tml-search-item strong { font-size: 1.25rem; }
+  .imi-teacher .tml-inner .tu-button,
+  .imi-teacher .tml-inner select,
+  .imi-teacher .tml-empty,
+  .imi-teacher .tml-material-row strong { font-size: 1.1rem; }
+}

@@ -289,3 +289,9 @@ body.imi-teacher{padding:24px 48px}
   .imi-teacher .tu-html-dialog {--tu-html-padding:14px}
   .imi-teacher .tu-published-language {grid-template-columns:minmax(0,1fr) minmax(0,128px);gap:8px}
 }
+
+@media (min-width: 1280px) {
+  body.imi-teacher { padding-inline: clamp(24px, 3vw, 48px); }
+  .imi-teacher #teacherPanel { max-width: clamp(1200px, 90vw, 1840px); }
+  .imi-teacher .tu-tabs button { font-size: 1.25rem; }
+}
