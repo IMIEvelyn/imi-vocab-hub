@@ -790,8 +790,8 @@ body {
 .picture-toolbar h2 span,.picture-toolbar h2 small{display:block;white-space:nowrap}.picture-toolbar h2 small{font-size:12px;margin-top:2px;font-weight:500}
 
 </style>
-<link rel="stylesheet" href="teacher.css?v=teacher-readable-3">
-<link rel="stylesheet" href="teacher-material-library.css?v=7">
+<link rel="stylesheet" href="teacher.css?v=vocab-restore-1">
+<link rel="stylesheet" href="teacher-material-library.css?v=material-tools-1">
 <style>[data-student-en][hidden]{display:none!important}</style>
 <link rel="stylesheet" href="hive-typing.css?v=31">
 <link rel="stylesheet" href="hive-listening.css?v=7">
@@ -3225,10 +3225,10 @@ async function startImi(){
     await Promise.all([
       'vendor/pdf-lib.min.js','vendor/qrcode.js','pdf-font-coverage.js?v=1.5.12',
       'teacher-pdf.js?v=1.5.12','teacher-icons.js','teacher-speech-map.js?v=1.5.7',
-      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=language-metadata-1','teacher-material-library.js?v=6'
+      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=language-metadata-1','teacher-material-library.js?v=material-tools-1'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=language-metadata-1');
-    await loadImiScript('teacher.js?v=material-revision-1');
+    await loadImiScript('teacher.js?v=vocab-restore-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

@@ -102,6 +102,10 @@
 
     const status = element('p', '', 'tml-status');
     status.setAttribute('role', 'status');
+    status.tabIndex = -1;
+    const info = element('dialog', undefined, 'tu-dialog tml-editor tml-material-info');
+    info.setAttribute('aria-labelledby', 'tmlMaterialInfoTitle');
+    document.body.append(info);
     const editor = element('dialog', undefined, 'tu-dialog tml-editor');
     editor.setAttribute('aria-labelledby', 'tmlEditorTitle');
     const editorTitle = element('h2');
@@ -161,6 +165,7 @@
       fields.replaceChildren();
       remove.hidden = true;
       save.hidden = false;
+      save.disabled = false;
       save.classList.remove('tml-confirm-delete');
       save.textContent = action;
       afterEdit = undefined;
@@ -243,7 +248,7 @@
     }
 
     function editMaterial(material) {
-      editFields('編輯教材', [
+      editFields('修改教材資訊', [
         ['title', '教材名稱', material.title, 'text', true],
         ['date', '日期', material.date, 'date', true],
         ['group', '冊別／課次／主題', material.group],
@@ -258,6 +263,78 @@
         currentGroup = material.group;
         currentClass = null;
       });
+    }
+
+    function moveMaterial(material) {
+      prepareEditor('移動到其他書籍', '確認移動');
+      const label = element('label', '目標書籍');
+      const target = element('select');
+      target.name = 'destination';
+      target.required = true;
+      const placeholder = element('option', '請選擇書籍');
+      placeholder.value = '';
+      target.append(placeholder);
+      for (const book of library.books) {
+        if (book.id === material.bookId) continue;
+        const option = element('option', book.name);
+        option.value = book.id;
+        target.append(option);
+      }
+      label.append(target);
+      fields.append(label);
+      save.disabled = target.options.length < 2;
+      if (save.disabled) formStatus.textContent = '目前沒有其他書籍可供移動。';
+      applyEdit = values => {
+        const destination = library.books.find(book =>
+          book.id === values.get('destination') && book.id !== material.bookId);
+        if (!destination) return '請選擇目標書籍。';
+        material.bookId = destination.id;
+        afterEdit = () => {
+          editor.close();
+          status.textContent ||= '已移至〈' + destination.name + '〉';
+          status.focus();
+        };
+      };
+      editor.showModal();
+    }
+
+    function showMaterialInfo(material) {
+      const title = element('h2', '教材資訊');
+      title.id = 'tmlMaterialInfoTitle';
+      const actions = element('div', undefined, 'tu-row');
+      actions.append(button('修改教材資訊', () => { info.close(); editMaterial(material); }),
+        button('移動到其他書籍', () => { info.close(); moveMaterial(material); }));
+      const sharing = element('details');
+      sharing.append(element('summary', '分享工具'));
+      for (const variant of material.variants ?? []) {
+        const url = studentUrl(variant.url);
+        const row = element('div', undefined, 'tu-row');
+        const download = button('下載 QR', () => {
+          try {
+            makeQR(url, material.title, variant.code, variant.language).download.click();
+          } catch {
+            message.textContent = '無法產生 QR Code，請使用複製連結分享。';
+          }
+        });
+        download.disabled = !url;
+        download.setAttribute('aria-label', variant.language + ' 下載 QR');
+        const message = element('p', undefined, 'tu-status');
+        message.setAttribute('role', 'status');
+        row.append(element('strong', variant.language), download, message);
+        sharing.append(row);
+      }
+      const footer = element('div', undefined, 'tu-row tml-info-footer');
+      footer.append(button('刪除教材紀錄', () => {
+        if (!confirm('確定刪除「' + material.title + '」的教材紀錄？學生網址仍可使用。')) return;
+        library.materials = library.materials.filter(entry => entry.id !== material.id);
+        info.close();
+        persist();
+        status.textContent ||= '已刪除教材紀錄。';
+        render();
+        status.focus();
+      }, 'tu-button tml-remove-book'), button('關閉', () => info.close()));
+      info.replaceChildren(title, element('p', material.title), actions, sharing, footer);
+      info.showModal();
     }
 
     function viewBook(book, material) {
@@ -485,6 +562,11 @@
         head.append(date);
       }
       card.append(head);
+      const controls = element('div', undefined, 'tml-material-controls');
+      const edit = button('修改詞彙', () => openUpdate(material.id));
+      edit.disabled = !material.variants?.some(item => studentUrl(item.url));
+      controls.append(edit, button('教材資訊', () => showMaterialInfo(material)));
+      card.append(controls);
       for (const variant of material.variants ?? []) {
         const row = element('div', undefined, 'tml-material-row');
         const actions = element('div', undefined, 'tml-material-actions');
@@ -499,17 +581,14 @@
           view.href = url;
           view.target = '_blank';
           view.rel = 'noopener noreferrer';
+          view.setAttribute('aria-label', variant.language + ' 預覽學生版');
           const copy = copyLink(url, manual);
           copy.classList.add('tu-primary');
-          actions.append(copy);
-          try {
-            actions.append(makeQR(url, material.title, variant.code, variant.language).download);
-          } catch {
-            actions.append(element('span', '連結太長，請使用複製連結分享。', 'tu-status'));
-          }
-          actions.append(view, manual);
+          row.setAttribute('role', 'group');
+          row.setAttribute('aria-label', variant.language);
+          actions.append(copy, view, manual);
         } else {
-          for (const caption of ['複製連結', '下載 QR', '預覽學生版']) {
+          for (const caption of ['複製連結', '預覽學生版']) {
             const action = element('button', caption, 'tu-button');
             action.type = 'button';
             action.disabled = true;
@@ -519,18 +598,6 @@
         row.append(element('strong', variant.language), actions);
         card.append(row);
       }
-      const controls = element('div', undefined, 'tml-material-controls');
-      if (material.variants?.some(item => studentUrl(item.url))) {
-        controls.append(button('修改詞彙', () => openUpdate(material.id)));
-      }
-      controls.append(button('編輯教材', () => editMaterial(material)),
-        button('移出教材', () => {
-          if (!confirm(`將「${material.title}」移出「${currentBook.name}」？`)) return;
-          library.materials = library.materials.filter(entry => entry !== material);
-          persist();
-          render();
-        }));
-      card.append(controls);
       return card;
     }
 
@@ -588,5 +655,5 @@
     };
   }
 
-  window.IMITeacherMaterialLibrary = {mount};
+  window.IMITeacherMaterialLibrary = {mount, studentUrl};
 })();

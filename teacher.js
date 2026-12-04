@@ -121,7 +121,9 @@ languageSetting._setLanguageMode(false);
 const importHeading=el('h2','詞彙資料');
 importHeading.id='tuImportHeading';
 imports.append(importHeading);
-const mode=field(imports,'tuMaterialMode','教材模式','select');
+const build=el('div');
+setupVocabularyEntry(imports,build);
+const mode=field(build,'tuMaterialMode','教材模式','select');
 mode.className='styled-select';
 for(const [value,label] of [['auto','自動生成拼注音'],['import','匯入 JSON 資料']]){
   const option=el('option',label);
@@ -135,13 +137,13 @@ source.placeholder='一行一詞，或用頓號（、）或逗號（,，）隔�
 const generationStatus=el('p',undefined,'tu-status');
 generationStatus.setAttribute('role','status');
 auto.append(generationStatus);
-imports.append(auto,manual);
+build.append(auto,manual);
 const head=el('div',undefined,'tu-importhead');
 const gem=el('a','開啟專屬詞彙工具 ↗');
 gem.href='https://gemini.google.com/gem/1KAORHq-XjgYRGrS_6R01ggod5Z0_0x-W?usp=sharing';gem.target='_blank';gem.rel='noopener noreferrer';
 head.append(gem);manual.append(head);
 const file=el('input');file.type='file';file.accept='.json,.txt,.csv,application/json,text/plain,text/csv';file.hidden=true;file.id='tuFile';file.onchange=importFile;
-const imp=el('div',undefined,'tu-row');imp.append(button('匯入檔案',()=>file.click()),file);
+const imp=el('div',undefined,'tu-row');imp.append(button('匯入 JSON 檔案',()=>file.click()),file);
 const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textContent=input.hidden?'展開資料':'收合資料';});
 imp.append(toggle);manual.append(imp);
 const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);
@@ -152,7 +154,7 @@ manual.append(input);
 setupMaterialModes(mode,source,auto,manual,generationStatus,input);
 const manage=el('div',undefined,'tu-row');manage.append(button('清除資料',()=>{
   if(confirm('清除目前教材資料？已產生的學生連結不會被修改。'))clearMaterial();
-}),button('新增詞彙',()=>openWord(null)));imports.append(manage);
+}),button('新增詞彙',()=>openWord(null)));build.append(manage);
 student.append(studentHeading,makeActivitySettings(),displaySetting);
 const gen=$('generateStudentLinkBtn');
 gen.textContent='學生HTML設定';
@@ -224,6 +226,56 @@ window.IMICommonNames.mount($('inputClassName'));
 // Original paste/input listeners remain installed; route their delayed calls to the new scanner.
 window.scanVocabForAudit=scan;window.clearVocab=clearMaterial;window.generateLink=openHTMLSettings;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
 scan();}
+function canRestoreVocabulary(){
+  return !window.imiFeatureAllowed || window.imiFeatureAllowed('library');
+}
+function setupVocabularyEntry(imports,build){
+  const allowed=canRestoreVocabulary();
+  const showcase=!allowed&&window.imiShowcaseAllowed?.('library');
+  if(!allowed&&!showcase){imports.append(build);return;}
+  const chooser=el('div',undefined,'tu-vocab-entry');
+  const restore=el('section',undefined,'tu-vocab-restore');
+  const create=button('建立教材',()=>select(false));
+  const recover=button('復原連結教材',allowed?()=>select(true):null);
+  create.classList.add('tu-vocab-create');
+  recover.classList.add('tu-vocab-recover');
+  recover.disabled=!allowed;
+  const input=field(restore,'tuRestoreUrl','貼上學生連結');
+  input.type='url';
+  input.placeholder='https://';
+  input.autocomplete='off';
+  input.disabled=!allowed;
+  const message=el('p',undefined,'tu-status');
+  message.id='tuRestoreStatus';
+  message.setAttribute('role','status');
+  const run=button('復原教材',allowed?()=>restoreVocabulary(input,run,message):null,true);
+  run.disabled=!allowed;
+  restore.append(run,message);
+  if(allowed){
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Enter'){event.preventDefault();run.click();}
+    });
+  }else{
+    const contact=el('a','聯繫 IMI');
+    contact.href=window.imiManagedAccess?.contactUrl||'https://imiteacherevelyn.wixsite.com/mandarin-hub';
+    contact.target='_blank';
+    contact.rel='noopener noreferrer';
+    const notice=el('p','進階功能｜','tu-restore-notice');
+    notice.append(contact);
+    restore.classList.add('tu-restore-showcase');
+    restore.prepend(notice);
+  }
+  function select(recovering){
+    const active=allowed&&recovering;
+    create.setAttribute('aria-pressed',String(!active));
+    recover.setAttribute('aria-pressed',String(active));
+    build.hidden=active;
+    restore.hidden=allowed&&!active;
+  }
+  chooser.append(create,recover);
+  imports.append(chooser,build,restore);
+  select(false);
+}
 let generatedSource='';
 function setupMaterialModes(mode,source,auto,manual,status,input){
   let timer,revision=0;
@@ -941,14 +993,24 @@ function showSavedLocation(saved, action){
   $('tuHTMLStatus').textContent=action+'至'+materialLocation(saved);
 }
 function copyLink(url,manual,label='複製連結'){
+  let feedback,attempt=0;
+  const reset=()=>{
+    copy.textContent=label;
+    copy.classList.remove('tu-copy-success');
+  };
   const copy=button(label,async()=>{
+    const current=++attempt;
+    clearTimeout(feedback);
+    reset();
     try{
       await navigator.clipboard.writeText(url);
-      if(!copy.isConnected)return;
+      if(!copy.isConnected||current!==attempt)return;
+      manual.hidden=true;
       copy.textContent='已複製連結';
       copy.classList.add('tu-copy-success');
+      feedback=setTimeout(reset,2000);
     }catch(_){
-      if(!copy.isConnected)return;
+      if(!copy.isConnected||current!==attempt)return;
       manual.hidden=false;
       manual.focus();
       manual.select();
@@ -999,7 +1061,9 @@ function renderRevision(){
 async function readSavedVocabulary(saved){
   const variant=saved.variants.find(item=>materialLibrary.studentUrl(item.url));
   if(!variant)throw Error('找不到這份教材可讀取的學生連結。');
-  const url=new URL(variant.url);
+  return readVocabularyLink(new URL(variant.url));
+}
+async function readVocabularyLink(url){
   if(url.searchParams.has('data'))return StudentLinks.decode(url.searchParams.get('data'));
   if(window.imiManagedRead)return window.imiManagedRead(url);
   throw Error('請從原來發布這份教材的教師入口開啟。');
@@ -1013,78 +1077,130 @@ async function openSavedMaterialUpdate(id){
   try{
     const data=await readSavedVocabulary(saved);
     if(load!==revisionLoad || currentSource!==$('vocabInput').value)return;
-    const restored=D.parse(data.vText);
-    if(!restored.length)throw Error('連結中沒有可讀取的詞彙。');
-    if(saved.variants.some(({code})=>!Object.hasOwn(IMIStudentLanguage.languages,code)))throw Error('教材包含無法識別的活動指引語言。');
-    const pairingSelected=data.typing?.pairing??data.listening?.pairing??true;
-    const baseDisplayMode=data.testMode?'test':data.disableTrans==='true'?'true':'false';
-    const displayMode=data.activityDisplayModes?'advanced':baseDisplayMode;
-    const activeModes=[['honeycomb',pairingSelected],['typing',data.typing],['listening',data.listening]];
-    if(window.imiActivityAllowed && activeModes.some(([mode,enabled])=>enabled&&!window.imiActivityAllowed(mode))){
-      throw Error('目前的教師入口無法使用這份教材原有的活動。');
-    }
-    if(window.imiDisplayAllowed && !window.imiDisplayAllowed(displayMode)){
-      throw Error('目前的教師入口無法使用這份教材原有的顯示模式。');
-    }
-    clearTimeout(inputTimer);
-    inputTimer=null;
-    states.clear();
-    manualEdits.clear();
-    for(const word of restored){
-      if(!word.errors.length)states.set(word.id,{signature:signature(word),confirmed:true});
-    }
-    revisionMaterial=saved;
-    savedMaterialId=null;
-    publishingAwaitingAudit=false;
-    StudentLinks.notice('');
-    invalidatePublication();
-    $('tuChineseWords').value='';
-    $('tuChineseWords').dispatchEvent(new Event('input'));
-    $('tuMaterialMode').value='import';
-    $('tuMaterialMode').dispatchEvent(new Event('change'));
-    $('vocabInput').value=data.vText;
-    $('vocabInput').hidden=false;
-    toggleLabel();
-    for(const [id,value] of Object.entries({
-      inputMaterialName:data.mName??saved.title, inputTeacherName:data.tName??'',
-      inputClassName:data.cName??saved.className, inputDate:data.dStr??saved.date,
-      inputAccent:data.accent||'zh-TW'
-    })){
-      $(id).value=value;
-      $(id)._tuSync?.();
-    }
-    const pairing=$('tuPairing'),typing=$('tuTyping'),listening=$('tuListening');
-    pairing.checked=pairingSelected;
-    typing.checked=!!data.typing;
-    listening.checked=!!data.listening;
-    $('tuTypingSpeed').value=String(data.typing?.dropInterval??1000);
-    $('tuTypingSpeed')._tuSync?.();
-    $('tuAllowTypingSpeed').checked=data.typing?.allowSpeedChange??true;
-    $('tuListeningMinutes').value=data.listening?.durationMinutes??'';
-    $('tuListeningMinutes').dispatchEvent(new Event('input'));
-    pairing.dispatchEvent(new Event('change',{bubbles:true}));
-    unifiedDisplayMode=baseDisplayMode;
-    activityDisplayModes={...data.activityDisplayModes};
-    const display=$('inputDisableTrans');
-    display.value=displayMode;
-    display._tuSync?.();
-    const picker=$('tuHTMLLanguagesPicker');
-    const codes=new Set(saved.variants.map(item=>item.code));
-    for(const choice of picker.querySelectorAll('input'))choice.checked=codes.has(choice.value);
-    picker.querySelector('.tu-html-choices').dispatchEvent(new Event('change'));
-    words=restored;
-    const savedLanguage=data.lang==='外語'?'':data.lang||'';
-    const storedPair=savedLanguage.split(/\s*／\s*|\s+\/\s+/u);
-    const detected=IMITeacherLanguage.detectLanguages(restored);
-    setWordLanguages(data.translationLanguages??(storedPair.length===2?storedPair:
-      detected.length===2?[savedLanguage||detected[0],detected[1]]:[savedLanguage]));
-    scan();
-    renderRevision();
-    showTab('tuWordsPanel');
+    loadPublishedDraft(data,saved.variants.map(item=>item.code),saved);
     say('');
     $('tuRevision').querySelector('button').focus();
   }catch(error){
     if(load===revisionLoad)say('載回失敗，原稿保留：'+error.message);
+  }
+}
+
+function loadPublishedDraft(data,codes,saved=null){
+  const restored=D.parse(data.vText);
+  if(!restored.length)throw Error('連結中沒有可讀取的詞彙。');
+  if(codes.some(code=>!Object.hasOwn(IMIStudentLanguage.languages,code)))throw Error('教材包含無法識別的活動指引語言。');
+  if(data.translationLanguages!=null&&(!Array.isArray(data.translationLanguages)||
+    data.translationLanguages.length!==2||!data.translationLanguages.every(label=>typeof label==='string'))){
+    throw Error('連結中的外語標記格式不正確。');
+  }
+  const savedLanguage=data.lang==='外語'?'':data.lang||'';
+  const storedPair=savedLanguage.split(/\s*／\s*|\s+\/\s+/u);
+  const detected=saved?IMITeacherLanguage.detectLanguages(restored):[];
+  const languages=data.translationLanguages??(storedPair.length===2?storedPair:
+    detected.length===2?[savedLanguage||detected[0],detected[1]]:[savedLanguage]);
+  const pairingSelected=data.typing?.pairing??data.listening?.pairing??true;
+  const baseDisplayMode=data.testMode?'test':data.disableTrans==='true'?'true':'false';
+  const displayMode=data.activityDisplayModes?'advanced':baseDisplayMode;
+  const activeModes=[['honeycomb',pairingSelected],['typing',data.typing],['listening',data.listening]];
+  if(window.imiActivityAllowed && activeModes.some(([mode,enabled])=>enabled&&!window.imiActivityAllowed(mode))){
+    throw Error('目前的教師入口無法使用這份教材原有的活動。');
+  }
+  if(window.imiDisplayAllowed && !window.imiDisplayAllowed(displayMode)){
+    throw Error('目前的教師入口無法使用這份教材原有的顯示模式。');
+  }
+  clearTimeout(inputTimer);
+  inputTimer=null;
+  states.clear();
+  manualEdits.clear();
+  for(const word of restored){
+    if(!word.errors.length)states.set(word.id,{signature:signature(word),confirmed:true});
+  }
+  revisionMaterial=saved;
+  savedMaterialId=null;
+  publishingAwaitingAudit=false;
+  StudentLinks.notice('');
+  invalidatePublication();
+  $('tuChineseWords').value='';
+  $('tuChineseWords').dispatchEvent(new Event('input'));
+  $('tuMaterialMode').value='import';
+  $('tuMaterialMode').dispatchEvent(new Event('change'));
+  $('vocabInput').value=data.vText;
+  $('vocabInput').hidden=false;
+  toggleLabel();
+  for(const [id,value] of Object.entries({
+    inputMaterialName:data.mName??saved?.title??'', inputTeacherName:data.tName??'',
+    inputClassName:data.cName??saved?.className??'', inputDate:data.dStr??saved?.date??'',
+    inputAccent:data.accent??(saved?'zh-TW':'')
+  })){
+    $(id).value=value;
+    $(id)._tuSync?.();
+  }
+  const pairing=$('tuPairing'),typing=$('tuTyping'),listening=$('tuListening');
+  pairing.checked=pairingSelected;
+  typing.checked=!!data.typing;
+  listening.checked=!!data.listening;
+  $('tuTypingSpeed').value=String(data.typing?.dropInterval??1000);
+  $('tuTypingSpeed')._tuSync?.();
+  $('tuAllowTypingSpeed').checked=data.typing?.allowSpeedChange??true;
+  $('tuListeningMinutes').value=data.listening?.durationMinutes??'';
+  $('tuListeningMinutes').dispatchEvent(new Event('input'));
+  pairing.dispatchEvent(new Event('change',{bubbles:true}));
+  unifiedDisplayMode=baseDisplayMode;
+  activityDisplayModes={...data.activityDisplayModes};
+  const display=$('inputDisableTrans');
+  display.value=displayMode;
+  display._tuSync?.();
+  const picker=$('tuHTMLLanguagesPicker');
+  for(const choice of picker.querySelectorAll('input'))choice.checked=codes.includes(choice.value);
+  picker.querySelector('.tu-html-choices').dispatchEvent(new Event('change'));
+  words=restored;
+  setWordLanguages(languages);
+  scan();
+  renderRevision();
+  showTab('tuWordsPanel');
+}
+
+async function restoreVocabulary(input,run,message){
+  if(!canRestoreVocabulary()||run.disabled)return;
+  const link=IMITeacherMaterialLibrary.studentUrl(input.value.trim());
+  if(!link){
+    message.textContent='請貼上完整的詞序學生連結。原稿保留。';
+    input.focus();
+    return;
+  }
+  const draft=['vocabInput','tuChineseWords','inputMaterialName','inputTeacherName','inputClassName',
+    'inputDate','inputLanguage','inputLanguageSecond','inputAccent','inputDisableTrans','tuMaterialMode',
+    'tuPairing','tuTyping','tuTypingSpeed','tuAllowTypingSpeed','tuListening','tuListeningMinutes'];
+  const snapshot=()=>JSON.stringify([draft.map(id=>[$(id).value,$(id).checked]),
+    activityDisplayModes,[...$('tuHTMLLanguagesPicker').querySelectorAll('input:checked')].map(choice=>choice.value)]);
+  const title=$('inputMaterialName');
+  if(($('vocabInput').value.trim()||$('tuChineseWords').value.trim()||title.value.trim()!==title.defaultValue)&&
+    !confirm('目前有編輯中的教材。要用學生連結的內容取代原稿嗎？')){
+    message.textContent='已取消復原，原稿保留。';
+    return;
+  }
+  const before=snapshot(),load=++revisionLoad;
+  run.disabled=true;
+  input.disabled=true;
+  run.textContent='復原中…';
+  message.textContent='';
+  try{
+    const url=new URL(link);
+    const data=await readVocabularyLink(url);
+    if(!canRestoreVocabulary()||load!==revisionLoad||snapshot()!==before)throw Error('目前教材或權限已變更。');
+    const code=url.searchParams.get('lang')??'en';
+    loadPublishedDraft(data,Object.hasOwn(IMIStudentLanguage.languages,code)?[code]:[]);
+    const result='已復原 '+words.length+' 組詞彙，已載入詞彙校正。';
+    message.textContent=result;
+    say(result);
+    $('tuWordsTab').focus();
+  }catch(error){
+    message.textContent='復原失敗，原稿保留：'+error.message;
+  }finally{
+    const allowed=canRestoreVocabulary();
+    run.disabled=!allowed;
+    input.disabled=!allowed;
+    run.textContent='復原教材';
   }
 }
 

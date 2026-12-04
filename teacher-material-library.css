@@ -288,3 +288,8 @@
   .imi-teacher .tml-material-row strong,
   .imi-teacher .tml-material-date { font-size: 1.1rem; }
 }
+
+.imi-teacher .tml-material-info > .tu-row, .imi-teacher .tml-material-info > details { margin-top: 12px; }
+.imi-teacher .tml-material-info > details > .tu-row { margin-top: 8px; }
+.imi-teacher .tml-material-info .tml-info-footer { border-top: 1px solid #ded0b4; padding-top: 12px; }
+.imi-teacher .tml-material-info [role="status"]:empty { display: none; }
