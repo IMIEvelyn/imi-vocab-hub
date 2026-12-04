@@ -83,30 +83,41 @@ body {
 
  /* 星星回饋 */
   #bigStarFeedback { 
-    position: fixed; top: 50%; left: 50%;
-    width: 240px; height: 240px;
+    --star-size: 312px;
+    --star-glyph-size: 252.2px;
+    --star-chinese-size: 54.6px;
+    --star-translation-size: 26px;
+    --star-replay-size: 52px;
+    position: fixed; left: 50%;
+    top: max(50%, calc(var(--star-clearance, 0px) + var(--star-size) / 2 + var(--star-replay-size) + 8px));
+    width: var(--star-size); height: var(--star-size);
     transform: translate(-50%, -50%) scale(0); 
     z-index: 10005; opacity: 0; pointer-events: none; 
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s;
   }
   #bigStarFeedback.show { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto; cursor: pointer; }
   
   /* 再聽一次按鈕 */
   .replay-audio-btn {
-    position: absolute; left: 50%; bottom: 0px; transform: translateX(-50%); 
+    position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
     background: #ffffff; border-radius: 50%; 
-    width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+    width: var(--star-replay-size); height: var(--star-replay-size); display: flex; align-items: center; justify-content: center;
     font-size: 24px; cursor: pointer;
     box-shadow: 0 5px 15px rgba(0,0,0,0.2); transition: all 0.2s; z-index: 10;
   }
   .replay-audio-btn:hover { transform: translateX(-50%) scale(1.1); }
   .replay-audio-btn:active { transform: translateX(-50%) scale(0.9); }
   
-  .star-bg { font-size: 194px; filter: drop-shadow(0 0 16px rgba(255, 202, 40, 0.7)); position: absolute; z-index: 1; }
-  .star-text-box { z-index: 2; text-align: center; }
-  .star-text-zh { font-size: 42px; font-weight: bold; color: #FFF; text-shadow: 0 3px 10px rgba(0,0,0,0.6), 0 0 5px rgba(0,0,0,0.8); letter-spacing: 2px; line-height: 1.2; }
-  .star-text-en { font-size: 20px; font-weight: bold; color: #FFFDE7; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 5px; }
+  .star-bg { font-size: var(--star-glyph-size); filter: drop-shadow(0 0 16px rgba(255, 202, 40, 0.7)); position: absolute; z-index: 1; }
+  .star-text-box { position: relative; z-index: 2; text-align: center; }
+  .star-text-zh { font-size: var(--star-chinese-size); font-weight: bold; color: #FFF; text-shadow: 0 3px 10px rgba(0,0,0,0.6), 0 0 5px rgba(0,0,0,0.8); letter-spacing: 2px; line-height: 1.2; }
+  .star-text-en {
+    position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%);
+    width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
+    padding: .32em .65em; border-radius: 10px; background: #563421; color: #fff6e4;
+    font-size: var(--star-translation-size); font-weight: bold; line-height: 1.35; overflow-wrap: anywhere;
+  }
 
   /* 系統提示框樣式 */
   .system-toast { 
@@ -384,11 +395,14 @@ body {
     .final-star-item { font-size: 35px; }
     .final-star-text { font-size: 22px; margin: 0 0 20px 0;}
       
-    #bigStarFeedback { width: 166px; height: 166px; }
-    .star-bg { font-size: 132px; }
-    .star-text-zh { font-size: 29px; }
-    .star-text-en { font-size: 15px; }
-    .replay-audio-btn { width: 44px; height: 44px; font-size: 21px; }
+    #bigStarFeedback {
+      --star-size: 182.6px;
+      --star-glyph-size: 145.2px;
+      --star-chinese-size: 31.9px;
+      --star-translation-size: 16.5px;
+      --star-replay-size: 44px;
+    }
+    .replay-audio-btn { font-size: 21px; }
 
     .student-header { width: 850px; max-width: 850px; flex-shrink: 0; box-sizing: border-box; padding: 25px 30px; display: flex; flex-direction: column; align-items: center; margin: 0 0 20px 0; }
     .course-title { font-size: 50px; margin-bottom: 20px; line-height: 1.2; text-align: center; white-space: normal; }
@@ -972,6 +986,7 @@ body {
   <div id="bigStarFeedback">
     <div class="star-bg">⭐</div>
     <div class="star-text-box" id="bigStarText"></div>
+    <div class="replay-audio-btn" id="replayAudioBtn">🔊</div>
   </div>
 
   <div id="systemToast" class="system-toast"></div>
@@ -1982,33 +1997,42 @@ function toggleTranslation() {
     toastTimer = setTimeout(() => { toast.classList.remove('show'); }, duration);
   }
 
+  function positionBigStar(starContainer) {
+    const marquee = document.getElementById('marqueeInner').parentElement;
+    starContainer.style.setProperty('--star-clearance', Math.max(0, marquee.getBoundingClientRect().bottom) + 'px');
+  }
+
+  window.addEventListener('resize', () => {
+    const starContainer = document.getElementById('bigStarFeedback');
+    if (starContainer.classList.contains('show')) positionBigStar(starContainer);
+  });
+
   function showBigStar(matchObj) {
     const starContainer = document.getElementById('bigStarFeedback');
     const textBox = document.getElementById('bigStarText');
     
-    // 1. 建立內容，加入 🔊 按鈕
-    let htmlContent = `<div class="star-text-zh">${matchObj.str}</div>`;
-
-    htmlContent += `<div class="replay-audio-btn" id="replayAudioBtn">🔊</div>`;
-    
-    textBox.innerHTML = htmlContent;
+    const word = document.createElement('div');
+    word.className = 'star-text-zh';
+    word.textContent = matchObj.str;
+    textBox.replaceChildren(word);
     const translation = matchObj.answerTranslation || matchObj.native;
     if (translation) {
       const line = document.createElement('div');
       line.className = 'star-text-en';
       line.textContent = translation;
-      textBox.querySelector('#replayAudioBtn').before(line);
+      textBox.append(line);
     }
+    positionBigStar(starContainer);
     starContainer.classList.add('show');
     
    // 2. 首次播放音效 (🎯 優先使用發音攔截字串 ttsStr)
     playAudio(matchObj.speechPlan || matchObj.ttsStr || matchObj.str);
     
     // 3. 綁定「🔊 再聽一次」按鈕事件
-    document.getElementById('replayAudioBtn').addEventListener('click', function(event) {
+    document.getElementById('replayAudioBtn').onclick = function(event) {
       event.stopPropagation(); 
       playAudio(matchObj.speechPlan || matchObj.ttsStr || matchObj.str);
-    });
+    };
 
     // 4. 綁定「點擊大星星關閉」事件
     starContainer.onclick = function() {
