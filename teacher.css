@@ -306,3 +306,87 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-vocab-recover:disabled, .imi-teacher .tu-restore-showcase > label,
 .imi-teacher .tu-restore-showcase > button { filter: grayscale(1); }
 .imi-teacher .tu-restore-notice { padding: 8px; background: #eee8f0; border-radius: 8px; }
+
+@media (min-width: 701px) {
+  .imi-teacher .tu-vocab-entry {
+    position: relative;
+    z-index: 1;
+    gap: 7px;
+    margin: 0 5px -1px;
+  }
+  .imi-teacher .tu-vocab-entry .tu-button {
+    position: relative;
+    isolation: isolate;
+    padding: 9px 8px;
+    border: 0;
+    border-radius: 14px 14px 0 0;
+    background: transparent;
+    color: var(--tab-ink);
+    font-size: 15px;
+  }
+  .imi-teacher .tu-vocab-entry .tu-button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--tab-edge);
+    border-radius: 14px 14px 0 0;
+    background: var(--tab-paper);
+    transform: perspective(90px) rotateX(10deg);
+    transform-origin: bottom center;
+  }
+  .imi-teacher .tu-vocab-entry .tu-button[aria-pressed="true"]::before {
+    border-color: var(--tab-active-edge);
+    border-bottom-color: transparent;
+    background: linear-gradient(var(--tab-paper) 71%, #fffdf7);
+  }
+  .imi-teacher .tu-vocab-entry .tu-button:focus-visible {
+    outline: 2px dashed var(--tab-active-edge);
+    outline-offset: -5px;
+  }
+  .imi-teacher .tu-vocab-create {
+    --tab-paper: #f7edcf;
+    --tab-ink: #604b2c;
+    --tab-edge: #d6c69e;
+    --tab-active-edge: #8a6b39;
+  }
+  .imi-teacher .tu-vocab-recover {
+    --tab-paper: #e4ecdf;
+    --tab-ink: #405940;
+    --tab-edge: #b1bfa9;
+    --tab-active-edge: #567454;
+  }
+  .imi-teacher .tu-vocab-content {
+    padding: 12px;
+    border: 1px solid #d8cbb6;
+    border-radius: 12px;
+    background: #fffdf7;
+  }
+  .imi-teacher .tu-vocab-content > div > label,
+  .imi-teacher .tu-vocab-restore > label { font-size: 1rem; }
+  .imi-teacher .tu-vocab-content #tuMaterialMode,
+  .imi-teacher .tu-vocab-restore #tuRestoreUrl {
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding-block: 10px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  .imi-teacher .tu-vocab-restore #tuRestoreUrl {
+    padding: 10px 14px;
+    border: 1px solid #cfc4d3;
+    border-radius: 9px;
+    background: #fff;
+    color: #30303d;
+  }
+  .imi-teacher .tu-vocab-restore > .tu-primary { display: flex; width: fit-content; }
+  .imi-teacher #tuRestoreStatus:empty { display: none; }
+  .imi-teacher .tu-vocab-tools { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2d8c6; }
+}
+@media (max-width: 700px) {
+  .imi-teacher .tu-vocab-content[data-entry="restore"] .tu-vocab-tools { display: none; }
+  .imi-teacher #tuClearVocabulary { order: -1; }
+}
