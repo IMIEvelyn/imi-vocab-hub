@@ -83,13 +83,16 @@ body {
 
  /* 星星回饋 */
   #bigStarFeedback { 
-    --star-size: 312px;
-    --star-glyph-size: 252.2px;
-    --star-chinese-size: 54.6px;
-    --star-translation-size: 26px;
-    --star-replay-size: 52px;
+    --star-size: 343.2px;
+    --star-glyph-size: 277.42px;
+    --star-chinese-size: 60.06px;
+    --star-translation-size: 28.6px;
+    --star-replay-size: 62.4px;
+    --star-replay-icon: 28.8px;
+    --star-replay-gap: 10px;
+    --star-replay-offset: calc(var(--star-glyph-size) * .48 + var(--star-replay-gap));
     position: fixed; left: 50%;
-    top: max(50%, calc(var(--star-clearance, 0px) + var(--star-size) / 2 + var(--star-replay-size) + 8px));
+    top: max(50%, calc(var(--star-clearance, 0px) + var(--star-replay-offset) + var(--star-replay-size) * 1.05 + 10px));
     width: var(--star-size); height: var(--star-size);
     transform: translate(-50%, -50%) scale(0); 
     z-index: 10005; opacity: 0; pointer-events: none; 
@@ -100,10 +103,10 @@ body {
   
   /* 再聽一次按鈕 */
   .replay-audio-btn {
-    position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: calc(50% + var(--star-replay-offset)); transform: translateX(-50%);
     background: #ffffff; border-radius: 50%; 
     width: var(--star-replay-size); height: var(--star-replay-size); display: flex; align-items: center; justify-content: center;
-    font-size: 24px; cursor: pointer;
+    font-size: var(--star-replay-icon); cursor: pointer;
     box-shadow: 0 5px 15px rgba(0,0,0,0.2); transition: all 0.2s; z-index: 10;
   }
   .replay-audio-btn:hover { transform: translateX(-50%) scale(1.1); }
@@ -396,13 +399,14 @@ body {
     .final-star-text { font-size: 22px; margin: 0 0 20px 0;}
       
     #bigStarFeedback {
-      --star-size: 182.6px;
-      --star-glyph-size: 145.2px;
-      --star-chinese-size: 31.9px;
-      --star-translation-size: 16.5px;
-      --star-replay-size: 44px;
+      --star-size: 200.86px;
+      --star-glyph-size: 159.72px;
+      --star-chinese-size: 35.09px;
+      --star-translation-size: 18.15px;
+      --star-replay-size: 52.8px;
+      --star-replay-icon: 25.2px;
+      --star-replay-gap: 8px;
     }
-    .replay-audio-btn { font-size: 21px; }
 
     .student-header { width: 850px; max-width: 850px; flex-shrink: 0; box-sizing: border-box; padding: 25px 30px; display: flex; flex-direction: column; align-items: center; margin: 0 0 20px 0; }
     .course-title { font-size: 50px; margin-bottom: 20px; line-height: 1.2; text-align: center; white-space: normal; }
