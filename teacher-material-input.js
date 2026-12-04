@@ -3,17 +3,22 @@
   'use strict';
   const data = root.IMIVocabData;
 
-  function importText(source) {
+  function importMaterial(source) {
     const text = String(source).replace(/^\uFEFF/, '');
     const json = text.trim().replace(/^```json\s*\n([\s\S]*?)\n```$/iu, '$1');
-    if (!/^[\[{]/.test(json)) return text;
+    if (!/^[\[{]/.test(json)) return {text};
     let value;
     try {
       value = JSON.parse(json);
     } catch (_) {
       throw Error('JSON 格式不正確，請檢查括號、引號與逗號。');
     }
-    if (typeof value?.vText === 'string') return value.vText;
+    const languages = value?.translationLanguages;
+    if (languages !== undefined && (!Array.isArray(languages) || languages.length < 1 || languages.length > 2 ||
+        !languages.every(label => typeof label === 'string' && label.trim() && !/[<>\r\n]/u.test(label)))) {
+      throw Error('外語標記須包含一至兩個語言名稱。');
+    }
+    if (typeof value?.vText === 'string') return {text:value.vText, languages};
     const rows = Array.isArray(value) ? value : value?.rows ?? value?.words;
     if (!Array.isArray(rows)) throw Error('JSON 須包含詞彙列（rows）、詞彙組（words）或 vText。');
     const cells = rows.flatMap((record, index) => {
@@ -39,7 +44,11 @@
         return row;
       });
     });
-    return data.stringify(cells);
+    return {text:data.stringify(cells), languages};
+  }
+
+  function importText(source) {
+    return importMaterial(source).text;
   }
 
   function generate(source, phonetics) {
@@ -60,5 +69,5 @@
     return {text: data.stringify(rows), unresolved: [...unresolved], count: words.length};
   }
 
-  root.IMITeacherMaterialInput = {importText, generate};
+  root.IMITeacherMaterialInput = {importText, importMaterial, generate};
 })(globalThis);

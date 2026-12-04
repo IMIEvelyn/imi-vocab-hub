@@ -1797,7 +1797,9 @@ function toggleCustomDropdown() {
   document.getElementById('customLangDropdown').classList.toggle('show');
 }
 function selectCustomLang(lang) {
-  document.getElementById('inputLanguage').value = lang;
+  const field = document.getElementById('inputLanguage');
+  field.value = lang;
+  field.dispatchEvent(new Event('input', {bubbles:true}));
   document.getElementById('customLangDropdown').classList.remove('show');
 }
 // 💡 貼心設計：點擊外部任何空白處時，自動收合選單
@@ -3223,10 +3225,10 @@ async function startImi(){
     await Promise.all([
       'vendor/pdf-lib.min.js','vendor/qrcode.js','pdf-font-coverage.js?v=1.5.12',
       'teacher-pdf.js?v=1.5.12','teacher-icons.js','teacher-speech-map.js?v=1.5.7',
-      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=1.5.11','teacher-material-library.js?v=5'
+      'teacher-common-names.js?v=1.5.7','teacher-language.js?v=language-metadata-1','teacher-material-library.js?v=6'
     ].map(loadImiScript));
-    await loadImiScript('teacher-material-input.js?v=2');
-    await loadImiScript('teacher.js?v=material-library-3');
+    await loadImiScript('teacher-material-input.js?v=language-metadata-1');
+    await loadImiScript('teacher.js?v=material-revision-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

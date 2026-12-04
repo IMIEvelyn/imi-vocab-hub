@@ -22,5 +22,11 @@ function detect(words){
  bonus('捷克文',/[čěňřšťůž]/u);bonus('法文',/[œæçëïîûÿ]/u);bonus('西班牙文',/[ñ¿¡]/u);
  scores.sort((a,b)=>b[1]-a[1]);return scores[0][1]>0&&scores[0][1]>scores[1][1]?scores[0][0]:'';
 }
-window.IMITeacherLanguage=Object.freeze({detect});
+function detectLanguages(words){
+ const pairs=words.map(({meaning})=>String(meaning||'').split(/\s*／\s*|\s+\/\s+/u))
+   .filter(parts=>parts.length===2);
+ if(!pairs.length)return [detect(words)];
+ return [0,1].map(index=>detect(pairs.map(parts=>({meaning:parts[index]}))));
+}
+window.IMITeacherLanguage=Object.freeze({detect,detectLanguages});
 })();

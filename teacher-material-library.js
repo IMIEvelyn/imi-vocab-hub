@@ -521,7 +521,7 @@
       }
       const controls = element('div', undefined, 'tml-material-controls');
       if (material.variants?.some(item => studentUrl(item.url))) {
-        controls.append(button('更新學生連結', () => openUpdate(material.id)));
+        controls.append(button('修改詞彙', () => openUpdate(material.id)));
       }
       controls.append(button('編輯教材', () => editMaterial(material)),
         button('移出教材', () => {
@@ -577,6 +577,7 @@
       panel,
       books: () => library.books.map(({id, name}) => ({id, name})),
       savedMaterial,
+      studentUrl,
       saveLinks,
       open() {
         if (!openedDate) {
