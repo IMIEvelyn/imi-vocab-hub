@@ -232,12 +232,16 @@ window.IMICommonNames.mount($('inputClassName'));
 // Original paste/input listeners remain installed; route their delayed calls to the new scanner.
 window.scanVocabForAudit=scan;window.clearVocab=clearMaterial;window.generateLink=openHTMLSettings;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
 scan();}
-function canRestoreVocabulary(){
-  return !window.imiFeatureAllowed || window.imiFeatureAllowed('library');
+function restoreVocabularyMode(){
+  const mode=window.imiManagedAccess?.managedFeatures?.['restore-linked-material'];
+  if(mode!==undefined)return mode;
+  if(!window.imiFeatureAllowed||window.imiFeatureAllowed('library'))return 'open';
+  return window.imiShowcaseAllowed?.('library')?'showcase':'hidden';
 }
 function setupVocabularyEntry(imports,build,tools){
-  const allowed=canRestoreVocabulary();
-  const showcase=!allowed&&window.imiShowcaseAllowed?.('library');
+  const mode=restoreVocabularyMode();
+  const allowed=mode==='open';
+  const showcase=mode==='showcase';
   const content=el('div',undefined,'tu-vocab-content');
   content.append(build);
   if(!allowed&&!showcase){content.append(tools);imports.append(content);return;}
@@ -1181,7 +1185,7 @@ function loadPublishedDraft(data,codes,saved=null){
 }
 
 async function restoreVocabulary(input,run,message){
-  if(!canRestoreVocabulary()||run.disabled)return;
+  if(restoreVocabularyMode()!=='open'||run.disabled)return;
   const link=IMITeacherMaterialLibrary.studentUrl(input.value.trim());
   if(!link){
     message.textContent='無法讀取';
@@ -1207,8 +1211,9 @@ async function restoreVocabulary(input,run,message){
   let restored=false;
   try{
     const url=new URL(link);
-    const data=await readVocabularyLink(url);
-    if(!canRestoreVocabulary()||load!==revisionLoad||snapshot()!==before)throw Error('目前教材或權限已變更。');
+    const access=await window.imiManagedRestore?.(url);
+    const data=access&&!url.searchParams.has('data')?access.lesson:await readVocabularyLink(url);
+    if(restoreVocabularyMode()!=='open'||load!==revisionLoad||snapshot()!==before)throw Error('目前教材或權限已變更。');
     const code=url.searchParams.get('lang')??'en';
     loadPublishedDraft(data,Object.hasOwn(IMIStudentLanguage.languages,code)?[code]:[]);
     restored=true;
@@ -1217,7 +1222,7 @@ async function restoreVocabulary(input,run,message){
   }catch{
     message.textContent='無法讀取';
   }finally{
-    const allowed=canRestoreVocabulary();
+    const allowed=restoreVocabularyMode()==='open';
     run.disabled=!allowed;
     input.disabled=!allowed;
     run.textContent='復原教材';

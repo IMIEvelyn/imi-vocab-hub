@@ -3228,7 +3228,7 @@ async function startImi(){
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=language-metadata-1','teacher-material-library.js?v=material-tools-1'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=language-metadata-1');
-    await loadImiScript('teacher.js?v=vocab-paper-tabs-1');
+    await loadImiScript('teacher.js?v=managed-restore-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){

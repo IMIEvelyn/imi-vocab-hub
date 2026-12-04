@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "site": "vocab-hub",
+  "features": [
+    {
+      "id": "restore-linked-material",
+      "name": "復原連結教材",
+      "description": "貼上已發布的詞序學生連結，將詞彙與教材設定載入新草稿。"
+    }
+  ]
+}
