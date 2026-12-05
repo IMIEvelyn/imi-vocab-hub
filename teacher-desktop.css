@@ -1,0 +1,174 @@
+/* Desktop teacher typography. Loaded after the shared teacher and library styles. */
+body.imi-teacher {
+  --tu-title: clamp(28.6px, 2.5vw, 32.8px);
+  --tu-section: 26px;
+  --tu-control: 24px;
+  --tu-label: 22px;
+  --tu-note: 20px;
+  --tu-scan: 17.6px;
+  padding-inline: clamp(20px, 3vw, 48px);
+}
+
+body.imi-teacher #teacherPanel { font-size: var(--tu-note); line-height: 1.45; }
+.imi-teacher #teacherPanel .tu-layout {
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+}
+.imi-teacher #teacherPanel .tu-sidebar { padding: 14px; }
+.imi-teacher #teacherPanel .brand-header { padding-block: 12px; }
+.imi-teacher #teacherPanel .brand-text { max-width: none; }
+.imi-teacher #teacherPanel :is(.brand-text h1, .tml-head h2, .tml-construction, .tml-inner h2) {
+  font-size: var(--tu-title);
+  text-wrap: pretty;
+}
+.imi-teacher #teacherPanel :is(.tu-sidebar h2, .tu-zonehead h2, .tu-pdf-wordlist h2, .tml-result-head h3) {
+  font-size: var(--tu-section);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.imi-teacher #teacherPanel #tuMaterialHeading { white-space: normal; }
+.imi-teacher #teacherPanel :is(.tu-material-credit, .brand-text p, .brand-text a, .tu-status, .tu-error,
+  .tu-warning, .tu-source, .tu-activity-status, .tu-py, .tu-bopo, .tu-mark, .tml-count, .tml-status,
+  .tml-greeting p, .tml-calendar-legend, .tml-calendar-grid, .tml-calendar-day, .tml-search-item span,
+  .tml-book-open span, .tu-common-empty, .tu-common-status) { font-size: var(--tu-note); }
+.imi-teacher #teacherPanel :is(label, legend, .tu-tabs button, .tu-vocab-entry button, .tml-edit-book,
+  .tu-zonehead .tu-button, .tu-common-remove, .tml-calendar-head button, .tu-pdf-wordlist-actions button) {
+  font-size: var(--tu-label);
+}
+.imi-teacher #teacherPanel :is(button.tu-button, a.tu-button, .tu-importhead a, .tu-char, .tu-meaning,
+  .tu-pdf-wordlist-text, .tml-book-open strong, .tml-greeting strong) { font-size: var(--tu-control); }
+.imi-teacher #teacherPanel :is(.tu-zonehead .tu-button, .tu-tabs button, .tu-vocab-entry button,
+  .tu-common-tools .tu-button, .tu-common-remove, .tu-common-names > .tu-row .tu-button,
+  .tu-pdf-wordlist-actions button, .tml-inner-head .tu-button, .tml-result-head .tu-button,
+  .tml-calendar-head .tu-button) { font-size: var(--tu-label); }
+.imi-teacher #teacherPanel button.tu-primary,
+.imi-teacher #teacherPanel #generateStudentLinkBtn { font-size: var(--tu-section); }
+.imi-teacher #teacherPanel :is(input:not([type=checkbox], [type=radio]), textarea, select, option,
+  .tu-select-trigger, [role=option], .custom-dropdown > div) {
+  font-size: var(--tu-control);
+  line-height: 1.35;
+}
+.imi-teacher #teacherPanel :is(.tu-vocab-content #tuMaterialMode, .tu-vocab-restore #tuRestoreUrl) {
+  height: auto;
+  min-height: 48px;
+  font-size: var(--tu-control);
+}
+.imi-teacher #teacherPanel .tu-vocab-content { padding-inline: 9px; }
+.imi-teacher #teacherPanel .tu-vocab-entry button { padding-inline: 3px; white-space: nowrap; }
+.imi-teacher #teacherPanel .tu-zonehead { gap: 6px 10px; }
+.imi-teacher #teacherPanel :is(.tu-zonehead .tu-button, .tu-vocab-tools .tu-button, .tu-common-tools .tu-button,
+  .tu-activity-row .tu-button, .tu-inner-head .tu-button) { white-space: nowrap; }
+.imi-teacher #teacherPanel .tu-icon::after { font-size: var(--tu-note); }
+.imi-teacher #teacherPanel .tu-annotation { min-height: 0; padding-inline-end: 16px; }
+.imi-teacher #teacherPanel .tu-dot { width: 5px; height: 5px; }
+.imi-teacher #teacherPanel .tu-pdfcontrols { grid-template-columns: minmax(160px, 1fr) minmax(0, 1.6fr); }
+.imi-teacher #teacherPanel .tu-pdfcontrols > label { display: block; min-width: 0; }
+.imi-teacher #teacherPanel .tu-select-trigger { padding-inline-end: 34px; background-size: 22px; }
+.imi-teacher #teacherPanel .tu-tabs .tu-button { white-space: nowrap; padding-inline: 8px; }
+
+.imi-teacher #teacherPanel .tml-count { flex-basis: auto; }
+.imi-teacher #teacherPanel .tml-calendar { width: min(340px, 86cqw); }
+.imi-teacher #teacherPanel .tml-calendar-day { min-height: 36px; }
+.imi-teacher #teacherPanel .tml-calendar-head .tu-button { min-width: 38px; }
+.imi-teacher #teacherPanel .tml-book-open {
+  width: min(100%, 196px);
+  min-height: 157px;
+}
+.imi-teacher #teacherPanel .tml-book-open strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.imi-teacher #teacherPanel .tml-class-filters button { max-width: min(65%, 390px); text-wrap: pretty; }
+.imi-teacher #teacherPanel .tml-search-item strong { font-size: var(--tu-note); }
+.imi-teacher #teacherPanel .tml-lesson h3,
+.imi-teacher #teacherPanel .tml-material h4 { font-size: var(--tu-note); text-wrap: pretty; overflow-wrap: normal; }
+.imi-teacher #teacherPanel .tml-material-date,
+.imi-teacher #teacherPanel .tml-search-item span,
+.imi-teacher #teacherPanel .tml-material-controls .tu-button { font-size: var(--tu-scan); }
+.imi-teacher #teacherPanel .tml-language-badge {
+  font-size: 11px;
+  width: 24px;
+  height: 24px;
+}
+.imi-teacher #teacherPanel .tml-material { gap: 3px; }
+.imi-teacher #teacherPanel .tml-material header { flex-wrap: nowrap; }
+.imi-teacher #teacherPanel .tml-material-date { flex: none; white-space: nowrap; margin-inline-start: auto; }
+.imi-teacher #teacherPanel .tml-ribbon { flex: none; min-width: 42px; margin-inline-start: -14px; }
+.imi-teacher #teacherPanel .tml-material-controls { gap: 4px; padding: 4px 7px; }
+.imi-teacher #teacherPanel .tml-material-controls .tu-button {
+  min-height: 40px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  border-color: var(--tml-ribbon);
+  color: var(--tml-ink);
+  background: #fffdf7;
+}
+.imi-teacher #teacherPanel .tml-material-controls .tu-primary { background: var(--tml-ribbon); }
+.imi-teacher #teacherPanel .tml-material-controls > button.tu-primary { min-width: calc(6em + 18px); }
+.imi-teacher #teacherPanel .tml-language-options .tu-button { font-size: var(--tu-label); }
+.imi-teacher #teacherPanel .tml-class-cards { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 800px) {
+  .imi-teacher #teacherPanel .tml-class-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 570px) {
+  .imi-teacher #teacherPanel .tml-books { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 9px; }
+  .imi-teacher #teacherPanel .tml-welcome { width: 100%; }
+}
+
+.imi-teacher dialog.tu-dialog {
+  box-sizing: border-box;
+  font-size: var(--tu-note);
+  line-height: 1.4;
+  width: min(740px, calc(100% - 32px));
+  padding: 16px 20px;
+}
+.imi-teacher dialog.tu-dialog :is(h2, h3, .tu-primary) {
+  font-size: var(--tu-control);
+  line-height: 1.35;
+}
+.imi-teacher dialog.tu-dialog :is(label, legend, input, textarea, select, option, .tu-select-trigger,
+  [role=option], .tu-button:not(.tu-primary), summary, .tml-info-share strong, .tu-char) {
+  font-size: var(--tu-label);
+  line-height: 1.35;
+}
+.imi-teacher dialog.tu-dialog :is(p, .tu-status, .tu-error, .tu-source, .tu-py, .tu-bopo, .tu-mark,
+  #tuAtomContext, #tuHTMLStatus, #linkNotice, #linkEnvironmentWarning, #linkCompressionInfo) {
+  font-size: var(--tu-note);
+}
+.imi-teacher dialog.tu-dialog #linkResult p { font-size: var(--tu-note) !important; }
+.imi-teacher dialog.tu-dialog .tu-annotation { padding-inline-end: 16px; }
+.imi-teacher dialog.tu-dialog :is(.tu-status, [role=alert]):empty { display: none; }
+.imi-teacher dialog.tu-dialog :is(input:not([type=checkbox], [type=radio]), select, textarea, .tu-select-trigger) {
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 6px;
+}
+.imi-teacher dialog.tu-dialog .tu-button { min-height: 44px; padding: 5px 12px; white-space: nowrap; }
+.imi-teacher dialog.tu-dialog .tu-icon::after { font-size: var(--tu-note); }
+.imi-teacher dialog.tu-dialog #tuHTMLLanguages { font-size: var(--tu-label); }
+.imi-teacher dialog.tu-html-dialog { --tu-html-padding: 16px; }
+.imi-teacher dialog.tu-html-dialog .tu-html-header { margin-inline: -20px; padding-inline: 20px; }
+.imi-teacher dialog.tu-dialog input:focus-visible,
+.imi-teacher dialog.tu-dialog select:focus-visible { outline: 2px solid #6e517e; outline-offset: 2px; }
+.imi-teacher dialog.tu-dialog .tml-info-fields {
+  display: grid;
+  grid-template-columns: minmax(200px, .52fr) minmax(0, 1fr);
+  column-gap: 12px;
+}
+.imi-teacher dialog.tu-dialog .tml-info-fields > label { margin: 7px 0 2px; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label:first-child { grid-column: 1 / -1; }
+.imi-teacher dialog.tu-dialog .tml-info-fields input { width: 100%; }
+.imi-teacher dialog.tu-dialog .tml-info-fields select {
+  appearance: none;
+  padding-inline-end: 42px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='m4 7 6 6 6-6' fill='none' stroke='%2351445e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 20px no-repeat;
+}
+.imi-teacher dialog.tu-dialog .tml-info-share summary:focus-visible { outline: 2px solid #6e517e; outline-offset: 2px; }
+.imi-teacher dialog.tu-dialog .tml-info-footer:not([hidden]) { display: flex; }
+.imi-teacher dialog.tml-material-info { width: min(780px, calc(100% - 32px)); }

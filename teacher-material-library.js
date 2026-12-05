@@ -5,7 +5,11 @@
   const storageKey = 'imi-teacher-material-library-v1';
   const initialBooks = ['時代華語', '來學華語', '自編教材', '視聽華語', '當代中文'];
   const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-  const tones = ['lavender', 'green', 'peach', 'blue'];
+  const legacyTones = ['lavender', 'green', 'peach', 'blue'];
+  const palettes = Object.freeze({
+    lavender: '淡紫', green: '鼠尾草綠', peach: '蜜桃', blue: '霧藍綠',
+    rose: '玫瑰粉', honey: '蜂蜜黃', indigo: '靛藍'
+  });
   const greetings = [
     '老師，辛苦了。夜深了，早點休息。',
     '老師，早安！祝今天上課順利。',
@@ -45,12 +49,27 @@
   function loadLibrary() {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey));
-      if (Array.isArray(stored?.books) && Array.isArray(stored?.materials)) return stored;
+      if (Array.isArray(stored?.books) && Array.isArray(stored?.materials)) {
+        let migrated = false;
+        stored.books.forEach((book, index) => {
+          if (Object.hasOwn(palettes, book.tone)) return;
+          book.tone = legacyTones[index % legacyTones.length];
+          migrated = true;
+        });
+        if (migrated) {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(stored));
+          } catch {
+            // Preserve the mapped palette in memory when storage is unavailable.
+          }
+        }
+        return stored;
+      }
     } catch {
       // An unavailable local store still allows a page-session preview.
     }
     return {
-      books: initialBooks.map((name, index) => ({id: String(index + 1), name})),
+      books: initialBooks.map((name, index) => ({id: String(index + 1), name, tone: legacyTones[index % legacyTones.length]})),
       materials: []
     };
   }
@@ -67,14 +86,9 @@
     return svg;
   }
 
-  const shortLanguage = Object.freeze({zh:'中',en:'英',vi:'越',id:'印尼',cs:'捷',ko:'韓',ja:'日',fr:'法',th:'泰',es:'西',fil:'菲',km:'柬'});
-  const languageTone = Object.freeze({zh:0,en:1,vi:3,id:2,cs:4,ko:2,ja:3,fr:4,th:1,es:2,fil:3,km:4});
-
   function languageBadge(variant) {
-    const code = variant?.code;
-    const text = shortLanguage[code] ?? (variant ? '語' : '中');
-    const badge = element('span', text, 'tml-language-badge tml-language-' + (languageTone[code] ?? 0));
-    badge.title = variant?.language || (variant ? '未設定語種' : '純中文');
+    const code = typeof variant?.code === 'string' ? variant.code.toUpperCase() : '';
+    const badge = element('span', code || (variant ? '—' : 'ZH'), 'tml-language-badge');
     badge.setAttribute('aria-hidden', 'true');
     return badge;
   }
@@ -211,9 +225,28 @@
           if (!name) return '請輸入書名。';
           if (library.books.some(entry => entry !== book && entry.name === name)) return '這個書名已存在。';
           if (book) book.name = name;
-          else library.books.push({id: crypto.randomUUID(), name});
+          else {
+            const tone = values.get('tone');
+            if (!Object.hasOwn(palettes, tone)) return '請選擇書籍顏色。';
+            library.books.push({id: crypto.randomUUID(), name, tone});
+          }
         });
       remove.hidden = !book;
+      if (book) return;
+      const colors = element('fieldset', undefined, 'tml-palette');
+      colors.setAttribute('aria-label', '書籍顏色');
+      for (const [tone, name] of Object.entries(palettes)) {
+        const swatch = element('label', undefined, 'tml-swatch tml-' + tone);
+        const choice = element('input');
+        choice.type = 'radio';
+        choice.name = 'tone';
+        choice.value = tone;
+        choice.required = true;
+        choice.setAttribute('aria-label', name);
+        swatch.append(choice, element('span'));
+        colors.append(swatch);
+      }
+      fields.append(colors, element('p', '建立後不可改色', 'tu-status tml-palette-note'));
     }
 
     function confirmBookRemoval(book) {
@@ -269,155 +302,119 @@
       const close = button('關閉', () => info.close());
       const head = element('header', undefined, 'tml-info-head');
       head.append(title, close);
-      const content = element('div', undefined, 'tml-info-content');
-      info.replaceChildren(head, content);
 
-      function detail(list, caption, value, action) {
-        const row = element('div', undefined, 'tml-info-detail');
-        const description = element('dd');
-        description.append(element('span', value || '未設定'));
-        if (action) description.append(action);
-        row.append(element('dt', caption), description);
-        list.append(row);
+      const form = element('form', undefined, 'tml-info-content');
+      const fields = element('fieldset', undefined, 'tml-info-fields');
+      appendFields(fields, [['title', '教材名稱', material.title, 'text', true]]);
+      const bookField = element('label', '所在書籍');
+      const bookSelect = element('select');
+      bookSelect.name = 'bookId';
+      bookSelect.required = true;
+      for (const book of library.books) {
+        const option = element('option', book.name);
+        option.value = book.id;
+        bookSelect.append(option);
       }
+      bookSelect.value = material.bookId;
+      bookField.append(bookSelect);
+      fields.append(bookField);
+      appendFields(fields, [
+        ['date', '製作日期', material.date, 'date', true],
+        ['group', '冊別／課次／主題', material.group],
+        ['className', '班級分類', material.className]
+      ]);
 
-      function showSummary({focusAction, message} = {}) {
-        title.textContent = '教材資訊';
-        const details = element('dl', undefined, 'tml-info-details');
-        const edit = button('修改教材資訊', showEdit);
-        const move = button('移動到其他書籍', showMove);
-        detail(details, '教材名稱', material.title, edit);
-        detail(details, '所在書籍', library.books.find(book => book.id === material.bookId)?.name, move);
-        detail(details, '班級分類', material.className || '未分類');
-        detail(details, '製作日期', material.date?.replaceAll('-', '/'));
-        const sharing = element('details', undefined, 'tml-info-share');
-        sharing.append(element('summary', '分享工具'));
-        for (const variant of material.variants ?? []) {
-          const url = studentUrl(variant.url);
-          const row = element('div', undefined, 'tu-row');
-          const error = element('p', undefined, 'tu-status');
-          error.setAttribute('role', 'status');
-          const download = button('下載 QR', () => {
-            try {
-              makeQR(url, material.title, variant.code, variant.language).download.click();
-            } catch {
-              error.textContent = '無法產生 QR Code，請使用複製連結分享。';
-            }
-          });
-          download.disabled = !url;
-          download.setAttribute('aria-label', variant.language + ' 下載 QR');
-          row.append(element('strong', variant.language), download, error);
-          sharing.append(row);
-        }
-        const notice = element('p', message, 'tu-status');
-        notice.setAttribute('role', 'status');
-        const footer = element('div', undefined, 'tml-info-footer');
-        footer.append(button('刪除教材紀錄', () => {
-          if (!confirm('確定刪除「' + material.title + '」的教材紀錄？學生網址仍可使用。')) return;
-          library.materials = library.materials.filter(entry => entry.id !== material.id);
-          info.close();
-          persist();
-          status.textContent ||= '已刪除教材紀錄。';
-          render();
-          status.focus();
-        }, 'tu-button tml-remove-book'));
-        content.replaceChildren(details, notice, sharing, footer);
-        if (focusAction) (focusAction === 'move' ? move : edit).focus();
-      }
-
-      function showForm(heading, caption, focusAction, apply) {
-        title.textContent = heading;
-        const form = element('form');
-        const fields = element('div', undefined, 'tml-info-fields');
-        const error = element('p', undefined, 'tu-status');
-        error.setAttribute('role', 'status');
-        const cancel = button('取消', () => showSummary({focusAction}));
-        const submit = element('button', caption, 'tu-button tu-primary');
-        submit.type = 'submit';
-        const actions = element('div', undefined, 'tml-info-actions');
-        actions.append(cancel, submit);
-        form.append(fields, error, actions);
-        form.addEventListener('submit', event => {
-          event.preventDefault();
-          apply(new FormData(form), error);
-        });
-        content.replaceChildren(form);
-        return {fields, submit, error};
-      }
-
-      function showEdit() {
-        const {fields} = showForm('修改教材資訊', '確認儲存', 'edit', (values, error) => {
-          const title = values.get('title').trim();
-          if (!title) {
-            error.textContent = '請輸入教材名稱。';
-            fields.querySelector('input').focus();
-            return;
+      const sharing = element('details', undefined, 'tml-info-share');
+      sharing.append(element('summary', 'QR Code'));
+      for (const variant of material.variants ?? []) {
+        const url = studentUrl(variant.url);
+        const row = element('div', undefined, 'tu-row');
+        const qrError = element('p', undefined, 'tu-status');
+        qrError.setAttribute('role', 'status');
+        const download = button('下載 QR', () => {
+          try {
+            makeQR(url, material.title, variant.code, variant.language).download.click();
+          } catch {
+            qrError.textContent = '無法產生 QR Code，請使用複製連結分享。';
           }
-          material.title = title;
-          material.date = values.get('date');
-          material.group = values.get('group').trim();
-          material.className = values.get('className').trim();
-          currentGroup = material.group;
-          currentClass = null;
-          persist();
-          render();
-          showSummary({focusAction: 'edit', message: status.textContent || '已儲存教材資訊。'});
         });
-        appendFields(fields, [
-          ['title', '教材名稱', material.title, 'text', true],
-          ['date', '日期', material.date, 'date', true],
-          ['group', '冊別／課次／主題', material.group],
-          ['className', '班級分類', material.className]
-        ]);
-        fields.querySelector('input').focus();
+        download.disabled = !url;
+        download.setAttribute('aria-label', variant.language + ' 下載 QR');
+        row.append(element('strong', variant.language), download, qrError);
+        sharing.append(row);
       }
 
-      function showMove() {
-        const {fields, submit, error} = showForm('移動到其他書籍', '確認移動', 'move', values => {
-          const destination = library.books.find(book =>
-            book.id === values.get('destination') && book.id !== material.bookId);
-          if (!destination) return;
-          material.bookId = destination.id;
-          persist();
-          render();
-          const message = '已移至〈' + destination.name + '〉';
-          status.textContent ||= message;
-          showSummary({focusAction: 'move', message: status.textContent});
-        });
-        const details = element('dl', undefined, 'tml-info-details');
-        detail(details, '教材名稱', material.title);
-        const route = element('div', undefined, 'tml-info-route');
-        const source = element('dl', undefined, 'tml-info-details');
-        detail(source, '原書籍', library.books.find(book => book.id === material.bookId)?.name);
-        const arrow = element('span', '→', 'tml-info-route-arrow');
-        arrow.setAttribute('aria-hidden', 'true');
-        const label = element('label', '目標書籍');
-        const target = element('select');
-        target.name = 'destination';
-        target.required = true;
-        const placeholder = element('option', '請選擇書籍');
-        placeholder.value = '';
-        target.append(placeholder);
-        for (const book of library.books) {
-          if (book.id === material.bookId) continue;
-          const option = element('option', book.name);
-          option.value = book.id;
-          target.append(option);
+      const error = element('p', undefined, 'tu-status');
+      error.setAttribute('role', 'alert');
+      const cancel = button('取消', () => info.close());
+      const save = element('button', '儲存', 'tu-button tu-primary');
+      save.type = 'submit';
+      const footer = element('footer', undefined, 'tml-info-footer tml-info-actions');
+      const deleteArea = element('section', undefined, 'tml-delete-confirm');
+      deleteArea.hidden = true;
+      const deleteButton = button('刪除教材紀錄', () => {
+        deleteArea.hidden = false;
+        footer.hidden = true;
+        fields.disabled = true;
+        abortDelete.focus();
+      }, 'tu-button tml-remove-book');
+      const abortDelete = button('保留教材', () => {
+        deleteArea.hidden = true;
+        fields.disabled = false;
+        footer.hidden = false;
+        deleteButton.focus();
+      });
+      const confirmDelete = button('確認刪除', () => {
+        const materials = library.materials.filter(entry => entry.id !== material.id);
+        if (!saveMaterialChanges(materials)) return;
+        info.close();
+        render();
+        status.textContent = '已刪除教材紀錄。';
+        status.focus();
+      }, 'tu-button tu-primary tml-confirm-delete');
+      const deleteActions = element('div', undefined, 'tml-info-actions');
+      deleteActions.append(abortDelete, confirmDelete);
+      deleteArea.append(element('p', '確定刪除這筆教材紀錄？學生網址仍可使用。'), deleteActions);
+      footer.append(deleteButton, cancel, save);
+      form.append(fields, sharing, deleteArea, error, footer);
+      info.replaceChildren(head, form);
+
+      function saveMaterialChanges(materials) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({...library, materials}));
+        } catch {
+          error.textContent = '無法寫入瀏覽器儲存空間，請再試一次。';
+          return false;
         }
-        submit.disabled = true;
-        target.addEventListener('change', () => { submit.disabled = !target.value; });
-        target.disabled = target.options.length < 2;
-        if (target.disabled) error.textContent = '目前沒有其他書籍可供移動。';
-        label.append(target);
-        route.append(source, arrow, label);
-        fields.append(details, route);
-        if (target.disabled) close.focus();
-        else target.focus();
+        library.materials = materials;
+        return true;
       }
 
-      showSummary();
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!deleteArea.hidden) return;
+        const values = new FormData(form);
+        const name = values.get('title').trim();
+        if (!name) {
+          error.textContent = '請輸入教材名稱。';
+          form.elements.title.focus();
+          return;
+        }
+        const book = library.books.find(entry => entry.id === values.get('bookId'));
+        if (!book) {
+          error.textContent = '請選擇所在書籍。';
+          return;
+        }
+        const updated = {...material, title: name, bookId: book.id, date: values.get('date'),
+          group: values.get('group').trim(), className: values.get('className').trim()};
+        if (!saveMaterialChanges(library.materials.map(entry => entry.id === material.id ? updated : entry))) return;
+        info.close();
+        viewBook(book, updated);
+        status.textContent = book.id === material.bookId ? '已儲存教材資訊。' : '已儲存並移至〈' + book.name + '〉。';
+      });
+
       info.showModal();
-      close.focus();
+      form.elements.title.focus();
     }
 
     function viewBook(book, material) {
@@ -514,10 +511,10 @@
 
     function bookshelf() {
       const grid = element('div', undefined, 'tml-books');
-      library.books.forEach((book, index) => {
+      library.books.forEach(book => {
         const tile = element('div', undefined, 'tml-book');
         const count = library.materials.filter(material => material.bookId === book.id).length;
-        const open = button('', () => viewBook(book), `tml-book-open tml-${tones[index % tones.length]}`);
+        const open = button('', () => viewBook(book), `tml-book-open tml-${book.tone}`);
         open.append(icon('book-open'), element('strong', book.name), element('span', `${count} 份教材`));
         const edit = button('編輯書名', () => editBook(book), 'tml-edit-book');
         edit.setAttribute('aria-label', `編輯書名：${book.name}`);
@@ -623,15 +620,15 @@
         const section = element('section', undefined, 'tml-lesson');
         const heading = element('h3', title);
         const cards = element('div', undefined, 'tml-class-cards');
-        entries.forEach(material => cards.append(materialCard(material, classes.indexOf(material.className))));
+        entries.forEach(material => cards.append(materialCard(material)));
         section.append(heading, cards);
         inner.append(section);
       }
       return inner;
     }
 
-    function materialCard(material, index) {
-      const card = element('article', undefined, `tml-material tml-${tones[index % tones.length]}`);
+    function materialCard(material) {
+      const card = element('article', undefined, `tml-material tml-${currentBook.tone}`);
       card.dataset.materialId = material.id;
       card.tabIndex = -1;
       card.classList.toggle('tml-highlight', material.id === highlightedMaterial);
