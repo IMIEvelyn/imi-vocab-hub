@@ -97,27 +97,6 @@ const studentHeading=el('h2','學生端設定');
 studentHeading.id='tuStudentHeading';
 student.setAttribute('aria-labelledby',studentHeading.id);
 side.append(material,imports,student);for(const item of settings.querySelectorAll('.setting-item')){const l=item.querySelector('label'),i=item.querySelector('input,select');if(l&&i?.id)l.htmlFor=i.id;}
-const language=settings.querySelector('#inputLanguage');
-const languageSetting=language.closest('.setting-item');
-const languageLabel=languageSetting.querySelector('label');
-const singleLanguageLabel=languageLabel.textContent;
-const second=field(languageSetting,'inputLanguageSecond','外語 2（顯示在後）');
-second.placeholder='可選擇或輸入';
-second.autocomplete='off';
-const languageChoices=el('datalist');
-languageChoices.id='tuWordLanguageChoices';
-for(const name of Object.values(IMIStudentLanguage.languages)){
-  const option=el('option');
-  option.value=name;
-  languageChoices.append(option);
-}
-second.setAttribute('list',languageChoices.id);
-languageSetting.append(languageChoices);
-languageSetting._setLanguageMode=combined=>{
-  languageLabel.textContent=combined?'外語 1（顯示在前）':singleLanguageLabel;
-  second.closest('label').hidden=!combined;
-};
-languageSetting._setLanguageMode(false);
 const importHeading=el('h2','詞彙資料');
 importHeading.id='tuImportHeading';
 imports.append(importHeading);
@@ -233,8 +212,8 @@ for(const tab of Array.from(tabs.children).slice(1)){
 }
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
 compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(()=>{inputTimer=null;scan(true);},100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
-for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputLanguageSecond','inputAccent','inputDisableTrans'])$(id).addEventListener('change',()=>{if(id==='inputAccent'){states.clear();render();}stale();schedulePDF();});
-for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputLanguageSecond'])$(id).addEventListener('input',()=>{stale();schedulePDF();});
+for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputAccent','inputDisableTrans'])$(id).addEventListener('change',()=>{if(id==='inputAccent'){states.clear();render();}stale();schedulePDF();});
+for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage'])$(id).addEventListener('input',()=>{stale();schedulePDF();});
 window.IMICommonNames.mount($('inputClassName'));
 // Original paste/input listeners remain installed; route their delayed calls to the new scanner.
 window.scanVocabForAudit=scan;window.clearVocab=clearMaterial;window.generateLink=openHTMLSettings;window.openAddModal=()=>openWord(null);window.openEditorModal=id=>openWord(words.find(w=>w.id===id));window.toggleVocabInput=()=>{input.style.display='block';};
@@ -408,14 +387,12 @@ function stale(){
 }
 
 function setWordLanguages(languages){
-  const [first='',second='']=languages;
-  $('inputLanguage').value=first;
-  $('inputLanguageSecond').value=second;
-  $('inputLanguage').closest('.setting-item')._setLanguageMode(languages.length===2);
+  $('inputLanguage').value=languages.map(label=>label.trim()).filter(Boolean).join('／');
 }
 function wordLanguages(){
-  const first=$('inputLanguage').value,second=$('inputLanguageSecond');
-  return second.closest('label').hidden?[first]:[first,second.value];
+  const value=$('inputLanguage').value.trim();
+  const parts=value.split(/\s*／\s*|\s+\/\s+/u).map(label=>label.trim());
+  return parts.length===2&&parts.every(Boolean)?parts:[value];
 }
 function scan(refreshLanguages=false, importedLanguages){
   try{
@@ -789,7 +766,7 @@ function activitySettings(){
 }
 
 function payload(){
-  for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage','inputLanguageSecond']){
+  for(const id of ['inputMaterialName','inputTeacherName','inputClassName','inputLanguage']){
     if(/[<>]/.test($(id).value))throw Error('教材資訊請使用純文字，不含HTML標記。');
   }
   const mode=$('inputDisableTrans').value;
@@ -1200,7 +1177,7 @@ async function restoreVocabulary(input,run,message){
     return;
   }
   const draft=['vocabInput','tuChineseWords','inputMaterialName','inputTeacherName','inputClassName',
-    'inputDate','inputLanguage','inputLanguageSecond','inputAccent','inputDisableTrans','tuMaterialMode',
+    'inputDate','inputLanguage','inputAccent','inputDisableTrans','tuMaterialMode',
     'tuPairing','tuTyping','tuTypingSpeed','tuAllowTypingSpeed','tuListening','tuListeningMinutes'];
   const snapshot=()=>JSON.stringify([draft.map(id=>[$(id).value,$(id).checked]),
     activityDisplayModes,[...$('tuHTMLLanguagesPicker').querySelectorAll('input:checked')].map(choice=>choice.value)]);

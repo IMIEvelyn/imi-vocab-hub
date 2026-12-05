@@ -3229,7 +3229,7 @@ async function startImi(){
       'teacher-common-names.js?v=1.5.7','teacher-language.js?v=language-metadata-1','teacher-material-library.js?v=type-final-1'
     ].map(loadImiScript));
     await loadImiScript('teacher-material-input.js?v=language-metadata-1');
-    await loadImiScript('teacher.js?v=type-final-1');
+    await loadImiScript('teacher.js?v=language-single-field-1');
     bootImiPage();
     IMITeacher.mount();
   }catch(error){
