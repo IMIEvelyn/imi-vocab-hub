@@ -147,7 +147,14 @@ const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textCo
 imp.append(toggle);manual.append(imp);
 const sourceInput=$('vocabInput'),input=sourceInput.cloneNode(true);
 sourceInput.replaceWith(input);
-input.placeholder='請貼上專屬詞彙工具產生的7欄／8欄資料';
+const desktopTeacher = window.matchMedia('(min-width: 961px)');
+const updateVocabPlaceholder = () => {
+  input.placeholder = desktopTeacher.matches
+    ? '請貼上專屬詞彙工具產生的 JSON'
+    : '請貼上專屬詞彙工具產生的7欄／8欄資料';
+};
+desktopTeacher.addEventListener('change', updateVocabPlaceholder);
+updateVocabPlaceholder();
 input.setAttribute('aria-label','詞彙資料輸入區');
 manual.append(input);
 setupMaterialModes(mode,source,auto,manual,generationStatus,input);

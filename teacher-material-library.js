@@ -316,12 +316,17 @@
         bookSelect.append(option);
       }
       bookSelect.value = material.bookId;
+      bookSelect.setAttribute('aria-label', '所在書籍');
+      const bookPicker = element('span', undefined, 'tml-book-picker');
+      const bookDisplay = element('span', undefined, 'tml-book-picker-display');
+      bookDisplay.setAttribute('aria-hidden', 'true');
       const showBookName = () => {
-        bookSelect.title = bookSelect.selectedOptions[0]?.textContent || '';
+        bookDisplay.textContent = bookSelect.selectedOptions[0]?.textContent || '';
       };
       showBookName();
       bookSelect.addEventListener('change', showBookName);
-      bookField.append(bookSelect);
+      bookPicker.append(bookDisplay, bookSelect);
+      bookField.append(bookPicker);
       fields.append(bookField);
       appendFields(fields, [
         ['date', '製作日期', material.date, 'date', true],
@@ -547,7 +552,10 @@
         const tile = element('div', undefined, 'tml-book');
         const count = library.materials.filter(material => material.bookId === book.id).length;
         const open = button('', () => viewBook(book), `tml-book-open tml-${book.tone}`);
-        open.append(icon('book-open'), element('strong', book.name), element('span', `${count} 份教材`));
+        const name = element('strong', book.name);
+        const units = Array.from(book.name).reduce((sum, char) => sum + (/^[\u0000-\u00ff]$/u.test(char) ? .55 : 1), 0);
+        name.classList.toggle('tml-long-book-name', units > 12);
+        open.append(icon('book-open'), name, element('span', `${count} 份教材`));
         const edit = button('編輯書名', () => editBook(book), 'tml-edit-book');
         edit.setAttribute('aria-label', `編輯書名：${book.name}`);
         tile.append(open, edit);
