@@ -307,3 +307,37 @@ body.imi-teacher #teacherPanel { font-size: var(--tu-note); line-height: 1.45; }
 .imi-teacher #teacherPanel .tml-book-open:has(.tml-long-book-name) { aspect-ratio: auto; }
 .imi-teacher #teacherPanel #tuStatus { font-size: 14px; }
 .imi-teacher dialog.tu-dialog:not(#tuWordDialog) :is(.tu-status, .tu-error, [role=alert]) { font-size: 14px; }
+
+/* Desktop teacher controls only. Keep the approved scale in the
+   correction, PDF, and material-library panels and their dialogs. */
+.imi-teacher #teacherPanel :is(.brand-header, .tu-sidebar, #tuWorkTabs),
+.imi-teacher dialog:is(#tuHTMLSettings, .tu-display-dialog) {
+  --tu-title: 24px;
+  --tu-section: 24px;
+  --tu-control: 22px;
+  --tu-label: 20px;
+  --tu-note: 18px;
+  font-size: var(--tu-note);
+}
+
+.imi-teacher #teacherPanel .brand-text p { font-size: 18px; }
+.imi-teacher #teacherPanel .tu-sidebar label[for="inputDisableTransTrigger"],
+.imi-teacher #teacherPanel .tu-sidebar label[for="inputDisableTrans"] { font-size: 20px; }
+.imi-teacher #teacherPanel .tu-sidebar #inputDisableTransTrigger,
+.imi-teacher #teacherPanel .tu-sidebar #inputDisableTransList [role=option],
+.imi-teacher #teacherPanel .tu-sidebar #inputDisableTrans option { font-size: 18px; }
+.imi-teacher #teacherPanel .tu-sidebar #vocabInput { font-size: 14px; }
+.imi-teacher #teacherPanel .tu-sidebar #vocabInput::placeholder,
+.imi-teacher #teacherPanel .tu-sidebar :is(.tu-status, .tu-error, .tu-warning, .tu-common-status, .tu-common-empty),
+.imi-teacher #teacherPanel #tuStatus,
+.imi-teacher dialog.tu-dialog:is(#tuHTMLSettings, .tu-display-dialog) :is(.tu-status, .tu-error, [role=alert]) {
+  font-size: 13px;
+}
+.imi-teacher #teacherPanel .tu-sidebar .tu-row:has(> #tuFile) {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.imi-teacher #teacherPanel .tu-sidebar .tu-row:has(> #tuFile) > .tu-button {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
