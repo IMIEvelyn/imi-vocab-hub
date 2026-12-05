@@ -393,9 +393,11 @@ body.imi-teacher{padding:24px 48px}
 }
 
 .imi-teacher .tu-pdf-wordlist{background:#fff;border:1px solid #ded5e4;border-radius:15px;padding:16px;margin-bottom:16px}
-.imi-teacher .tu-pdf-wordlist h2{font-size:16px;margin:0 0 8px}
-.imi-teacher .tu-pdf-wordlist-text{font-size:var(--tu-vocab-text-size);line-height:1.55;margin:0;overflow-wrap:anywhere}
-.imi-teacher .tu-pdf-wordlist-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px}
-.imi-teacher .tu-pdf-wordlist-actions .tu-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.imi-teacher .tu-pdf-wordlist-actions:has(.tu-copy-unavailable) .tu-status{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.imi-teacher .tu-pdf-wordlist h2{font-size:19px;margin:0}
+.imi-teacher .tu-pdf-wordlist-text{font-size:calc(var(--tu-vocab-text-size) - 2px);line-height:1.55;margin:0;overflow-wrap:anywhere}
+.imi-teacher .tu-pdf-wordlist-actions{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.imi-teacher .tu-pdf-wordlist-actions button.tu-button{font-size:16px;font-weight:600;min-height:46px;min-width:74px;padding:8px 16px;background:#f4eef8;border-color:#b9a4c8;white-space:nowrap}
+.imi-teacher .tu-pdf-wordlist-actions button.tu-button:hover:not(:disabled){background:#eee4f4}
+.imi-teacher .tu-pdf-wordlist>.tu-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.imi-teacher .tu-pdf-wordlist:has(.tu-copy-unavailable)>.tu-status{position:static;width:auto;height:auto;overflow:visible;clip-path:none;display:block;margin-top:8px}
 .imi-teacher .tu-pdf-wordlist-actions button:disabled{opacity:.55;cursor:not-allowed}

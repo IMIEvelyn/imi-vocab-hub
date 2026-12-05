@@ -1418,8 +1418,8 @@ function makePDFWordList(){
   });
   copy.id='tuPDFWordCopy';
   copy.disabled=true;
-  actions.append(status,copy);
-  section.append(heading,body,actions);
+  actions.append(heading,copy);
+  section.append(actions,body,status);
   return section;
 }
 function resetPDFWordCopy(){
