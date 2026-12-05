@@ -39,7 +39,8 @@ body.imi-teacher{padding:20px;background-color:#fff8ee;color:#30303d;align-items
 .imi-teacher .tu-word{padding:9px 14px;border-top:1px solid #eee8f1;display:flex;align-items:center;gap:12px;min-height:76px}
 .imi-teacher .tu-info{flex:1;min-width:0}.imi-teacher .tu-annotated{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .imi-teacher .tu-unit{display:inline-grid;grid-template-columns:auto auto;grid-template-rows:auto auto;align-items:center;position:relative;gap:0 2px}
-.imi-teacher .tu-char{border:0;background:transparent;color:#30303d;font:26px/1.2 inherit;font-size:26px;padding:4px 2px;cursor:pointer;border-radius:5px}.imi-teacher .tu-char:hover{background:#eee6f3}
+.imi-teacher{--tu-vocab-text-size:26px}
+.imi-teacher .tu-char{border:0;background:transparent;color:#30303d;font:26px/1.2 inherit;font-size:var(--tu-vocab-text-size);padding:4px 2px;cursor:pointer;border-radius:5px}.imi-teacher .tu-char:hover{background:#eee6f3}
 .imi-teacher .tu-py{grid-column:1/-1;text-align:center;font-size:13px;color:#655d70;line-height:1.6;overflow-wrap:anywhere}
 .imi-teacher .tu-annotation{position:relative;display:flex;align-items:center;min-width:18px;min-height:42px;padding-right:10px}
 .imi-teacher .tu-bopo{display:flex;flex-direction:column;font:13px/1.05 IMIExport,sans-serif;align-items:center}
@@ -390,3 +391,11 @@ body.imi-teacher{padding:24px 48px}
   .imi-teacher .tu-vocab-content[data-entry="restore"] .tu-vocab-tools { display: none; }
   .imi-teacher #tuClearVocabulary { order: -1; }
 }
+
+.imi-teacher .tu-pdf-wordlist{background:#fff;border:1px solid #ded5e4;border-radius:15px;padding:16px;margin-bottom:16px}
+.imi-teacher .tu-pdf-wordlist h2{font-size:16px;margin:0 0 8px}
+.imi-teacher .tu-pdf-wordlist-text{font-size:var(--tu-vocab-text-size);line-height:1.55;margin:0;overflow-wrap:anywhere}
+.imi-teacher .tu-pdf-wordlist-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px}
+.imi-teacher .tu-pdf-wordlist-actions .tu-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.imi-teacher .tu-pdf-wordlist-actions:has(.tu-copy-unavailable) .tu-status{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.imi-teacher .tu-pdf-wordlist-actions button:disabled{opacity:.55;cursor:not-allowed}

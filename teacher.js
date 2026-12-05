@@ -431,7 +431,7 @@ function scan(refreshLanguages=false, importedLanguages){
   }
   render();stale();schedulePDF();
 }
-function render(){updateVocabularyTools();const dash=$('auditDashboard'),existing=new Map([...dash.querySelectorAll('.tu-word')].map(row=>[row.dataset.wordId,row]));const zones=[];let confirmed=0;for(const risk of [true,false]){const group=words.filter(w=>D.isRisk(w)===risk),zone=el('section',undefined,'tu-zone '+(risk?'tu-red':'tu-green'));zone.setAttribute('aria-label',risk?'紅燈區':'綠燈區');const head=el('div',undefined,'tu-zonehead');head.append(el('h2',risk?'● 紅燈區 · 優先校正（輕聲、多音字）':'● 綠燈區 · 無多音義字（待確認）'));const controls=el('div',undefined,'tu-row');controls.append(button((risk?'紅燈':'綠燈')+'一鍵確認',()=>{let blocked=0;group.forEach(w=>{if(w.errors.length)blocked++;else states.set(w.id,{signature:signature(w),confirmed:true});});render();say(blocked?'已確認可用詞彙；'+blocked+'組錯誤須先修正。':'本區已確認。');}),button('全部解鎖',()=>{group.forEach(w=>states.delete(w.id));render();}));head.append(controls);zone.append(head);if(!group.length)zone.append(el('p','目前無詞彙','tu-status'));
+function render(){updateVocabularyTools();updatePDFWordList();const dash=$('auditDashboard'),existing=new Map([...dash.querySelectorAll('.tu-word')].map(row=>[row.dataset.wordId,row]));const zones=[];let confirmed=0;for(const risk of [true,false]){const group=words.filter(w=>D.isRisk(w)===risk),zone=el('section',undefined,'tu-zone '+(risk?'tu-red':'tu-green'));zone.setAttribute('aria-label',risk?'紅燈區':'綠燈區');const head=el('div',undefined,'tu-zonehead');head.append(el('h2',risk?'● 紅燈區 · 優先校正（輕聲、多音字）':'● 綠燈區 · 無多音義字（待確認）'));const controls=el('div',undefined,'tu-row');controls.append(button((risk?'紅燈':'綠燈')+'一鍵確認',()=>{let blocked=0;group.forEach(w=>{if(w.errors.length)blocked++;else states.set(w.id,{signature:signature(w),confirmed:true});});render();say(blocked?'已確認可用詞彙；'+blocked+'組錯誤須先修正。':'本區已確認。');}),button('全部解鎖',()=>{group.forEach(w=>states.delete(w.id));render();}));head.append(controls);zone.append(head);if(!group.length)zone.append(el('p','目前無詞彙','tu-status'));
 for(const w of group){const cached=existing.get(w.id),key=JSON.stringify([signature(w),state(w),w.errors,w.warnings]);if(cached&&cached._tuWord===w&&cached._tuKey===key){zone.append(cached);if(state(w))confirmed++;continue;}const row=el('article',undefined,'tu-word'),info=el('div',undefined,'tu-info'),annotation=el('div',undefined,'tu-annotated');row.dataset.wordId=w.id;row._tuWord=w;row._tuKey=key;w.atoms.forEach((a,i)=>annotation.append(unit(a,()=>openAtom(w,i))));info.append(annotation);const meaning=el('div',w.meaning,'tu-meaning');const notices=el('div',undefined,'tu-notices');for(const error of w.errors)notices.append(el('div',error,'tu-error'));for(const warning of w.warnings)notices.append(el('div',warning,'tu-warning'));
 const acts=el('div',undefined,'tu-actions');acts.append(action('volume-2','試聽','sound',()=>playAudio(D.speechPlan(w))),action('square-pen','編輯','edit',()=>openWord(w)));const ok=action(state(w)?'square-check':'square',state(w)?'取消確認':'確認','confirm',()=>{if(w.errors.length){say('請先修正此詞彙的資料錯誤。');return;}states.set(w.id,{signature:signature(w),confirmed:!state(w)});render();});ok.setAttribute('aria-pressed',String(state(w)));acts.append(ok,action('trash-2','刪除','delete',()=>{if(confirm('刪除「'+w.word+'」？')){words=words.filter(x=>x!==w);write();}}));row.append(info,meaning,acts);if(notices.children.length)row.append(notices);zone.append(row);if(state(w))confirmed++;}zones.push(zone);}dash.replaceChildren(...zones);
 for(const row of dash.querySelectorAll('.tu-word'))fitWordRow(row);scheduleRows();
@@ -1378,7 +1378,68 @@ function generate(){
       el('p','更新後的指引版本：'+draft.variants.map(item=>item.language).join('、')),error,actions);
   }catch(error){StudentLinks.notice(error.message,true);}
 }
-function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,pages);return p;}
+function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,makePDFWordList(),pages);return p;}
+let pdfWordCopyTimer, pdfWordCopyAttempt=0;
+function makePDFWordList(){
+  const section=el('section',undefined,'tu-pdf-wordlist');
+  const heading=el('h2','詞彙清單');
+  heading.id='tuPDFWordListHeading';
+  section.setAttribute('aria-labelledby',heading.id);
+  const body=el('p','目前無詞彙','tu-pdf-wordlist-text');
+  body.id='tuPDFWordListText';
+  const actions=el('div',undefined,'tu-pdf-wordlist-actions');
+  const status=el('span','', 'tu-status');
+  status.id='tuPDFWordCopyStatus';
+  status.setAttribute('role','status');
+  const copy=button('複製',async()=>{
+    const text=body.dataset.copyText;
+    if(!text)return;
+    const attempt=++pdfWordCopyAttempt;
+    resetPDFWordCopy();
+    try{
+      await navigator.clipboard.writeText(text);
+      if(attempt!==pdfWordCopyAttempt)return;
+      copy.textContent='已複製';
+      copy.classList.add('tu-copy-success');
+      status.textContent='詞彙清單已複製';
+      pdfWordCopyTimer=setTimeout(resetPDFWordCopy,1800);
+    }catch(_){
+      if(attempt!==pdfWordCopyAttempt)return;
+      const selection=window.getSelection();
+      if(selection){
+        const range=document.createRange();
+        range.selectNodeContents(body);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      status.textContent=selection?'無法自動複製，請手動複製已選取的詞彙。':'無法自動複製，請手動選取詞彙。';
+      copy.classList.add('tu-copy-unavailable');
+    }
+  });
+  copy.id='tuPDFWordCopy';
+  copy.disabled=true;
+  actions.append(status,copy);
+  section.append(heading,body,actions);
+  return section;
+}
+function resetPDFWordCopy(){
+  clearTimeout(pdfWordCopyTimer);
+  const copy=$('tuPDFWordCopy');
+  copy.textContent='複製';
+  copy.classList.remove('tu-copy-success','tu-copy-unavailable');
+  $('tuPDFWordCopyStatus').textContent='';
+}
+function updatePDFWordList(){
+  const body=$('tuPDFWordListText');
+  if(!body)return;
+  const text=words.map(record=>record.word).join(', ');
+  if(text===body.dataset.copyText)return;
+  body.dataset.copyText=text;
+  body.textContent=text||'目前無詞彙';
+  $('tuPDFWordCopy').disabled=!text;
+  pdfWordCopyAttempt++;
+  resetPDFWordCopy();
+}
 function pdfRecords(){return words.map(w=>({...w,atoms:w.atoms.map(a=>({...a}))}));}
 function presentation(){const config=IMIVocabExport.presentation($('tuPDFStyle').value,$('tuPDFMeaning').checked);config.chineseFont=IMIVocabExport.detectChineseFont(words);config.title=$('inputMaterialName').value||'IMI 華語詞序配對';config.header={date:$('inputDate').value,className:$('inputClassName').value,language:wordLanguages().filter(Boolean).join(' ／ '),teacherName:$('inputTeacherName').value};return config;}
 function checkPDF(config){IMIVocabExport.validateGlyphs(pdfRecords(),config);for(const w of words){if(w.errors.length)throw Error('請先修正「'+w.word+'」的資料錯誤');for(const a of w.atoms){if(config.style!=='combined'&&config.py&&!a.pinyin)throw Error('「'+w.word+'」缺少完整拼音，請補齊或改選已填寫標音。');if(config.style!=='combined'&&config.zh&&!a.zhuyin)throw Error('「'+w.word+'」缺少完整注音，請補齊或改選其他樣式。');}}}
