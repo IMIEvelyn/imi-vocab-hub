@@ -238,8 +238,8 @@ body.imi-teacher #teacherPanel { font-size: var(--tu-note); line-height: 1.45; }
 }
 
 .imi-teacher #teacherPanel .imi-logo-container {
-  height: 20px;
-  width: calc(20px * var(--tu-logo-aspect, 1));
+  height: 40px;
+  width: calc(40px * var(--tu-logo-aspect, 1));
 }
 .imi-teacher #teacherPanel .brand-text p { font-size: 20px; }
 .imi-teacher #teacherPanel .tu-zonehead h2 { font-size: 22px; }

@@ -117,9 +117,12 @@ generationStatus.setAttribute('role','status');
 auto.append(generationStatus);
 build.append(auto,manual);
 const head=el('div',undefined,'tu-importhead');
-const gem=el('a','開啟專屬詞彙工具 ↗');
-gem.href='https://gemini.google.com/gem/1KAORHq-XjgYRGrS_6R01ggod5Z0_0x-W?usp=sharing';gem.target='_blank';gem.rel='noopener noreferrer';
-head.append(gem);manual.append(head);
+const translationHref=window.imiManagedAccess?.translationHref ?? window.imiTranslationHref;
+if(translationHref){
+  const link=el('a','開啟專屬詞彙工具 ↗');
+  link.href=translationHref;link.target='_blank';link.rel='noopener noreferrer';
+  head.append(link);manual.append(head);
+}
 const file=el('input');file.type='file';file.accept='.json,.txt,.csv,application/json,text/plain,text/csv';file.hidden=true;file.id='tuFile';file.onchange=importFile;
 const imp=el('div',undefined,'tu-row');imp.append(button('匯入 JSON 檔案',()=>file.click()),file);
 const toggle=button('收合資料',()=>{input.hidden=!input.hidden;toggle.textContent=input.hidden?'展開資料':'收合資料';});
