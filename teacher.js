@@ -1378,7 +1378,10 @@ function generate(){
       el('p','更新後的指引版本：'+draft.variants.map(item=>item.language).join('、')),error,actions);
   }catch(error){StudentLinks.notice(error.message,true);}
 }
-function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls,makePDFWordList(),pages);return p;}
+function makePDF(){const p=el('section');p.id='tuPDFPanel';p.hidden=true;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tuPDFTab');const controls=el('div',undefined,'tu-pdfcontrols');const options=[['tuPDFKind','輸出內容',[['both','字卡＋詞彙'],['cards','只下載字卡'],['table','只下載詞彙表']]],['tuPDFStyle','文字樣式',[['combined','中文＋已填寫的拼音／注音'],['chinese','純中文'],['pinyin','純拼音'],['zhuyin','純注音'],['hanpy','中文＋拼音'],['hanzh','中文＋注音'],['pyzh','拼音＋注音']]]];for(const [id,title,choices]of options){const l=el('label',title),s=el('select');s.id=id;choices.forEach(([value,text])=>{const o=el('option',text);o.value=value;s.append(o);});s.onchange=schedulePDF;l.append(s);controls.append(l);}const l=el('label',undefined,'tu-full'),c=el('input');c.id='tuPDFMeaning';c.type='checkbox';c.checked=true;c.onchange=schedulePDF;l.append(c,document.createTextNode(' 顯示外語意思'));const actions=el('div',undefined,'tu-row tu-full'),download=button('下載 PDF',downloadPDF,true);download.id='tuDownloadPDF';const status=el('span','設定僅影響教師PDF','tu-status');status.id='tuPDFStatus';const fallback=el('a','儲存 PDF','tu-button');fallback.id='tuPDFFallback';fallback.hidden=true;actions.append(download,fallback,status);controls.append(l,actions);const pages=el('div',undefined,'tu-pages');pages.id='tuPDFPages';p.append(controls);if(pdfWordListAllowed())p.append(makePDFWordList());p.append(pages);return p;}
+function pdfWordListAllowed(){
+  return (!window.imiFeatureAllowed||window.imiFeatureAllowed('pdf'))&&restoreVocabularyMode()==='open';
+}
 let pdfWordCopyTimer, pdfWordCopyAttempt=0;
 function makePDFWordList(){
   const section=el('section',undefined,'tu-pdf-wordlist');
@@ -1393,7 +1396,7 @@ function makePDFWordList(){
   status.setAttribute('role','status');
   const copy=button('複製',async()=>{
     const text=body.dataset.copyText;
-    if(!text)return;
+    if(!text||!pdfWordListAllowed())return;
     const attempt=++pdfWordCopyAttempt;
     resetPDFWordCopy();
     try{
