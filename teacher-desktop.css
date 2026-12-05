@@ -158,17 +158,65 @@ body.imi-teacher #teacherPanel { font-size: var(--tu-note); line-height: 1.45; }
 .imi-teacher dialog.tu-dialog select:focus-visible { outline: 2px solid #6e517e; outline-offset: 2px; }
 .imi-teacher dialog.tu-dialog .tml-info-fields {
   display: grid;
-  grid-template-columns: minmax(200px, .52fr) minmax(0, 1fr);
-  column-gap: 12px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 8px;
 }
-.imi-teacher dialog.tu-dialog .tml-info-fields > label { margin: 7px 0 2px; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label { min-width: 0; margin: 6px 0 2px; }
 .imi-teacher dialog.tu-dialog .tml-info-fields > label:first-child { grid-column: 1 / -1; }
 .imi-teacher dialog.tu-dialog .tml-info-fields input { width: 100%; }
-.imi-teacher dialog.tu-dialog .tml-info-fields select {
+.imi-teacher dialog.tu-dialog :is(.tml-info-fields select, select.tml-desktop-qr) {
   appearance: none;
   padding-inline-end: 42px;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='m4 7 6 6 6-6' fill='none' stroke='%2351445e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 20px no-repeat;
 }
 .imi-teacher dialog.tu-dialog .tml-info-share summary:focus-visible { outline: 2px solid #6e517e; outline-offset: 2px; }
 .imi-teacher dialog.tu-dialog .tml-info-footer:not([hidden]) { display: flex; }
-.imi-teacher dialog.tml-material-info { width: min(780px, calc(100% - 32px)); }
+
+@font-face {
+  font-family: Huninn;
+  src: url("fonts/Huninn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+.imi-teacher :is(#teacherPanel .brand-header, #teacherPanel .tu-sidebar, #tuWorkTabs,
+  #tuMaterialLibraryPanel, dialog.tu-dialog:not(#tuWordDialog)) {
+  --tu-interface-font: Huninn, system-ui, sans-serif;
+  font-family: var(--tu-interface-font);
+}
+.imi-teacher #teacherPanel :is(.brand-header, .tu-sidebar, #tuWorkTabs, #tuMaterialLibraryPanel)
+  :is(button, input, textarea, select, option, [role=option], .custom-dropdown > div),
+.imi-teacher dialog.tu-dialog:not(#tuWordDialog) :is(button, input, textarea, select, option, [role=option]) {
+  font-family: var(--tu-interface-font);
+}
+.imi-teacher #auditDashboard button.tu-char,
+.imi-teacher #tuWordDialog button.tu-char { font-size: 26px; }
+
+.imi-teacher #teacherPanel .tu-sidebar :is(.setting-item input:not([type=checkbox], [type=radio]),
+  .setting-item select, .setting-item .styled-select, #tuMaterialMode, #tuRestoreUrl),
+.imi-teacher dialog.tu-dialog .tml-info-fields :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 46px;
+  min-block-size: 46px;
+  margin-top: 4px;
+  padding-block: 0;
+  line-height: normal;
+}
+.imi-teacher #teacherPanel .tu-sidebar .setting-item label { margin-bottom: 3px; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label:nth-child(2) { grid-column: span 9; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label:nth-child(3) { grid-column: span 3; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label:nth-child(4) { grid-column: span 4; }
+.imi-teacher dialog.tu-dialog .tml-info-fields > label:nth-child(5) { grid-column: span 8; }
+.imi-teacher dialog.tml-material-info { width: min(820px, calc(100% - 32px)); }
+.imi-teacher dialog.tml-material-info .tml-info-fields select { text-overflow: ellipsis; }
+.imi-teacher dialog.tml-material-info .tml-info-share { display: none; }
+.imi-teacher dialog.tml-material-info .tml-desktop-qr { display: inline-flex; }
+.imi-teacher dialog.tml-material-info select.tml-desktop-qr {
+  inline-size: auto;
+  min-inline-size: 132px;
+  margin: 0;
+  padding-inline: 12px 36px;
+  color: #51445e;
+  cursor: pointer;
+}
+.imi-teacher dialog.tml-material-info .tml-info-footer { gap: 6px; }

@@ -359,3 +359,5 @@
 .tml-swatch input:checked + span::after { content: ""; width: 13px; height: 7px; border: solid currentColor; border-width: 0 0 3px 3px; transform: translateY(-2px) rotate(-45deg); }
 .tml-swatch input:focus-visible + span { outline: 2px solid var(--tml-ink); outline-offset: 2px; }
 .imi-teacher .tml-palette-note { margin: 5px 0 12px; }
+
+.imi-teacher .tml-material-info .tml-desktop-qr { display: none; }

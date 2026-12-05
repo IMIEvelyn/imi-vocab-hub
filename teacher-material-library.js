@@ -316,6 +316,11 @@
         bookSelect.append(option);
       }
       bookSelect.value = material.bookId;
+      const showBookName = () => {
+        bookSelect.title = bookSelect.selectedOptions[0]?.textContent || '';
+      };
+      showBookName();
+      bookSelect.addEventListener('change', showBookName);
       bookField.append(bookSelect);
       fields.append(bookField);
       appendFields(fields, [
@@ -324,28 +329,55 @@
         ['className', '班級分類', material.className]
       ]);
 
-      const sharing = element('details', undefined, 'tml-info-share');
-      sharing.append(element('summary', 'QR Code'));
-      for (const variant of material.variants ?? []) {
-        const url = studentUrl(variant.url);
-        const row = element('div', undefined, 'tu-row');
-        const qrError = element('p', undefined, 'tu-status');
-        qrError.setAttribute('role', 'status');
-        const download = button('下載 QR', () => {
-          try {
-            makeQR(url, material.title, variant.code, variant.language).download.click();
-          } catch {
-            qrError.textContent = '無法產生 QR Code，請使用複製連結分享。';
-          }
-        });
-        download.disabled = !url;
-        download.setAttribute('aria-label', variant.language + ' 下載 QR');
-        row.append(element('strong', variant.language), download, qrError);
-        sharing.append(row);
-      }
-
       const error = element('p', undefined, 'tu-status');
       error.setAttribute('role', 'alert');
+      const variants = (material.variants ?? []).map(variant => ({...variant, url: studentUrl(variant.url)}));
+      function downloadQR(variant) {
+        if (!variant?.url) return;
+        error.textContent = '';
+        try {
+          makeQR(variant.url, material.title, variant.code, variant.language).download.click();
+        } catch {
+          error.textContent = '無法產生 QR Code，請使用複製連結分享。';
+        }
+      }
+
+      const sharing = element('details', undefined, 'tml-info-share');
+      sharing.append(element('summary', 'QR Code'));
+      for (const variant of variants) {
+        const row = element('div', undefined, 'tu-row');
+        const download = button('下載 QR', () => downloadQR(variant));
+        download.disabled = !variant.url;
+        download.setAttribute('aria-label', variant.language + ' 下載 QR');
+        row.append(element('strong', variant.language), download);
+        sharing.append(row);
+      }
+      let desktopQR;
+      if (variants.length > 1) {
+        desktopQR = element('select', undefined, 'tu-button tml-desktop-qr');
+        desktopQR.setAttribute('aria-label', '下載 QR');
+        const prompt = element('option', '下載 QR');
+        prompt.value = '';
+        prompt.disabled = true;
+        desktopQR.append(prompt);
+        variants.forEach((variant, index) => {
+          const option = element('option', variant.language || variant.code);
+          option.value = String(index);
+          option.disabled = !variant.url;
+          desktopQR.append(option);
+        });
+        desktopQR.value = '';
+        desktopQR.disabled = !variants.some(variant => variant.url);
+        desktopQR.addEventListener('change', () => {
+          const selected = desktopQR.value;
+          desktopQR.value = '';
+          if (selected !== '') downloadQR(variants[Number(selected)]);
+        });
+      } else {
+        desktopQR = button('下載 QR', () => downloadQR(variants[0]), 'tu-button tml-desktop-qr');
+        desktopQR.disabled = !variants[0]?.url;
+      }
+
       const cancel = button('取消', () => info.close());
       const save = element('button', '儲存', 'tu-button tu-primary');
       save.type = 'submit';
@@ -375,7 +407,7 @@
       const deleteActions = element('div', undefined, 'tml-info-actions');
       deleteActions.append(abortDelete, confirmDelete);
       deleteArea.append(element('p', '確定刪除這筆教材紀錄？學生網址仍可使用。'), deleteActions);
-      footer.append(deleteButton, cancel, save);
+      footer.append(deleteButton, desktopQR, cancel, save);
       form.append(fields, sharing, deleteArea, error, footer);
       info.replaceChildren(head, form);
 
