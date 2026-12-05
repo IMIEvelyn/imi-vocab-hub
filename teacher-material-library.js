@@ -67,6 +67,18 @@
     return svg;
   }
 
+  const shortLanguage = Object.freeze({zh:'中',en:'英',vi:'越',id:'印尼',cs:'捷',ko:'韓',ja:'日',fr:'法',th:'泰',es:'西',fil:'菲',km:'柬'});
+  const languageTone = Object.freeze({zh:0,en:1,vi:3,id:2,cs:4,ko:2,ja:3,fr:4,th:1,es:2,fil:3,km:4});
+
+  function languageBadge(variant) {
+    const code = variant?.code;
+    const text = shortLanguage[code] ?? '語';
+    const badge = element('span', text, 'tml-language-badge tml-language-' + (languageTone[code] ?? 0));
+    badge.title = variant?.language || '未設定語種';
+    badge.setAttribute('aria-hidden', 'true');
+    return badge;
+  }
+
   function studentUrl(value) {
     try {
       const url = new URL(value);
@@ -553,9 +565,24 @@
       card.tabIndex = -1;
       card.classList.toggle('tml-highlight', material.id === highlightedMaterial);
       const head = element('header');
-      const ribbon = element('span', undefined, 'tml-ribbon');
-      ribbon.append(icon('book-open'));
-      head.append(ribbon, element('h4', material.className || '未分類'));
+      const variants = material.variants ?? [];
+      const headerLanguages = element('span', undefined, 'tml-card-languages');
+      if (variants.length) {
+        const labels = variants.map(variant => variant.language || '未設定語種');
+        headerLanguages.setAttribute('role', 'img');
+        headerLanguages.setAttribute('aria-label', '連結語種：' + labels.join('、'));
+        headerLanguages.title = labels.join('、');
+        const visible = variants.length > 3 ? variants.slice(0, 2) : variants;
+        headerLanguages.append(...visible.map(languageBadge));
+        if (visible.length < variants.length) {
+          const extra = element('span', '+' + (variants.length - visible.length), 'tml-language-badge tml-language-0');
+          extra.setAttribute('aria-hidden', 'true');
+          headerLanguages.append(extra);
+        }
+      } else {
+        headerLanguages.append(icon('book-open'));
+      }
+      head.append(headerLanguages, element('h4', material.className || '未分類'));
       if (material.date) {
         const date = element('time', '製作日期 ' + material.date.replaceAll('-', '/'), 'tml-material-date');
         date.dateTime = material.date;
@@ -567,35 +594,40 @@
       edit.disabled = !material.variants?.some(item => studentUrl(item.url));
       controls.append(edit, button('教材資訊', () => showMaterialInfo(material)));
       card.append(controls);
-      for (const variant of material.variants ?? []) {
+      for (const variant of variants) {
         const row = element('div', undefined, 'tml-material-row');
         const actions = element('div', undefined, 'tml-material-actions');
         const url = studentUrl(variant.url);
+        const language = variant.language || '未設定語種';
+        const short = shortLanguage[variant.code] ?? language;
+        const copyLabel = variants.length > 1 ? '複製' + short + '連結' : '複製連結';
+        const previewLabel = variants.length > 1 ? '預覽' + short + '版' : '預覽學生版';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', language);
         if (url) {
           const manual = element('input');
           manual.readOnly = true;
           manual.hidden = true;
           manual.value = url;
           manual.setAttribute('aria-label', variant.language + '學生連結');
-          const view = element('a', '預覽學生版', 'tu-button');
+          const view = element('a', previewLabel, 'tu-button');
           view.href = url;
           view.target = '_blank';
           view.rel = 'noopener noreferrer';
           view.setAttribute('aria-label', variant.language + ' 預覽學生版');
-          const copy = copyLink(url, manual);
+          const copy = copyLink(url, manual, copyLabel);
           copy.classList.add('tu-primary');
-          row.setAttribute('role', 'group');
-          row.setAttribute('aria-label', variant.language);
+          copy.setAttribute('aria-label', language + ' 複製連結');
           actions.append(copy, view, manual);
         } else {
-          for (const caption of ['複製連結', '預覽學生版']) {
+          for (const caption of [copyLabel, previewLabel]) {
             const action = element('button', caption, 'tu-button');
             action.type = 'button';
             action.disabled = true;
             actions.append(action);
           }
         }
-        row.append(element('strong', variant.language), actions);
+        row.append(actions);
         card.append(row);
       }
       return card;
