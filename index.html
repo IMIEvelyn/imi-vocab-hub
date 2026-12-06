@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
+<script defer src="https://imi-mandarin-activities-evelyn.mauvelady1123.chatgpt.site/imi-site-statistics.js?v=2" data-site-stat="vocab-hub" data-site-role="student" data-stat-manual="true" data-stat-legacy="true" referrerpolicy="no-referrer"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>IMI 華語老師的教材坊 - 詞序配對練習</title>
@@ -1176,6 +1177,7 @@ window.IMIStudentLinks=StudentLinks;
       document.body.classList.add('imi-student-page');
       try {
         const dataObj = studentData || StudentLinks.decode(URL_DATA);
+        try{if(dataObj&&typeof dataObj.vText==='string'&&dataObj.vText.trim()){window.imiLegacyLessonReady=true;window.imiStatVisit?.();}}catch{}
         applyStudentDisplayMode(dataObj);
         LearningRecord.setMetadata(dataObj, '詞序配對');
         
@@ -2622,6 +2624,7 @@ const LearningRecord = (() => {
   function start() {
     if (!current || current.completedAt || current.startedAt) return;
     current.startedAt = now();
+    /* imi-vocab-round-counter */ try{if(URL_DATA)window.imiRecordUsage?.(({ '詞序配對':'honeycomb','打字練習':'typing','聽音辨字':'listening' })[current.metadata?.activityName]||'honeycomb',current);}catch{}
     current.events.push({ type: 'started', at: current.startedAt });
   }
   function completedWord(word, starCount) {
