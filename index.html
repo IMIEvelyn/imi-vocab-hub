@@ -2621,8 +2621,9 @@ const LearningRecord = (() => {
     fr: 'Le résultat n’a pas pu être enregistré. Veuillez faire une capture d’écran.',
     it: 'Impossibile salvare il risultato. Fai uno screenshot per conservarlo.'
   });
-  function listeningNoticeLanguage(browser = navigator) {
-    const primary = (browser.language || browser.languages?.[0] || '').trim().toLowerCase().split(/[-_]/)[0];
+  function listeningNoticeLanguage(materialQuery = location.search) {
+    // Match the language requested by the student material link, not the device.
+    const primary = (new URLSearchParams(materialQuery).get('lang') || '').trim().toLowerCase().split(/[-_]/)[0];
     const language = primary === 'in' ? 'id' : primary;
     return Object.hasOwn(listeningSaveNotices, language) ? language : 'en';
   }
