@@ -643,6 +643,7 @@ body {
 #resultStudent { font-size: clamp(24px,6vw,32px); margin: 0 0 8px; line-height: 1.3; overflow-wrap: anywhere; }
 #achievementCard #resultClass { font-size: 16px; color: #374151; margin: 6px 0; overflow-wrap: anywhere; }
 #achievementCard #resultCount { display: inline-block; border-radius: 24px; background: #edf6e8; padding: 8px 18px; font-size: 17px; color: #284e2a; margin: 10px 0; }
+#achievementCard #listeningSaveNotice:not([hidden]) { background: #fff2cd; color: #664509; border: 1px solid #e2c477; border-radius: 12px; margin: 8px 0; padding: 8px 12px; font-size: clamp(14px, 3.8vw, 16px); line-height: 1.45; overflow-wrap: anywhere; }
 #resultTime { display: block; font-size: 14px; color: #374151; line-height: 1.5; overflow-wrap: anywhere; }
 #achievementCard .result-signature { font-size: 13px; color: #374151; margin: 16px 0 0; }
 .result-controls { margin-top: 14px; padding: 14px; border: 1px solid #e0e5df; border-radius: 20px; background: #fffdf5; }
@@ -931,11 +932,11 @@ body {
         <div id="finalStarsContainer" class="final-stars" aria-hidden="true"></div>
         <p id="finalStarText" class="final-star-text"></p>
         <div id="resultIdentity" class="result-identification" hidden>
-  <p id="listeningSaveNotice" role="status" hidden></p>
           <div class="result-name-row"><h2 id="resultStudent"></h2></div>
           <p id="resultClass" hidden></p>
           <p id="resultCount"></p>
           <p id="resultScore" hidden></p>
+          <p id="listeningSaveNotice" role="status" hidden></p>
           <time id="resultTime"></time>
         </div>
         <p class="result-signature">Made by IMI Teacher Evelyn</p>
@@ -2606,6 +2607,25 @@ const LearningRecord = (() => {
     }
     return persisted;
   }
+  const listeningSaveNotices = Object.freeze({
+    zh: '程式無法記錄，請截圖保存。',
+    id: 'Sistem tidak dapat menyimpan hasil. Silakan ambil tangkapan layar.',
+    vi: 'Hệ thống không thể lưu kết quả. Vui lòng chụp màn hình để lưu lại.',
+    en: 'Your result couldn’t be saved. Please take a screenshot.',
+    th: 'ระบบไม่สามารถบันทึกผลได้ กรุณาจับภาพหน้าจอเก็บไว้',
+    cs: 'Výsledek se nepodařilo uložit. Pořiďte prosím snímek obrazovky.',
+    ja: '結果を保存できません。スクリーンショットを撮って保存してください。',
+    ko: '결과를 저장할 수 없습니다. 화면을 캡처해 저장해 주세요.',
+    es: 'No se ha podido guardar el resultado. Haz una captura de pantalla.',
+    km: 'ប្រព័ន្ធមិនអាចរក្សាទុកលទ្ធផលបានទេ។ សូមថតរូបអេក្រង់ទុក។',
+    fr: 'Le résultat n’a pas pu être enregistré. Veuillez faire une capture d’écran.',
+    it: 'Impossibile salvare il risultato. Fai uno screenshot per conservarlo.'
+  });
+  function listeningNoticeLanguage(browser = navigator) {
+    const primary = (browser.language || browser.languages?.[0] || '').trim().toLowerCase().split(/[-_]/)[0];
+    const language = primary === 'in' ? 'id' : primary;
+    return Object.hasOwn(listeningSaveNotices, language) ? language : 'en';
+  }
   async function mayLeaveListeningResult() {
     const pending = listeningSave;
     if (!pending || pending.id !== lastCompleted?.id) return true;
@@ -2614,9 +2634,9 @@ const LearningRecord = (() => {
     const status = document.getElementById('listeningSaveNotice');
     // Give students a way to leave after explicitly seeing what was not saved.
     if (!status.hidden) return true;
-    const lang = document.documentElement.lang || '';
-    status.textContent = '成績未能儲存，請先截圖。 ' + (lang.startsWith('id') ? 'Hasil belum tersimpan. Ambil tangkapan layar.' :
-      lang.startsWith('vi') ? 'Kết quả chưa được lưu. Hãy chụp màn hình.' : 'Result not saved. Take a screenshot first.');
+    const language = listeningNoticeLanguage();
+    status.lang = language === 'zh' ? 'zh-Hant' : language;
+    status.textContent = listeningSaveNotices[language];
     status.hidden = false;
     return false;
   }
