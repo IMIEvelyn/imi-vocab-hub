@@ -931,6 +931,7 @@ body {
         <div id="finalStarsContainer" class="final-stars" aria-hidden="true"></div>
         <p id="finalStarText" class="final-star-text"></p>
         <div id="resultIdentity" class="result-identification" hidden>
+  <p id="listeningSaveNotice" role="status" hidden></p>
           <div class="result-name-row"><h2 id="resultStudent"></h2></div>
           <p id="resultClass" hidden></p>
           <p id="resultCount"></p>
@@ -2504,7 +2505,7 @@ const LearningRecord = (() => {
     }
     return 'imi.vocab.history.v1.' + [token.length, a >>> 0, b >>> 0].join('.');
   }
-  function readHistory() {
+  function readLocalHistory() {
     try {
       const entries = JSON.parse(localStorage.getItem(storageKey()) || '[]');
       if (Array.isArray(entries)) return entries;
@@ -2514,11 +2515,110 @@ const LearningRecord = (() => {
   function saveResult(record) {
     if (!multiActivity || !record.nameConfirmedAt || !record.studentName) return;
     try {
-      const entries = readHistory().filter(entry => entry.id !== record.id);
+      const entries = readLocalHistory().filter(entry => entry.id !== record.id);
       entries.unshift({...record, readyForExport:true});
       entries.sort((a,b) => b.completedAt.localeCompare(a.completedAt));
       localStorage.setItem(storageKey(), JSON.stringify(entries));
     } catch (_) { /* The current result is still available in this tab. */ }
+  }
+  // Listening photos are optional; never make the completed round depend on them.
+  const listeningHistory = new Map();
+  let listeningSave = null;
+  function listeningDB(store, method, data) {
+    return new Promise(resolve => {
+      let finished = false, db, tx;
+      const timer = setTimeout(() => {
+        try { tx?.abort(); } catch (_) {}
+        end(null);
+      }, 1250);
+      function end(value) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        db?.close();
+        resolve(value);
+      }
+      try {
+        const open = window.indexedDB.open('imi.vocab.listening.v1', 1);
+        open.onblocked = open.onerror = () => end(null);
+        open.onupgradeneeded = () => {
+          const database = open.result;
+          if (!database.objectStoreNames.contains('records')) {
+            database.createObjectStore('records', {keyPath:['lesson','id']}).createIndex('lesson','lesson');
+          }
+          if (!database.objectStoreNames.contains('scenes')) database.createObjectStore('scenes', {keyPath:['lesson','id']});
+        };
+        open.onsuccess = () => {
+          db = open.result;
+          if (finished) { db.close(); return; }
+          try {
+            tx = db.transaction(store, method === 'put' ? 'readwrite' : 'readonly');
+            const table = tx.objectStore(store);
+            const request = method === 'lesson' ? table.index('lesson').getAll(data) : table[method](data);
+            tx.oncomplete = () => end(request.result ?? null);
+            tx.onerror = tx.onabort = () => end(null);
+          } catch (_) { end(null); }
+        };
+      } catch (_) { end(null); }
+    });
+  }
+  function readHistory() {
+    const local = readLocalHistory();
+    if (!listeningHistory.size) return local;
+    const entries = new Map(local.map(record => [record.id,record]));
+    for (const record of listeningHistory.values()) if (!entries.has(record.id)) entries.set(record.id,record);
+    return [...entries.values()].sort((a,b) => b.completedAt.localeCompare(a.completedAt));
+  }
+  async function prepareListeningHistory() {
+    const lesson = storageKey();
+    if (!lesson) return;
+    const rows = await listeningDB('records','lesson',lesson);
+    for (const row of rows || []) {
+      if (row.record?.metadata?.activityName === '聽音辨字' && row.record.id === row.id) listeningHistory.set(row.id,row.record);
+    }
+  }
+  async function saveListeningResult(record) {
+    const lesson = storageKey();
+    if (!lesson || !multiActivity || !record.nameConfirmedAt || !record.studentName) return false;
+    const {listeningScene, ...content} = record;
+    const round = {...content,readyForExport:true};
+    const exact = saved => saved?.id === round.id && saved.completedAt === round.completedAt &&
+      saved.completedWords === round.completedWords && saved.incomplete === round.incomplete;
+    let persisted = false;
+    try {
+      // Do not overwrite unreadable legacy history; use the independent fallback.
+      const rows = JSON.parse(localStorage.getItem(lesson) || '[]');
+      if (Array.isArray(rows)) {
+        const entries = [round,...rows.filter(entry => entry.id !== round.id)];
+        entries.sort((a,b) => b.completedAt.localeCompare(a.completedAt));
+        localStorage.setItem(lesson,JSON.stringify(entries));
+        persisted = readLocalHistory().some(exact);
+      }
+    } catch (_) {}
+    if (!persisted) {
+      const key = [lesson,round.id];
+      const written = await listeningDB('records','put',{lesson,id:round.id,record:round});
+      if (written) persisted = exact((await listeningDB('records','get',key))?.record);
+    }
+    if (persisted) {
+      listeningHistory.set(round.id,round);
+      if (listeningScene) void listeningDB('scenes','put',{lesson,id:round.id,image:listeningScene});
+    }
+    return persisted;
+  }
+  async function mayLeaveListeningResult() {
+    const pending = listeningSave;
+    if (!pending || pending.id !== lastCompleted?.id) return true;
+    if (await pending.done) return true;
+    if (pending !== listeningSave) return false;
+    const status = document.getElementById('listeningSaveNotice');
+    // Give students a way to leave after explicitly seeing what was not saved.
+    if (!status.hidden) return true;
+    const lang = document.documentElement.lang || '';
+    status.textContent = '成績未能儲存，請先截圖。 ' + (lang.startsWith('id') ? 'Hasil belum tersimpan. Ambil tangkapan layar.' :
+      lang.startsWith('vi') ? 'Kết quả chưa được lưu. Hãy chụp màn hình.' : 'Result not saved. Take a screenshot first.');
+    status.hidden = false;
+    return false;
   }
   function reviewWord(word) {
     const key = wordKeys.get(word);
@@ -2527,6 +2627,14 @@ const LearningRecord = (() => {
   function openHistory(record, opener) {
     historyOpener = opener;
     lastCompleted = copy(record);
+    if (record.metadata.activityName === '聽音辨字' && !record.listeningScene) {
+      void listeningDB('scenes','get',[storageKey(),record.id]).then(row => {
+        if (row?.image && historyOpener === opener && lastCompleted?.id === record.id) {
+          lastCompleted.listeningScene = row.image;
+          renderInfo();
+        }
+      });
+    }
     const starContainer = document.getElementById('finalStarsContainer');
     starContainer.replaceChildren();
     for (let index = 0; index < record.totalWords; index++) {
@@ -2599,6 +2707,8 @@ const LearningRecord = (() => {
     return entry && entry.normalize() === name.normalize() ? {className:'', studentName:name} : {className:entry, studentName:name};
   }
   function begin(words, confirmedName) {
+    listeningSave = null;
+    document.getElementById('listeningSaveNotice').hidden = true;
     clearTimeout(readyTimer);
     if (lastCompleted) lastCompleted.readyForExport = true;
     roundNumber += 1;
@@ -2672,7 +2782,11 @@ const LearningRecord = (() => {
     });
     current.readyForExport = false;
     lastCompleted = copy(current);
-    saveResult(lastCompleted);
+    if (current.metadata.activityName === '聽音辨字') {
+      listeningSave = {id:current.id,done:saveListeningResult(lastCompleted).catch(() => false)};
+    } else {
+      saveResult(lastCompleted);
+    }
     renderInfo();
     const capturedId = current.id;
     readyTimer = setTimeout(() => {
@@ -2828,18 +2942,27 @@ const LearningRecord = (() => {
     });
     const reminder = document.getElementById('closeTypingReminder');
     document.getElementById('returnToTypingResult').addEventListener('click', () => reminder.close());
-    document.getElementById('dismissTypingResult').addEventListener('click', () => {
-      reminder.close();
-      closeResult();
-      IMIHiveTyping.leaveActivity(StudentLinks.decode(URL_DATA));
-    });
-    document.getElementById('retryTypingResult').addEventListener('click', () => {
-      reminder.close();
-      document.getElementById('restartBtn').click();
-    });
+    for (const [id, proceed] of [
+      ['dismissTypingResult',() => { closeResult(); IMIHiveTyping.leaveActivity(StudentLinks.decode(URL_DATA)); }],
+      ['retryTypingResult',() => document.getElementById('restartBtn').click()]
+    ]) {
+      const control = document.getElementById(id);
+      control.addEventListener('click', async () => {
+        if (!listeningSave) { reminder.close(); proceed(); return; }
+        if (reminder.dataset.saving === 'true') return;
+        reminder.dataset.saving = 'true';
+        try {
+          const canLeave = await mayLeaveListeningResult();
+          if (!reminder.open) return;
+          reminder.close();
+          if (canLeave) proceed();
+          else document.getElementById('closeRoundResult').focus({preventScroll:true});
+        } finally { delete reminder.dataset.saving; }
+      });
+    }
   }
   return Object.freeze({
-    init, setMetadata, begin, start, completedWord, finish, selectName,
+    init, setMetadata, begin, start, completedWord, finish, selectName, prepareListeningHistory,
     canUseResult, canRestart, formatTime, typingResultLines, cleanStudentName, resolveIdentity,
     openResult, isShowingRound, openHistory, reviewWord,
     history: () => readHistory().filter(entry => studentName && entry.studentName === studentName),
@@ -3214,7 +3337,9 @@ async function startImi(){
         }
       }
     }catch(error){console.error(error);}
-    await Promise.all(resources.map(url=>loadImiScript(url).catch(error=>console.error(error))));
+    const pending = resources.map(url=>loadImiScript(url).catch(error=>console.error(error)));
+    if (data?.listening && !new URLSearchParams(location.search).get('activity')) pending.push(LearningRecord.prepareListeningHistory());
+    await Promise.all(pending);
     bootImiPage(data);
     return;
   }
