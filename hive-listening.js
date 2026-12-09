@@ -230,6 +230,7 @@
     }));
 
     let phase='ready', studentName='', index=0, states=[], starsEarned=0, usedHint=false, hinted=false, rescued=false;
+    let questionOrder=[], questionPosition=0;
     let scene, picture, composing=false, audioGuard, speechSerial=0, hintTimer;
     let remaining=duration, deadline=null, ticker, audioStarted=false, closeAnswerStar;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -352,6 +353,14 @@
 
     begin.onclick=()=>{
       if (phase!=='review') return;
+      // Shuffle only the prompt order; the board, review and records keep their original word IDs.
+      questionOrder=words.map((_, wordIndex)=>wordIndex);
+      for (let i=questionOrder.length-1; i>0; i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [questionOrder[i],questionOrder[j]]=[questionOrder[j],questionOrder[i]];
+      }
+      questionPosition=0;
+      index=questionOrder[questionPosition];
       review.hidden=true;
       reviewView.reset();
       review.replaceChildren();
@@ -400,6 +409,8 @@
       studentName=name;
       remaining=duration;
       index=0;
+      questionOrder=[];
+      questionPosition=0;
       states=[];
       starsEarned=0;
       usedHint=hinted=rescued=composing=audioStarted=false;
@@ -517,11 +528,12 @@
       states[matched]=hinted || rescued ? 'hint' : 'clear';
       paint(canvas,layout,picture,states,false);
       if (!await feedback || phase !== 'reveal') return;
-      while (states[index]) index++;
-      if(index===words.length){
+      while (questionPosition<questionOrder.length && states[questionOrder[questionPosition]]) questionPosition++;
+      if(questionPosition===questionOrder.length){
         finish(false);
         return;
       }
+      index=questionOrder[questionPosition];
       input.value='';
       hinted=rescued=false;
       focusGroup();
