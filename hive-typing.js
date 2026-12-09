@@ -559,7 +559,7 @@
       mount(data);
     } else if (activity === 'listening') {
       LearningRecord.setMetadata(data, '聽音辨字');
-      IMIHiveListening.mount(data, {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls}, true);
+      IMIHiveListening.mount(data, {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls,openActivityAnswerStar}, true);
     } else {
       showLobby(data, available, reviewing);
     }
@@ -730,6 +730,35 @@
     return {index:-1, pending:null};
   }
 
+  // Both multimodal activities reuse the original pairing feedback, not its scoring or hints.
+  function openActivityAnswerStar(word, clearance, onClose) {
+    const star = document.getElementById('bigStarFeedback');
+    const syncClearance = () => star.style.setProperty(
+      '--star-clearance', Math.max(0, clearance.getBoundingClientRect().bottom) + 'px'
+    );
+    let active = true;
+    const observer = new MutationObserver(() => {
+      if (!star.classList.contains('show')) release(true, false);
+    });
+    function release(resume, stop) {
+      if (!active) return;
+      active = false;
+      observer.disconnect();
+      window.removeEventListener('resize', syncClearance);
+      clearTimeout(star.closeTimeout);
+      star.classList.remove('show');
+      star.style.removeProperty('--star-clearance');
+      star.onclick = null;
+      if (stop) window.IMISpeech.stop();
+      onClose(resume);
+    }
+    showBigStar(word);
+    syncClearance();
+    observer.observe(star, {attributes:true, attributeFilter:['class']});
+    window.addEventListener('resize', syncClearance);
+    return (stop = true, resume = false) => release(resume, stop);
+  }
+
   function mount(data) {
     const config = data.typing;
     const marqueeScaffolding = studentForeignEnabled;
@@ -778,7 +807,7 @@
     honey.setAttribute('aria-hidden', 'true');
     warning.setAttribute('aria-hidden', 'true');
     stackEdge.append(honey, capacity, warning);
-    board.append(gardenMascots(), stackEdge, welcomeHost, byId('bigStarFeedback'));
+    board.append(gardenMascots(), stackEdge, welcomeHost);
     const entry = node('section', 'hive-entry');
     const marquee = node('div', 'hive-marquee');
     marquee.setAttribute('aria-label', '教材詞彙');
@@ -1269,67 +1298,16 @@
     }
 
     function showStar(word) {
-      const star = byId('bigStarFeedback'), content = byId('bigStarText');
-      const replay = button('🔊');
-      replay.className = 'replay-audio-btn';
-      replay.setAttribute('aria-label', '再聽一次');
-      const rescue = node('span', 'hive-audio-rescue', word.str);
-      rescue.hidden = true;
-      content.replaceChildren(node('div', 'star-text-zh', word.str));
-      if (word.answerTranslation) content.append(node('div', 'star-text-en', word.answerTranslation));
-      content.append(replay, rescue);
-      star.classList.add('show');
-      let attempt = 0, audioTimer, closeTimer;
-
-      function dismiss(cancelSpeech, resume = true) {
-        if (closeStar !== dismiss) return;
+      closeStar = openActivityAnswerStar(word, material, resume => {
         closeStar = null;
-        clearTimeout(audioTimer);
-        clearTimeout(closeTimer);
-        star.classList.remove('show');
-        star.onclick = null;
-        if (cancelSpeech) window.IMISpeech.stop();
         if (resume) afterMatch();
-      }
-
-      function speak() {
-        if (closeStar !== dismiss) return;
-        const currentAttempt = ++attempt;
-        rescue.hidden = true;
-        clearTimeout(closeTimer);
-        clearTimeout(audioTimer);
-
-        let finished = false;
-        function finish(failed) {
-          if (finished || closeStar !== dismiss || currentAttempt !== attempt) return;
-          finished = true;
-          clearTimeout(audioTimer);
-          rescue.hidden = !failed;
-          closeTimer = setTimeout(() => {
-            if (currentAttempt === attempt) dismiss(false);
-          }, 1000);
-        }
-        audioTimer = setTimeout(() => {
-          if (finished || closeStar !== dismiss || currentAttempt !== attempt) return;
-          finish(true);
-          window.IMISpeech.stop();
-        }, Math.max(10000, Array.from(word.str).length * 2000));
-        try {
-          playAudio(word.speechPlan || word.ttsStr || word.str, {
-            end: () => finish(false), error: () => finish(true)
-          });
-        } catch {
-          finish(true);
-        }
-      }
-
-      closeStar = dismiss;
-      star.onclick = () => dismiss(true);
-      replay.onclick = event => { event.stopPropagation(); speak(); };
-      speak();
+      });
     }
 
-    window.addEventListener('pagehide', () => window.IMISpeech.stop());
+    window.addEventListener('pagehide', () => {
+      closeStar?.(false, false);
+      window.IMISpeech.stop();
+    });
     remaining = [...vocabulary];
     positionCards();
     refreshInput();

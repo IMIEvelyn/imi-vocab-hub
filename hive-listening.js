@@ -114,7 +114,7 @@
   }
 
   function mount(data, ui, hasBack) {
-    const {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls} = ui;
+    const {node,button,confirmButton,materialCard,addActivityLink,showIdentity,makeReviewCards,displayControls,openActivityAnswerStar} = ui;
     const byId = id => document.getElementById(id);
     const words = prepareWords(data.vText);
     if (!words.length) throw Error('找不到可使用的詞彙。');
@@ -231,7 +231,7 @@
 
     let phase='ready', studentName='', index=0, states=[], starsEarned=0, usedHint=false, hinted=false, rescued=false;
     let scene, picture, composing=false, audioGuard, speechSerial=0, hintTimer;
-    let remaining=duration, deadline=null, ticker, audioStarted=false;
+    let remaining=duration, deadline=null, ticker, audioStarted=false, closeAnswerStar;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const delay = milliseconds => new Promise(resolve => setTimeout(resolve,reduced.matches ? 0 : milliseconds));
 
@@ -393,6 +393,7 @@
       image.src='assets/listening/'+scene;
     }
     function restart(name, previous) {
+      closeAnswerStar?.(false);
       stopAudio();
       pauseTime();
       phase='ready';
@@ -504,10 +505,18 @@
         element.style.setProperty('--listen-delay', position*flipInterval+'ms');
         element.classList.add('listen-open');
       }
+      const feedback = new Promise(resolve => {
+        closeAnswerStar = openActivityAnswerStar(words[matched], material, resume => {
+          closeAnswerStar = null;
+          resolve(resume);
+        });
+      });
       await delay(620);
+      if (phase !== 'reveal') return;
       for(const {element} of group) element.hidden=true;
       states[matched]=hinted || rescued ? 'hint' : 'clear';
       paint(canvas,layout,picture,states,false);
+      if (!await feedback || phase !== 'reveal') return;
       while (states[index]) index++;
       if(index===words.length){
         finish(false);
@@ -522,6 +531,7 @@
     });
 
     window.addEventListener('pagehide',()=>{
+      closeAnswerStar?.(false);
       reviewView?.reset();
       stopAudio();
     });

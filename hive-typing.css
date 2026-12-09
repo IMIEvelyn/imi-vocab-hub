@@ -17,7 +17,7 @@
 }
 .hive-control[aria-pressed="false"] { background: #f1ebe1; }
 .hive-control:focus-visible { outline: 2px solid #765118; outline-offset: 2px; }
-.hive-control[hidden], .hive-game [hidden], .hive-audio-rescue[hidden] { display: none; }
+.hive-control[hidden], .hive-game [hidden] { display: none; }
 .student-header .hive-control { margin-top: 10px; }
 .hive-picker {
   display: grid;
@@ -244,26 +244,7 @@ body.imi-hive-typing { padding: 0; min-height: 0; height: 100dvh; overflow: hidd
 .hive-form .hive-control { padding-inline: clamp(12px, 3vw, 25px); background: #f2cc73; }
 .hive-form .hive-control:disabled { opacity: .65; cursor: default; }
 .hive-message { position: absolute; inset: auto 0 100%; z-index: 3; pointer-events: none; width: max-content; max-width: 90%; margin: 8px auto; padding: 5px 12px; border-radius: 10px; background: #fffdf7; color: #754519; font-weight: 700; }
-/* Keep the feedback within the board as keyboards change the viewport. */
-.imi-hive-typing #bigStarFeedback {
-  position: absolute;
-  width: min(200px, 92cqw, 92cqh);
-  height: auto;
-  aspect-ratio: 1;
-}
 .imi-hive-typing #bigStarFeedback:not(.show) { visibility: hidden; }
-.imi-hive-typing .star-bg { font-size: min(154px, 74cqw, 74cqh); }
-.imi-hive-typing .star-text-box { max-width: 94%; overflow-wrap: anywhere; }
-.imi-hive-typing .star-text-zh { font-size: clamp(13px, 15cqh, 32px); }
-.imi-hive-typing .star-text-en { font-size: clamp(10px, 8cqh, 17px); margin-top: 2px; }
-.imi-hive-typing .replay-audio-btn {
-  border: 0;
-  bottom: 0;
-  width: clamp(24px, 30cqh, 44px);
-  height: clamp(24px, 30cqh, 44px);
-  font-size: clamp(13px, 13cqh, 21px);
-}
-.hive-audio-rescue { position: absolute; z-index: 3; bottom: 0; left: 66%; padding: 6px 8px; border-radius: 8px; background: #fffdf7; color: #493d2e; }
 .hive-compact { gap: 3px; padding-block: 3px; }
 .hive-compact .hive-entry { padding-block: 2px 4px; gap: 2px; }
 .hive-compact .hive-marquee { min-height: 21px; }
