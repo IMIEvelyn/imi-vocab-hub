@@ -148,7 +148,7 @@ const clearWords=button('清除詞彙',()=>{
 clearWords.id='tuClearVocabulary';
 clearWords.disabled=true;
 manage.append(button('新增詞彙',()=>openWord(null)),clearWords);
-setupVocabularyEntry(imports,build,manage);
+setupVocabularyEntry(imports,build,manage,clearWords);
 input.addEventListener('input',updateVocabularyTools);
 source.addEventListener('input',updateVocabularyTools);
 student.append(studentHeading,makeActivitySettings(),displaySetting);
@@ -228,7 +228,7 @@ function restoreVocabularyMode(){
   if(!window.imiFeatureAllowed||window.imiFeatureAllowed('library'))return 'open';
   return window.imiShowcaseAllowed?.('library')?'showcase':'hidden';
 }
-function setupVocabularyEntry(imports,build,tools){
+function setupVocabularyEntry(imports,build,tools,clearWords){
   const mode=restoreVocabularyMode();
   const allowed=mode==='open';
   const showcase=mode==='showcase';
@@ -261,20 +261,21 @@ function setupVocabularyEntry(imports,build,tools){
     restoreVocabulary(input,run,message,()=>attempt===restoreAttempt);
   }:null,true);
   run.disabled=!allowed;
+  const clearWordsOriginal=clearWords.onclick;
+  function clearRestore(){
+    if(restoreVocabularyMode()!=='open')return;
+    restoreAttempt++;
+    input.value='';
+    input.disabled=false;
+    run.disabled=false;
+    run.textContent='復原教材';
+    message.textContent='';
+    clearLinkRestoreDraft();
+    input.focus();
+  }
   if(allowed){
     const actions=el('div',undefined,'tu-row tu-restore-actions');
-    const clear=button('清除',()=>{
-      if(restoreVocabularyMode()!=='open')return;
-      restoreAttempt++;
-      input.value='';
-      input.disabled=false;
-      run.disabled=false;
-      run.textContent='復原教材';
-      message.textContent='';
-      clearLinkRestoreDraft();
-      input.focus();
-    });
-    actions.append(run,clear);
+    actions.append(run,button('清除連結',clearRestore));
     restore.append(actions,message);
     input.addEventListener('keydown',event=>{
       if(event.key==='Enter'){event.preventDefault();run.click();}
@@ -297,6 +298,9 @@ function setupVocabularyEntry(imports,build,tools){
     build.hidden=active;
     restore.hidden=allowed&&!active;
     content.dataset.entry=active?'restore':'build';
+    clearWords.textContent=active?'清除連結':'清除詞彙';
+    clearWords.onclick=active?clearRestore:clearWordsOriginal;
+    updateVocabularyTools();
   }
   chooser.append(create,recover);
   content.append(restore,tools);
@@ -305,7 +309,7 @@ function setupVocabularyEntry(imports,build,tools){
 }
 function updateVocabularyTools(){
   const clear=$('tuClearVocabulary');
-  if(clear)clear.disabled=!($('vocabInput').value.trim()||$('tuChineseWords').value.trim());
+  if(clear)clear.disabled=clear.closest('[data-entry]')?.dataset.entry!=='restore'&&!($('vocabInput').value.trim()||$('tuChineseWords').value.trim());
 }
 let generatedSource='';
 function setupMaterialModes(mode,source,auto,manual,status,input){
