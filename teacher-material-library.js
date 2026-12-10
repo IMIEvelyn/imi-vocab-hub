@@ -705,6 +705,67 @@
     function openBackupExport() {
       const {dialog, body, notice, footer} = backupDialog('匯出教材');
       dialog.classList.add('tml-export-dialog');
+      dialog.prepend(element('style', `
+/* 匯出選書手帳；不共用匯入圖卡樣式。 */
+.imi-teacher dialog.tml-backup.tml-export-dialog {
+  width:min(850px, calc(100% - 24px)); padding:0; overflow:auto;
+  border:1px solid #d7c5aa; border-radius:20px; background:#fffdf7; color:#392e26;
+  box-shadow:0 18px 50px #5b473926;
+}
+.tml-export-dialog .tml-export-header {
+  display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:22px 30px 15px;
+}
+.imi-teacher .tml-export-dialog h2 { margin:0; font-size:28px; font-family:"Noto Serif TC","Songti TC",serif; }
+.tml-export-header > span { color:#746454; font-size:14px; white-space:nowrap; }
+.tml-export-dialog .tml-export-body { display:block; }
+.tml-export-dialog .tml-export-list {
+  display:grid; gap:7px; align-content:start; max-height:48dvh; overflow-y:auto;
+  padding:2px 30px 14px; box-sizing:border-box;
+}
+.imi-teacher .tml-export-dialog .tml-export-row {
+  display:grid; grid-template-columns:23px 15px minmax(0,1fr) auto; align-items:center; gap:13px;
+  min-height:52px; margin:0; padding:9px 15px; border:1px solid #e9dfd0; border-radius:9px;
+  color:#392e26; background:#fffdf8; cursor:pointer; box-sizing:border-box;
+}
+.tml-export-dialog .tml-export-row:has(:checked) { background:#f4ebd9; border-color:#c9ad82; }
+.tml-export-dialog .tml-export-row:hover { border-color:#a88861; }
+.tml-export-dialog .tml-export-row:has(:focus-visible) { outline:2px solid #84623e; outline-offset:1px; }
+.tml-export-dialog .tml-export-row input { margin:0; width:19px; height:19px; padding:0; accent-color:#6b4b33; }
+.tml-export-dialog .tml-export-ribbon {
+  width:13px; height:23px; background:var(--tml-line,#a78162); border-radius:3px 3px 0 0;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
+}
+.tml-export-dialog .tml-export-name { min-width:0; overflow-wrap:anywhere; font-size:20px; }
+.tml-export-dialog .tml-export-quantity,
+.tml-export-dialog .tml-export-count { font-size:15px; color:#634831; white-space:nowrap; }
+.tml-export-dialog .tml-export-count { font-weight:650; }
+.tml-export-dialog .tml-backup-actions {
+  margin:0; padding:14px 30px 18px; border-top:1px solid #e4d5bd;
+  background:#f9f2e5; justify-content:space-between; gap:10px;
+}
+.tml-export-dialog .tml-export-controls,
+.tml-export-dialog .tml-export-feedback { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.tml-export-dialog .tml-export-feedback:not(:empty) { padding:0 30px; }
+.tml-export-dialog .tml-export-feedback:has(.tml-backup-status:empty):not(:has(a)) { display:none; }
+.imi-teacher .tml-export-dialog .tml-export-controls :is(button,select) {
+  width:auto; margin:0; min-height:39px; border:1px solid #c9b79c; border-radius:8px;
+  padding:7px 12px; background:#fffdf7; color:#453528; font-size:15px; white-space:nowrap;
+}
+.imi-teacher .tml-export-dialog .tml-export-controls button.tu-primary {
+  color:#fff; background:#64462f; border-color:#64462f;
+}
+.imi-teacher .tml-export-dialog .tml-export-controls button:disabled {
+  color:#665544; background:#e7dac8; border-color:#e7dac8;
+}
+@media (max-width:550px) {
+  .tml-export-dialog .tml-export-header,
+  .tml-export-dialog .tml-export-list,
+  .tml-export-dialog .tml-backup-actions,
+  .tml-export-dialog .tml-export-feedback:not(:empty) { padding-inline:16px; }
+  .imi-teacher .tml-export-dialog .tml-export-row { padding-inline:10px; gap:8px; }
+  .tml-export-dialog .tml-export-name { font-size:17px; }
+}
+      `));
       const heading = dialog.querySelector('h2');
       const header = element('div', undefined, 'tml-export-header');
       heading.before(header);
