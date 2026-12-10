@@ -306,6 +306,8 @@ body.imi-teacher{padding:24px 48px}
 .imi-teacher .tu-vocab-restore > label { display: grid; gap: 5px; margin-bottom: 8px; }
 .imi-teacher .tu-vocab-recover:disabled, .imi-teacher .tu-restore-showcase > label,
 .imi-teacher .tu-restore-showcase > button { filter: grayscale(1); }
+.imi-teacher .tu-vocab-restore .tu-restore-actions { flex-wrap: nowrap; align-items: stretch; }
+.imi-teacher .tu-vocab-restore .tu-restore-actions > button { white-space: nowrap; }
 .imi-teacher .tu-restore-notice { padding: 8px; background: #eee8f0; border-radius: 8px; }
 
 @media (min-width: 701px) {

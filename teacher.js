@@ -3,6 +3,7 @@
 let words=[],states=new Map,editing=null,pdfSerial=0,previewTimer=null,inputTimer=null,publishedData='',lexiconPromise=null,manualEdits=new Map,pdfBusy=false,pdfURL=null;
 let publishingAwaitingAudit=false, materialLibrary;
 let generatedMaterial=null, savedMaterialId=null, revisionMaterial=null, revisionLoad=0;
+let linkRestoreDraft=null;
 let unifiedDisplayMode='false', activityDisplayModes={};
 const displayActivities = [
   ['pairing', 'tuPairing', '詞序配對'],
@@ -214,7 +215,7 @@ for(const tab of Array.from(tabs.children).slice(1)){
   tab.tabIndex=-1;
 }
 const status=el('p',undefined,'tu-status');status.id='tuStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');work.append(status);layout.append(side,work);teacher.replaceChildren(header,layout);
-compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(()=>{inputTimer=null;scan(true);},100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
+compactBrand(header);makeDialogs();setupActivityDisplayModes();window.addEventListener('resize',scheduleRows);if(window.ResizeObserver)new ResizeObserver(scheduleRows).observe(work);document.fonts?.ready.then(scheduleRows);document.fonts?.addEventListener('loadingdone',scheduleRows);for(const id of ['tuPDFKind','tuPDFStyle','tuAtomTone'])enhanceSelect($(id));input.addEventListener('input',()=>{linkRestoreDraft=null;invalidatePublication();clearTimeout(inputTimer);inputTimer=setTimeout(()=>{inputTimer=null;scan(true);},100);});input.addEventListener('paste',()=>setTimeout(()=>{input.style.display='block';$('addVocabBar')?.remove();},120));
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage','inputAccent','inputDisableTrans'])$(id).addEventListener('change',()=>{if(id==='inputAccent'){states.clear();render();}stale();schedulePDF();});
 for(const id of ['inputMaterialName','inputClassName','inputTeacherName','inputDate','inputLanguage'])$(id).addEventListener('input',()=>{stale();schedulePDF();});
 window.IMICommonNames.mount($('inputClassName'));
@@ -253,14 +254,33 @@ function setupVocabularyEntry(imports,build,tools){
   const message=el('p',undefined,'tu-status');
   message.id='tuRestoreStatus';
   message.setAttribute('role','status');
-  const run=button('復原教材',allowed?()=>restoreVocabulary(input,run,message):null,true);
+  let restoreAttempt=0;
+  const run=button('復原教材',allowed?()=>{
+    if(run.disabled)return;
+    const attempt=++restoreAttempt;
+    restoreVocabulary(input,run,message,()=>attempt===restoreAttempt);
+  }:null,true);
   run.disabled=!allowed;
-  restore.append(run,message);
   if(allowed){
+    const actions=el('div',undefined,'tu-row tu-restore-actions');
+    const clear=button('清除',()=>{
+      if(restoreVocabularyMode()!=='open')return;
+      restoreAttempt++;
+      input.value='';
+      input.disabled=false;
+      run.disabled=false;
+      run.textContent='復原教材';
+      message.textContent='';
+      clearLinkRestoreDraft();
+      input.focus();
+    });
+    actions.append(run,clear);
+    restore.append(actions,message);
     input.addEventListener('keydown',event=>{
       if(event.key==='Enter'){event.preventDefault();run.click();}
     });
   }else{
+    restore.append(run,message);
     const contact=el('a','聯繫 IMI');
     contact.href=window.imiManagedAccess?.contactUrl||'https://imiteacherevelyn.wixsite.com/mandarin-hub';
     contact.target='_blank';
@@ -314,6 +334,7 @@ function setupMaterialModes(mode,source,auto,manual,status,input){
           return;
         }
         const result=IMITeacherMaterialInput.generate(value,SortPhonetics);
+        linkRestoreDraft=null;
         input.value=result.text;
         generatedSource=value;
         scan(true);
@@ -357,7 +378,33 @@ function invalidatePublication(){
   $('tuLinkAction').hidden=true;
   generatedMaterial=null;
 }
+function clearLinkRestoreDraft(){
+  if(!linkRestoreDraft)return;
+  const metadata=linkRestoreDraft;
+  linkRestoreDraft=null;
+  clearTimeout(inputTimer);
+  inputTimer=null;
+  $('vocabInput').value='';
+  $('inputMaterialName').value='';
+  for(const [id,{previous,loaded}] of Object.entries(metadata)){
+    if($(id).value===loaded)$(id).value=previous;
+  }
+  setWordLanguages(['']);
+  $('generatedUrl').value='';
+  states.clear();
+  manualEdits.clear();
+  savedMaterialId=null;
+  revisionMaterial=null;
+  publishingAwaitingAudit=false;
+  $('tuHTMLStatus').textContent='';
+  StudentLinks.notice('');
+  invalidatePublication();
+  renderRevision();
+  scan();
+  say('');
+}
 function clearMaterial(){
+  linkRestoreDraft=null;
   clearTimeout(inputTimer);
   inputTimer=null;
   $('vocabInput').value='';
@@ -444,6 +491,7 @@ async function importFile(event){
     if(previous.trim()&&!confirm('以匯入檔案取代目前詞彙？'))return;
     clearTimeout(inputTimer);
     inputTimer=null;
+    linkRestoreDraft=null;
     source.value=imported.text;
     source.hidden=false;
     toggleLabel();
@@ -1089,6 +1137,7 @@ async function openSavedMaterialUpdate(id){
     const data=await readSavedVocabulary(saved);
     if(load!==revisionLoad || currentSource!==$('vocabInput').value)return;
     loadPublishedDraft(data,saved.variants.map(item=>item.code),saved);
+    linkRestoreDraft=null;
     say('');
     $('tuRevision').querySelector('button').focus();
   }catch(error){
@@ -1171,7 +1220,7 @@ function loadPublishedDraft(data,codes,saved=null){
   showTab('tuWordsPanel');
 }
 
-async function restoreVocabulary(input,run,message){
+async function restoreVocabulary(input,run,message,isCurrent){
   if(restoreVocabularyMode()!=='open'||run.disabled)return;
   const link=IMITeacherMaterialLibrary.studentUrl(input.value.trim());
   if(!link){
@@ -1185,7 +1234,8 @@ async function restoreVocabulary(input,run,message){
   const snapshot=()=>JSON.stringify([draft.map(id=>[$(id).value,$(id).checked]),
     activityDisplayModes,[...$('tuHTMLLanguagesPicker').querySelectorAll('input:checked')].map(choice=>choice.value)]);
   const title=$('inputMaterialName');
-  if(($('vocabInput').value.trim()||$('tuChineseWords').value.trim()||title.value.trim()!==title.defaultValue)&&
+  const customTitle=title.value.trim();
+  if(($('vocabInput').value.trim()||$('tuChineseWords').value.trim()||(customTitle&&customTitle!==title.defaultValue))&&
     !confirm('目前有編輯中的教材。要用學生連結的內容取代原稿嗎？')){
     message.textContent='';
     return;
@@ -1200,20 +1250,27 @@ async function restoreVocabulary(input,run,message){
     const url=new URL(link);
     const access=await window.imiManagedRestore?.(url);
     const data=access&&!url.searchParams.has('data')?access.lesson:await readVocabularyLink(url);
+    if(!isCurrent())return;
     if(restoreVocabularyMode()!=='open'||load!==revisionLoad||snapshot()!==before)throw Error('目前教材或權限已變更。');
     const code=url.searchParams.get('lang')??'en';
+    const metadata=['inputTeacherName','inputClassName','inputDate'];
+    const previous=metadata.map(id=>linkRestoreDraft?.[id]?.previous??$(id).value);
     loadPublishedDraft(data,Object.hasOwn(IMIStudentLanguage.languages,code)?[code]:[]);
+    linkRestoreDraft=Object.fromEntries(metadata.map((id,i)=>[id,{previous:previous[i],loaded:$(id).value}]));
     restored=true;
     message.textContent='成功';
     say('');
   }catch{
-    message.textContent='無法讀取';
+    if(isCurrent())message.textContent='無法讀取';
   }finally{
-    const allowed=restoreVocabularyMode()==='open';
-    run.disabled=!allowed;
-    input.disabled=!allowed;
-    run.textContent='復原教材';
+    if(isCurrent()){
+      const allowed=restoreVocabularyMode()==='open';
+      run.disabled=!allowed;
+      input.disabled=!allowed;
+      run.textContent='復原教材';
+    }
   }
+  if(!isCurrent())return;
   if(restored){
     title.closest('.tu-sidebar-section').scrollIntoView({block:'start',behavior:'instant'});
     title.focus({preventScroll:true});
