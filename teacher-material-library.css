@@ -407,3 +407,8 @@
 @media (max-width: 700px) {
   .tml-backup-toolbar { flex-wrap:wrap; }
 }
+
+.imi-teacher .tml-backup .tml-export-format {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+}
+.imi-teacher .tml-backup .tml-export-format select { margin:0; }

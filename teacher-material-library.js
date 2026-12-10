@@ -275,6 +275,206 @@
     return {books, materials, added, replaced};
   }
 
+  const linkListTitle = 'IMI 詞序配對｜教材連結清單';
+
+  function linkListRows(library, selected) {
+    const rows = [];
+    for (const book of library.books) {
+      if (!selected.has(book.id)) continue;
+      rows.push({type:'book', text:book.name});
+      const materials = library.materials.filter(item => item.bookId === book.id);
+      if (!materials.length) rows.push({type:'meta', text:'尚無教材'});
+      for (const item of materials) {
+        const variants = (item.variants ?? []).filter(variant => {
+          try {
+            const url = new URL(variant.url);
+            return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && studentUrl(variant.url);
+          } catch { return false; }
+        });
+        const metadata = [item.group, item.className, item.date].filter(Boolean).join('｜');
+        if (variants.length === 1) {
+          rows.push({type:'material', text:item.title, url:variants[0].url});
+          rows.push({type:'meta', text:[metadata, variants[0].language || variants[0].code].filter(Boolean).join('｜')});
+        } else {
+          rows.push({type:'material', text:item.title});
+          if (metadata) rows.push({type:'meta', text:metadata});
+          for (const variant of variants) rows.push({type:'variant', text:variant.language || variant.code || '學生版', url:variant.url});
+          if (!variants.length) rows.push({type:'meta', text:'沒有可用的學生連結'});
+        }
+      }
+    }
+    return rows.filter(row => row.text);
+  }
+
+  function listMarkup(text) {
+    return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udfff]/gu, '')
+      .replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+  function listHTML(rows) {
+    const tags = {book:'h2', material:'h3', meta:'p', variant:'p'};
+    const content = rows.map(({text, url, type}) => {
+      const label = listMarkup(text);
+      const body = url ? '<a href="' + listMarkup(url) + '" rel="noreferrer">' + label + '</a>' : label;
+      const tag = tags[type];
+      return '<' + tag + ' class="' + type + '">' + body + '</' + tag + '>';
+    }).join('\n');
+    return new Blob(['<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<meta name="referrer" content="no-referrer"><title>' + linkListTitle + '</title>' +
+      '<style>body{max-width:760px;margin:2rem auto;padding:0 1rem;color:#302a35;font:17px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}' +
+      'h2{padding:.2em .5em;background:#f1eaf5;margin:1.3em 0 .4em}h3,p{margin:.15em 0}h3{margin-top:.65em}' +
+      '.meta,.variant{padding-inline-start:1em}.meta{color:#514858;font-size:.92em}a{color:#224d81}</style></head>' +
+      '<body><main><h1>' + linkListTitle + '</h1>' + content + '</main></body></html>'], {type:'text/html;charset=utf-8'});
+  }
+
+  function docxZip(files) {
+    // A DOCX is an Open Packaging ZIP; store the few UTF-8 XML parts without compression.
+    const encoder = new TextEncoder();
+    const local = [], central = [];
+    const crcTable = Uint32Array.from({length:256}, (_, value) => {
+      for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+      return value >>> 0;
+    });
+    let offset = 0, centralSize = 0;
+    function header(size, signature) {
+      const bytes = new Uint8Array(size), view = new DataView(bytes.buffer);
+      const u16 = (at, value) => view.setUint16(at, value, true);
+      const u32 = (at, value) => view.setUint32(at, value, true);
+      u32(0, signature);
+      return {bytes,u16,u32};
+    }
+    for (const [path, xml] of Object.entries(files)) {
+      const name = encoder.encode(path), data = encoder.encode(xml);
+      let crc = 0xffffffff;
+      for (const byte of data) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+      crc = (crc ^ 0xffffffff) >>> 0;
+      const lh = header(30, 0x04034b50), ch = header(46, 0x02014b50);
+      lh.u16(4,20); lh.u16(12,33); lh.u32(14,crc); lh.u32(18,data.length); lh.u32(22,data.length); lh.u16(26,name.length);
+      ch.u16(4,20); ch.u16(6,20); ch.u16(14,33); ch.u32(16,crc); ch.u32(20,data.length); ch.u32(24,data.length);
+      ch.u16(28,name.length); ch.u32(42,offset);
+      local.push(lh.bytes,name,data); central.push(ch.bytes,name);
+      offset += lh.bytes.length + name.length + data.length;
+      centralSize += ch.bytes.length + name.length;
+    }
+    const count = Object.keys(files).length, end = header(22, 0x06054b50);
+    end.u16(8,count); end.u16(10,count); end.u32(12,centralSize); end.u32(16,offset);
+    return new Blob([...local,...central,end.bytes], {type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  }
+
+  function listWord(rows) {
+    const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const ns = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const targets = [];
+    const sizes = {title:40, book:32, material:26, meta:22, variant:23};
+    const paragraph = ({type, text, url}) => {
+      const head = ['title','book','material'].includes(type);
+      const padding = type === 'meta' || type === 'variant' ? '<w:ind w:left="240"/>' : '';
+      const format = '<w:pPr>' + (head ? '<w:keepNext/>' : '') +
+        '<w:spacing w:before="' + (type === 'book' ? 210 : 25) + '" w:after="65"/>' + padding + '</w:pPr>';
+      const run = '<w:r><w:rPr><w:rFonts w:eastAsia="Microsoft JhengHei"/>' + (head ? '<w:b/>' : '') +
+        (url ? '<w:color w:val="224D81"/>' : '') + '<w:sz w:val="' + sizes[type] + '"/>' +
+        (url ? '<w:u w:val="single"/>' : '') + '</w:rPr><w:t xml:space="preserve">' + listMarkup(text) + '</w:t></w:r>';
+      if (!url) return '<w:p>' + format + run + '</w:p>';
+      const id = 'rId' + (targets.length + 1);
+      targets.push('<Relationship Id="' + id + '" Type="' + r + '/hyperlink" Target="' + listMarkup(url) + '" TargetMode="External"/>');
+      return '<w:p>' + format + '<w:hyperlink r:id="' + id + '">' + run + '</w:hyperlink></w:p>';
+    };
+    const text = [{type:'title',text:linkListTitle},...rows].map(paragraph).join('');
+    return docxZip({
+      '[Content_Types].xml': xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      '_rels/.rels': xml + '<Relationships xmlns="' + ns + '"><Relationship Id="rId1" Type="' + r +
+        '/officeDocument" Target="word/document.xml"/></Relationships>',
+      'word/document.xml': xml + '<w:document xmlns:w="' + w + '" xmlns:r="' + r + '"><w:body>' + text +
+        '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>',
+      'word/_rels/document.xml.rels': xml + '<Relationships xmlns="' + ns + '">' + targets.join('') + '</Relationships>'
+    });
+  }
+
+  async function listPDF(rows) {
+    const {PDFDocument, PDFHexString} = window.PDFLib ?? {};
+    if (!PDFDocument || !PDFHexString) throw Error('PDF 工具尚未載入，請重新整理後再試。');
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(linkListTitle);
+    const W = 595, H = 842, M = 44, end = H - 65;
+    const canvas = element('canvas');
+    canvas.width = W * 2; canvas.height = H * 2;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('這個瀏覽器無法建立 PDF。');
+    ctx.scale(2, 2);
+    const family = '"PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif';
+    const sizes = {book:17, material:14, meta:11, variant:12};
+    let y, hits, number = 0;
+    const encoder = new TextEncoder();
+    const hex = value => Array.from(encoder.encode(value), byte => byte.toString(16).padStart(2,'0')).join('');
+    const font = (size, bold=false) => { ctx.font = (bold ? '700 ' : '400 ') + size + 'px ' + family; };
+    const begin = () => {
+      number++;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);
+      ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillStyle = '#372c40';
+      font(19,true); ctx.fillText(linkListTitle,M,M);
+      ctx.fillStyle = '#d8c8e1'; ctx.fillRect(M,M+28,W-2*M,1);
+      hits = []; y = M + 40;
+    };
+    const flush = async () => {
+      ctx.fillStyle = '#64586b'; font(10); ctx.fillText(String(number),W-M-15,H-M);
+      const img = await pdf.embedPng(canvas.toDataURL('image/png'));
+      const page = pdf.addPage([W,H]);
+      page.drawImage(img,{x:0,y:0,width:W,height:H});
+      const context = pdf.context;
+      for (const hit of hits) {
+        const link = context.obj({
+          Type:'Annot', Subtype:'Link', Border:[0,0,0], Rect:hit.rect,
+          A:{Type:'Action', S:'URI', URI:PDFHexString.of(hex(hit.url))}
+        });
+        page.node.addAnnot(context.register(link));
+      }
+    };
+    const wrap = (text, width) => {
+      const lines = [];
+      for (const paragraph of String(text).split(/\r?\n/)) {
+        let line = '';
+        for (const char of Array.from(paragraph)) {
+          if (line && ctx.measureText(line + char).width > width) { lines.push(line); line = ''; }
+          line += char;
+        }
+        lines.push(line);
+      }
+      return lines;
+    };
+    begin();
+    for (const {type,text,url} of rows) {
+      const size = sizes[type], bold = type === 'book' || type === 'material';
+      const x = M + (type === 'meta' || type === 'variant' ? 15 : 0);
+      const padding = type === 'book' ? 10 : type === 'material' ? 6 : 1;
+      font(size,bold);
+      const lines = wrap(text,W-M-x-4);
+      if (y + padding + size + 11 > end || type === 'book' && y + padding + size + 45 > end) {
+        await flush(); begin(); font(size,bold);
+      }
+      y += padding;
+      for (const line of lines) {
+        if (y + size + 6 > end) { await flush(); begin(); font(size,bold); }
+        const width = ctx.measureText(line).width;
+        if (type === 'book') { ctx.fillStyle='#f1eaf5';ctx.fillRect(x,y-2,W-M-x,size+7); }
+        ctx.fillStyle = url ? '#224d81' : type === 'meta' ? '#514858' : '#302a35';
+        ctx.fillText(line,x + (type === 'book' ? 4 : 0),y);
+        if (url && width) {
+          ctx.fillRect(x,y+size+2,width,.7);
+          hits.push({url,rect:[x,H-y-size-4,x+width,H-y+2]});
+        }
+        y += size + 7;
+      }
+    }
+    await flush();
+    canvas.width = canvas.height = 1;
+    return new Blob([await pdf.save()], {type:'application/pdf'});
+  }
+
   function mount({copyLink, makeQR, openUpdate}) {
     const library = loadLibrary();
     for (const material of library.materials) {
@@ -671,36 +871,73 @@
       pick.setAttribute('role', 'group');
       pick.setAttribute('aria-label', '要匯出的書籍');
       const selected = new Set();
+      const formatLabel = element('label', '檔案格式', 'tml-export-format');
+      const format = element('select');
+      for (const [value,label] of [['json','JSON（備份）'],['docx','Word（連結清單）'],['pdf','PDF（連結清單）'],['html','HTML（連結清單）']]) {
+        const option = element('option', label);
+        option.value = value;
+        format.append(option);
+      }
+      formatLabel.append(format);
+      let exporting = false, previousURL;
       const bookList = {books:[...library.books], materials:[...library.materials]};
       const confirm = button('確定', async () => {
+        if (exporting) return;
+        exporting = true;
         confirm.disabled = true;
-        notice.textContent = '正在備份…';
+        format.disabled = true;
+        const extension = format.value;
+        const backingUp = extension === 'json';
+        notice.textContent = backingUp ? '正在備份…' : '正在匯出連結清單…';
         const chosen = new Set(selected);
         let objectURL;
         try {
-          const data = await makeBackup(bookList, chosen);
+          let blob, data;
+          if (backingUp) {
+            data = await makeBackup(bookList, chosen);
+            blob = new Blob([JSON.stringify(data)], {type:'application/json;charset=utf-8'});
+            if (blob.size > backupLimit) throw Error('備份檔太大，請分批選書匯出。');
+          } else {
+            const rows = linkListRows(bookList, chosen);
+            blob = extension === 'docx' ? listWord(rows) : extension === 'pdf' ? await listPDF(rows) : listHTML(rows);
+          }
           if (!dialog.open) return;
-          const blob = new Blob([JSON.stringify(data)], {type:'application/json;charset=utf-8'});
-          if (blob.size > backupLimit) throw Error('備份檔太大，請分批選書匯出。');
           objectURL = URL.createObjectURL(blob);
-          const download = element('a', '下載備份', 'tu-button');
+          const download = element('a', backingUp ? '下載備份' : '下載清單', 'tu-button');
           download.href = objectURL;
-          download.download = 'IMI-教材備份-' + dayKey(new Date()) + '.json';
+          download.download = (backingUp ? 'IMI-教材備份-' : 'IMI-教材連結清單-') + dayKey(new Date()) + '.' + extension;
           footer.querySelector('a')?.remove();
+          if (previousURL) URL.revokeObjectURL(previousURL);
+          previousURL = objectURL;
           footer.insertBefore(download, confirm);
-          dialog.addEventListener('close', () => URL.revokeObjectURL(objectURL), {once:true});
           download.click();
-          const entries = data.books.flatMap(book => book.materials);
-          const linksOnly = entries.filter(material => !material.content).length;
-          notice.textContent = '已備份 ' + data.books.length + ' 本書、' + entries.length + ' 份教材' +
-            (linksOnly ? '（' + linksOnly + ' 份僅保留紀錄與網址）。' : '。');
+          if (backingUp) {
+            const entries = data.books.flatMap(book => book.materials);
+            const linksOnly = entries.filter(material => !material.content).length;
+            notice.textContent = '已備份 ' + data.books.length + ' 本書、' + entries.length + ' 份教材' +
+              (linksOnly ? '（' + linksOnly + ' 份僅保留紀錄與網址）。' : '。');
+          } else {
+            const fileType = {docx:'Word',pdf:'PDF',html:'HTML'}[extension];
+            notice.textContent = '已匯出 ' + fileType + ' 連結清單。';
+          }
         } catch (error) {
-          notice.textContent = error.message || '無法匯出備份。';
+          notice.textContent = error.message || '無法匯出資料。';
           if (objectURL) URL.revokeObjectURL(objectURL);
         } finally {
+          exporting = false;
+          format.disabled = false;
           confirm.disabled = !selected.size;
         }
       }, 'tu-button tu-primary');
+      dialog.addEventListener('close', () => {
+        if (previousURL) URL.revokeObjectURL(previousURL);
+      }, {once:true});
+      format.addEventListener('change', () => {
+        footer.querySelector('a')?.remove();
+        if (previousURL) URL.revokeObjectURL(previousURL);
+        previousURL = undefined;
+        notice.textContent = '';
+      });
       confirm.disabled = true;
       for (const book of bookList.books) {
         const {label, field} = bookChoice(book, 'checkbox', 'backup-book',
@@ -708,11 +945,11 @@
         field.addEventListener('change', () => {
           if (field.checked) selected.add(book.id);
           else selected.delete(book.id);
-          confirm.disabled = !selected.size || notice.textContent === '正在備份…';
+          confirm.disabled = !selected.size || exporting;
         });
         pick.append(label);
       }
-      body.append(pick);
+      body.append(pick, formatLabel);
       footer.append(confirm);
       dialog.showModal();
     }
