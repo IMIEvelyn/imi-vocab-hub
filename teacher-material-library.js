@@ -383,6 +383,7 @@
     let calendarMonth;
     let applyEdit;
     let editedBook;
+    let pendingBookRemoval;
     let afterEdit;
 
     form.addEventListener('submit', event => {
@@ -442,6 +443,7 @@
 
     function editBook(book) {
       editedBook = book;
+      pendingBookRemoval = undefined;
       editFields(book ? '編輯書名' : '新增教材書名',
         [['name', '書名', book?.name ?? '', 'text', true]], values => {
           const name = values.get('name').trim();
@@ -473,50 +475,32 @@
     }
 
     function confirmBookRemoval(book) {
-      const materials = library.materials.filter(material => material.bookId === book.id);
-      if (materials.length) {
-        prepareEditor('移動教材', '確認移動');
-        fields.append(element('p', `《${book.name}》還有 ${materials.length} 份教材。請先移動教材，再刪除書籍。`));
-        const destinations = library.books.filter(entry => entry !== book);
-        if (!destinations.length) {
-          fields.append(element('p', '請先新增另一本書籍，再移動教材。'));
-          applyEdit = () => '請先新增另一本書籍。';
-          save.hidden = true;
-          cancel.focus();
-          return;
-        }
-        const label = element('label', '移動到');
-        const target = element('select');
-        target.name = 'destination';
-        target.required = true;
-        const placeholder = element('option', '請選擇書籍');
-        placeholder.value = '';
-        target.append(placeholder);
-        for (const entry of destinations) {
-          const option = element('option', entry.name);
-          option.value = entry.id;
-          target.append(option);
-        }
-        label.append(target);
-        fields.append(label);
-        applyEdit = values => {
-          const destination = destinations.find(entry => entry.id === values.get('destination'));
-          if (!destination) return '請選擇要移到哪本書。';
-          for (const material of materials) material.bookId = destination.id;
-        };
-        afterEdit = () => confirmBookRemoval(book);
-        target.focus();
+      if (!book || !library.books.includes(book)) return;
+      const count = library.materials.filter(material => material.bookId === book.id).length;
+      if (pendingBookRemoval !== book) {
+        pendingBookRemoval = book;
+        formStatus.textContent = count
+          ? `《${book.name}》有 ${count} 份教材。若要保留，請先移到其他書籍。再次點「刪除書籍」會一併刪除教材紀錄。`
+          : `再次點「刪除書籍」即可刪除《${book.name}》。`;
         return;
       }
 
-      prepareEditor('刪除書籍', '確認刪除');
-      save.classList.add('tml-confirm-delete');
-      fields.append(element('p', `要刪除《${book.name}》嗎？`));
-      applyEdit = () => {
-        if (library.materials.some(material => material.bookId === book.id)) return '請先移動書中的教材。';
-        library.books = library.books.filter(entry => entry !== book);
-      };
-      cancel.focus();
+      const books = library.books.filter(entry => entry !== book);
+      const materials = library.materials.filter(material => material.bookId !== book.id);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({...library, books, materials}));
+      } catch {
+        pendingBookRemoval = undefined;
+        formStatus.textContent = '無法儲存，書籍與教材都未刪除。';
+        return;
+      }
+      library.books = books;
+      library.materials = materials;
+      pendingBookRemoval = undefined;
+      editor.close();
+      render();
+      status.textContent = '已刪除書籍。';
+      status.focus();
     }
 
     function showMaterialInfo(material) {
