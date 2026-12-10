@@ -704,21 +704,40 @@
 
     function openBackupExport() {
       const {dialog, body, notice, footer} = backupDialog('匯出教材');
-      const pick = element('div', undefined, 'tml-backup-books');
+      dialog.classList.add('tml-export-dialog');
+      const heading = dialog.querySelector('h2');
+      const header = element('div', undefined, 'tml-export-header');
+      heading.before(header);
+      header.append(heading, element('span', '選擇書籍'));
+      body.classList.add('tml-export-body');
+      const pick = element('div', undefined, 'tml-export-list');
       pick.setAttribute('role', 'group');
       pick.setAttribute('aria-label', '要匯出的書籍');
       const selected = new Set();
-      const formatLabel = element('label', '檔案格式', 'tml-export-format');
       const format = element('select');
-      for (const [value,label] of [['json','JSON（備份）'],['html','HTML（連結清單）']]) {
+      format.setAttribute('aria-label', '匯出格式');
+      for (const [value,label] of [['json','JSON 備份'],['html','HTML 連結清單']]) {
         const option = element('option', label);
         option.value = value;
         format.append(option);
       }
-      formatLabel.append(format);
+      const selectedCounts = new Map();
+      const summary = element('output', undefined, 'tml-export-count');
+      summary.setAttribute('aria-live', 'polite');
+      const controls = element('div', undefined, 'tml-export-controls');
+      controls.append(format, footer.querySelector('button'));
+      footer.append(summary, controls);
+      const feedback = element('div', undefined, 'tml-export-feedback');
+      notice.before(feedback);
+      feedback.append(notice);
+      function updateSummary() {
+        let total = 0;
+        for (const id of selected) total += selectedCounts.get(id) || 0;
+        summary.textContent = `已選 ${selected.size} 本・${total} 份`;
+      }
       let exporting = false, previousURL;
       const bookList = {books:[...library.books], materials:[...library.materials]};
-      const confirm = button('確定', async () => {
+      const confirm = button('匯出', async () => {
         if (exporting) return;
         exporting = true;
         confirm.disabled = true;
@@ -743,10 +762,10 @@
           const download = element('a', backingUp ? '下載備份' : '下載清單', 'tu-button');
           download.href = objectURL;
           download.download = (backingUp ? 'IMI-教材備份-' : 'IMI-教材連結清單-') + dayKey(new Date()) + '.' + extension;
-          footer.querySelector('a')?.remove();
+          feedback.querySelector('a')?.remove();
           if (previousURL) URL.revokeObjectURL(previousURL);
           previousURL = objectURL;
-          footer.insertBefore(download, confirm);
+          feedback.append(download);
           download.click();
           if (backingUp) {
             const entries = data.books.flatMap(book => book.materials);
@@ -769,24 +788,37 @@
         if (previousURL) URL.revokeObjectURL(previousURL);
       }, {once:true});
       format.addEventListener('change', () => {
-        footer.querySelector('a')?.remove();
+        feedback.querySelector('a')?.remove();
         if (previousURL) URL.revokeObjectURL(previousURL);
         previousURL = undefined;
         notice.textContent = '';
       });
       confirm.disabled = true;
       for (const book of bookList.books) {
-        const {label, field} = bookChoice(book, 'checkbox', 'backup-book',
-          bookList.materials.filter(material => material.bookId === book.id).length);
+        const count = bookList.materials.filter(material => material.bookId === book.id).length;
+        selectedCounts.set(book.id, count);
+        const label = element('label', undefined, 'tml-export-row tml-' + book.tone);
+        const field = element('input');
+        field.type = 'checkbox';
+        field.name = 'backup-book';
+        field.value = book.id;
+        field.setAttribute('aria-label', book.name + '，' + count + ' 份教材');
+        const ribbon = element('span', undefined, 'tml-export-ribbon');
+        ribbon.setAttribute('aria-hidden', 'true');
+        label.append(field, ribbon, element('strong', book.name, 'tml-export-name'),
+          element('span', count + ' 份', 'tml-export-quantity'));
         field.addEventListener('change', () => {
           if (field.checked) selected.add(book.id);
           else selected.delete(book.id);
+          updateSummary();
           confirm.disabled = !selected.size || exporting;
         });
         pick.append(label);
       }
-      body.append(pick, formatLabel);
-      footer.append(confirm);
+      if (!bookList.books.length) pick.append(element('p', '沒有可匯出的書籍', 'tml-empty'));
+      body.append(pick);
+      controls.append(confirm);
+      updateSummary();
       dialog.showModal();
     }
 
