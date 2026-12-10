@@ -1074,7 +1074,7 @@
       const head = element('header', undefined, 'tml-result-head');
       const heading = element('h3', `找到 ${matches.length} 份教材`);
       heading.tabIndex = -1;
-      head.append(heading, button('清除日期', () => {
+      head.append(heading, button('返回教材大廳', () => {
         selectedDate = '';
         render();
         panel.querySelector('.tml-date-trigger').focus();
