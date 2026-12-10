@@ -689,16 +689,17 @@
       return {dialog, body, notice, footer};
     }
 
-    function bookChoice(book, type, name, count) {
-      const label = element('label', undefined, 'tml-backup-choice tml-' + book.tone);
+    function importBookChoice(book, name, count) {
+      const label = element('label', undefined, 'tml-import-row tml-' + book.tone);
       const field = element('input');
-      field.type = type;
+      field.type = 'radio';
       field.name = name;
       field.value = book.id;
-      field.setAttribute('aria-label', book.name);
-      const circle = element('span', undefined, 'tml-backup-circle');
-      circle.append(icon('book-open'), element('strong', book.name), element('span', count + ' 份教材'));
-      label.append(field, circle);
+      field.setAttribute('aria-label', book.name + '，' + count + ' 份教材');
+      const ribbon = element('span', undefined, 'tml-import-ribbon');
+      ribbon.setAttribute('aria-hidden', 'true');
+      label.append(field, ribbon, element('strong', book.name, 'tml-import-name'),
+        element('span', count + ' 份', 'tml-import-quantity'));
       return {label, field};
     }
 
@@ -885,6 +886,30 @@
 
     function openBackupImport() {
       const {dialog, body, notice, footer} = backupDialog('匯入備份');
+      dialog.prepend(element('style', `
+              .imi-teacher .tml-import-targets { display:grid; gap:7px; padding:2px; }
+              .imi-teacher .tml-import-targets .tml-import-row {
+                display:grid; grid-template-columns:23px 15px minmax(0,1fr) auto; align-items:center;
+                gap:13px; margin:0; min-height:49px; padding:8px 13px; border:1px solid #e9dfd0;
+                border-radius:9px; background:#fffdf8; color:#392e26; cursor:pointer; box-sizing:border-box;
+              }
+              .tml-import-targets .tml-import-row:has(:checked) { background:#f4ead6; border-color:#bf9c6d; }
+              .tml-import-targets .tml-import-row:hover { border-color:#a88861; }
+              .tml-import-targets .tml-import-row:has(:focus-visible) { outline:2px solid #84623e; outline-offset:1px; }
+              .imi-teacher .tml-import-targets .tml-import-row input {
+                margin:0; width:19px; height:19px; padding:0; accent-color:#69482f;
+              }
+              .tml-import-targets .tml-import-ribbon {
+                width:13px; height:22px; background:var(--tml-line,#a78162);
+                clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); border-radius:3px 3px 0 0;
+              }
+              .tml-import-targets .tml-import-name { min-width:0; overflow-wrap:anywhere; font-size:20px; }
+              .tml-import-targets .tml-import-quantity { white-space:nowrap; font-size:15px; color:#66523e; }
+              @media (max-width:550px) {
+                .imi-teacher .tml-import-targets .tml-import-row { padding-inline:8px; gap:7px; }
+                .tml-import-targets .tml-import-name { font-size:17px; }
+              }
+      `));
       const fileLabel = element('label', '選擇備份 JSON');
       const file = element('input');
       file.type = 'file';
@@ -974,9 +999,9 @@
           fields.append(element('legend', incoming.name + '｜' + incoming.materials.length + ' 份教材'));
           const choice = choices[index];
           if (mode === 'merge') {
-            const targets = element('div', undefined, 'tml-backup-books');
+            const targets = element('div', undefined, 'tml-import-targets');
             for (const book of library.books) {
-              const entry = bookChoice(book, 'radio', 'backup-target-'+index,
+              const entry = importBookChoice(book, 'backup-target-'+index,
                 library.materials.filter(material => material.bookId === book.id).length);
               entry.field.checked = choice.destination === book.id;
               entry.field.addEventListener('change', () => { choice.destination = entry.field.value; changed(); });
