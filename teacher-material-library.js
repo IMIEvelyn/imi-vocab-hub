@@ -105,6 +105,176 @@
     return null;
   }
 
+  // A backup is a portable copy of the selected books, never a publishing operation.
+  const backupFormat = 'imi-vocab-material-library';
+  const backupLimit = 16 * 1024 * 1024;
+
+  function backupText(value, required = false) {
+    if (typeof value !== 'string' || value.length > 4096 || (required && !value.trim())) {
+      throw Error('備份內容格式不正確。');
+    }
+    return value;
+  }
+
+  function backupDate(value) {
+    if (value === undefined || value === '') return value;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('備份日期格式不正確。');
+    const parsed = new Date(value + 'T00:00:00.000Z');
+    if (!Number.isFinite(+parsed) || parsed.toISOString().slice(0, 10) !== value) throw Error('備份日期格式不正確。');
+    return value;
+  }
+
+  function snapshot(value) {
+    // Kept as inert backup data, never evaluated or substituted for authorization.
+    return value && typeof value === 'object' && !Array.isArray(value) &&
+      typeof value.vText === 'string' && value.vText.trim() ? value : undefined;
+  }
+
+  function linkedSnapshot(material) {
+    if (snapshot(material.backupContent)) return material.backupContent;
+    for (const variant of material.variants ?? []) {
+      const link = studentUrl(variant.url);
+      if (!link) continue;
+      try {
+        const data = new URL(link).searchParams.get('data');
+        if (data) {
+          const decoded = snapshot(StudentLinks.decode(data));
+          if (decoded) return decoded;
+        }
+      } catch {
+        // A legacy link may only be portable as a link.
+      }
+    }
+  }
+
+  async function makeBackup(library, selected) {
+    const books = library.books.filter(book => selected.has(book.id));
+    const readable = new Map();
+    const resolve = async material => {
+      const original = linkedSnapshot(material);
+      if (original) return original;
+      if (typeof window.imiManagedRead !== 'function') return;
+      for (const variant of material.variants ?? []) {
+        const link = studentUrl(variant.url);
+        if (!link) continue;
+        const url = new URL(link);
+        if (url.searchParams.has('data')) continue;
+        if (!readable.has(link)) readable.set(link, Promise.resolve().then(() => window.imiManagedRead(url)).then(snapshot, () => undefined));
+        const data = await readable.get(link);
+        if (data) return data;
+      }
+    };
+    const packed = [];
+    for (const book of books) {
+      const entries = library.materials.filter(material => material.bookId === book.id);
+      const materials = [];
+      for (const {title, group, className, date, variants, backupContent} of entries) {
+        const content = await resolve({variants, backupContent});
+        materials.push({title, group, className, date, variants, ...(content ? {content} : {})});
+      }
+      const {name, tone, createdAt, createdDate, createdOn} = book;
+      packed.push({name, tone, createdAt, createdDate, createdOn, materials});
+    }
+    return {format: backupFormat, version: 1, exportedAt: new Date().toISOString(), books: packed};
+  }
+
+  function parseBackup(raw) {
+    const data = JSON.parse(raw);
+    if (data?.format !== backupFormat || data.version !== 1 || !Array.isArray(data.books) ||
+      !data.books.length || data.books.length > 300 || typeof data.exportedAt !== 'string' ||
+      !Number.isFinite(Date.parse(data.exportedAt))) throw Error('請選擇詞序配對的教材備份 JSON。');
+    let total = 0;
+    const books = data.books.map(book => {
+      if (!book || !Object.hasOwn(palettes, book.tone) || !Array.isArray(book.materials)) throw Error('書籍資料不完整。');
+      total += book.materials.length;
+      if (total > 5000) throw Error('一次最多匯入 5000 份教材。');
+      const {tone} = book;
+      const timestamps = {};
+      for (const key of ['createdAt', 'createdDate', 'createdOn']) {
+        if (book[key] === undefined) continue;
+        if (typeof book[key] === 'string' && /^\d{4}-\d{2}-\d{2}(?:T[^\s]+)?$/.test(book[key]) && Number.isFinite(Date.parse(book[key])) ||
+          typeof book[key] === 'number' && Number.isFinite(+new Date(book[key]))) timestamps[key] = book[key];
+        else throw Error('書籍建立日期格式不正確。');
+      }
+      return {name: backupText(book.name, true).trim(), tone, ...timestamps, materials: book.materials.map(entry => {
+        if (!entry || !Array.isArray(entry.variants) || entry.variants.length > 50 ||
+          entry.content !== undefined && !snapshot(entry.content)) throw Error('教材資料不完整。');
+        const variants = entry.variants.map(variant => {
+          const {code, language, url} = variant ?? {};
+          if (typeof url !== 'string' || !studentUrl(url)) throw Error('備份含無法辨識的學生網址。');
+          return {code: backupText(code, true), language: backupText(language), url};
+        });
+        return {title: backupText(entry.title, true), group: backupText(entry.group ?? ''),
+          className: backupText(entry.className ?? ''), date: backupDate(entry.date) ?? '', variants,
+          ...(entry.content ? {backupContent: entry.content} : {})};
+      })};
+    });
+    return {books, exportedAt: data.exportedAt, total};
+  }
+
+  const materialKey = m => JSON.stringify([m.title,m.group ?? '',m.className ?? '',m.date ?? '',
+    (m.variants ?? []).map(v => JSON.stringify([v.code,v.language,v.url])).sort()]);
+
+  function planBackup(library, data, mode, choices, resolutions, ids) {
+    const books = [...library.books];
+    const materials = [...library.materials];
+    const conflicts = [];
+    let added = 0, replaced = 0;
+    const uid = key => {
+      if (!ids.has(key)) ids.set(key, crypto.randomUUID());
+      return ids.get(key);
+    };
+    for (const [i, incoming] of data.books.entries()) {
+      const choice = choices[i];
+      let book;
+      if (mode === 'new') {
+        const name = choice.name.trim();
+        if (!name) return {error:'請填寫每本書的書名。'};
+        if (!Object.hasOwn(palettes, choice.tone)) return {error:'請選擇書籍顏色。'};
+        const existing = books.find(b => b.name === name);
+        if (existing) {
+          const existingKeys = new Set(materials.filter(m => m.bookId === existing.id).map(materialKey));
+          const incomingKeys = new Set(incoming.materials.map(materialKey));
+          if (library.books.includes(existing) && choice.tone === existing.tone &&
+              existingKeys.size === incomingKeys.size && [...incomingKeys].every(key => existingKeys.has(key))) continue;
+          return {error:`書名「${name}」已存在，請改名或使用合併。`};
+        }
+        const {createdAt, createdDate, createdOn} = incoming;
+        book = {id:uid('book:'+i), name, tone:choice.tone, createdAt, createdDate, createdOn};
+        books.push(book);
+      } else {
+        book = library.books.find(b => b.id === choice.destination);
+        if (!book) return {error:'請為每本備份書籍選擇匯入位置。'};
+      }
+      for (const [j, material] of incoming.materials.entries()) {
+        const key = i+':'+j;
+        const record = {...material, bookId:book.id, id:uid('material:'+key)};
+        const duplicate = materials.findIndex(m => m.bookId === book.id && materialKey(m) === materialKey(record));
+        if (duplicate !== -1) {
+          if (!materials[duplicate].backupContent && record.backupContent) {
+            materials[duplicate] = {...materials[duplicate], backupContent:record.backupContent};
+          }
+          continue;
+        }
+        const matches = mode === 'merge' ? materials.filter(m => m.bookId === book.id && m.title.trim() === record.title.trim()) : [];
+        if (!matches.length) { materials.push(record); added++; continue; }
+        const resolved = resolutions.get(key);
+        const target = matches.find(m => m.id === resolved?.target && materialKey(m) === resolved.targetKey);
+        if (resolved?.action === 'keep') continue;
+        if (resolved?.action === 'both') { materials.push(record); added++; continue; }
+        if (resolved?.action === 'replace' && target) {
+          materials[materials.indexOf(target)] = {...record, id:target.id};
+          replaced++;
+          continue;
+        }
+        // Stop at the first unresolved conflict so later choices compare with the actual result.
+        conflicts.push({key, book, record, matches});
+        return {conflicts};
+      }
+    }
+    return {books, materials, added, replaced};
+  }
+
   function mount({copyLink, makeQR, openUpdate}) {
     const library = loadLibrary();
     for (const material of library.materials) {
@@ -467,6 +637,253 @@
       focus?.focus();
     }
 
+    function backupDialog(title) {
+      const dialog = element('dialog', undefined, 'tu-dialog tml-backup');
+      dialog.setAttribute('aria-label', title);
+      const heading = element('h2', title);
+      const body = element('div', undefined, 'tml-backup-body');
+      const notice = element('p', '', 'tml-backup-status');
+      notice.setAttribute('role', 'status');
+      const footer = element('div', undefined, 'tml-backup-actions');
+      footer.append(button('取消', () => dialog.close()));
+      dialog.append(heading, body, notice, footer);
+      dialog.addEventListener('close', () => dialog.remove(), {once:true});
+      document.body.append(dialog);
+      return {dialog, body, notice, footer};
+    }
+
+    function bookChoice(book, type, name, count) {
+      const label = element('label', undefined, 'tml-backup-choice tml-' + book.tone);
+      const field = element('input');
+      field.type = type;
+      field.name = name;
+      field.value = book.id;
+      field.setAttribute('aria-label', book.name);
+      const circle = element('span', undefined, 'tml-backup-circle');
+      circle.append(icon('book-open'), element('strong', book.name), element('span', count + ' 份教材'));
+      label.append(field, circle);
+      return {label, field};
+    }
+
+    function openBackupExport() {
+      const {dialog, body, notice, footer} = backupDialog('匯出教材');
+      const pick = element('div', undefined, 'tml-backup-books');
+      pick.setAttribute('role', 'group');
+      pick.setAttribute('aria-label', '要匯出的書籍');
+      const selected = new Set();
+      const bookList = {books:[...library.books], materials:[...library.materials]};
+      const confirm = button('確定', async () => {
+        confirm.disabled = true;
+        notice.textContent = '正在備份…';
+        const chosen = new Set(selected);
+        let objectURL;
+        try {
+          const data = await makeBackup(bookList, chosen);
+          if (!dialog.open) return;
+          const blob = new Blob([JSON.stringify(data)], {type:'application/json;charset=utf-8'});
+          if (blob.size > backupLimit) throw Error('備份檔太大，請分批選書匯出。');
+          objectURL = URL.createObjectURL(blob);
+          const download = element('a', '下載備份', 'tu-button');
+          download.href = objectURL;
+          download.download = 'IMI-教材備份-' + dayKey(new Date()) + '.json';
+          footer.querySelector('a')?.remove();
+          footer.insertBefore(download, confirm);
+          dialog.addEventListener('close', () => URL.revokeObjectURL(objectURL), {once:true});
+          download.click();
+          const entries = data.books.flatMap(book => book.materials);
+          const linksOnly = entries.filter(material => !material.content).length;
+          notice.textContent = '已備份 ' + data.books.length + ' 本書、' + entries.length + ' 份教材' +
+            (linksOnly ? '（' + linksOnly + ' 份僅保留紀錄與網址）。' : '。');
+        } catch (error) {
+          notice.textContent = error.message || '無法匯出備份。';
+          if (objectURL) URL.revokeObjectURL(objectURL);
+        } finally {
+          confirm.disabled = !selected.size;
+        }
+      }, 'tu-button tu-primary');
+      confirm.disabled = true;
+      for (const book of bookList.books) {
+        const {label, field} = bookChoice(book, 'checkbox', 'backup-book',
+          bookList.materials.filter(material => material.bookId === book.id).length);
+        field.addEventListener('change', () => {
+          if (field.checked) selected.add(book.id);
+          else selected.delete(book.id);
+          confirm.disabled = !selected.size || notice.textContent === '正在備份…';
+        });
+        pick.append(label);
+      }
+      body.append(pick);
+      footer.append(confirm);
+      dialog.showModal();
+    }
+
+    function openBackupImport() {
+      const {dialog, body, notice, footer} = backupDialog('匯入備份');
+      const fileLabel = element('label', '選擇備份 JSON');
+      const file = element('input');
+      file.type = 'file';
+      file.accept = '.json,application/json';
+      fileLabel.append(file);
+      const summary = element('p', undefined, 'tml-backup-summary');
+      const tabs = element('div', undefined, 'tml-backup-tabs');
+      const modeChoices = element('div', undefined, 'tml-backup-plan');
+      modeChoices.id = 'tmlBackupPlan';
+      const conflictArea = element('div', undefined, 'tml-backup-conflicts');
+      const resolutions = new Map(), ids = new Map();
+      let data, choices, baseline, stored, plan, generation = 0, mode = 'merge';
+      const tabMerge = button('模式一｜合併到現有書籍', () => showMode('merge'));
+      const tabNew = button('模式二｜建立新書籍', () => showMode('new'));
+      for (const tab of [tabMerge,tabNew]) tab.setAttribute('aria-controls', modeChoices.id);
+      tabs.append(tabMerge,tabNew);
+      tabs.hidden = true;
+      body.append(fileLabel,summary,tabs,modeChoices,conflictArea);
+      const submit = button('確認匯入', () => {
+        if (!data || !plan?.books) return;
+        try {
+          if (baseline !== JSON.stringify(library) || stored !== localStorage.getItem(storageKey)) {
+            throw Error('書架已變更，請重新選擇備份檔。');
+          }
+          // Persist the complete next library before replacing any live, in-memory data.
+          localStorage.setItem(storageKey, JSON.stringify({...library, books:plan.books, materials:plan.materials}));
+        } catch (error) {
+          notice.textContent = error.name === 'QuotaExceededError' ?
+            '瀏覽器空間不足，已保留原書架。請分批匯入。' : error.message || '無法儲存，原書架未變更。';
+          return;
+        }
+        library.books = plan.books;
+        library.materials = plan.materials;
+        dialog.close();
+        render();
+        status.textContent = `已匯入：新增 ${plan.added} 份、覆蓋 ${plan.replaced} 份教材。`;
+        status.focus();
+      }, 'tu-button tu-primary');
+      footer.append(submit);
+      submit.disabled = true;
+
+      file.addEventListener('change', async () => {
+        const current = ++generation;
+        data = choices = plan = undefined;
+        submit.disabled = true;
+        summary.textContent = '';
+        notice.textContent = '';
+        tabs.hidden = true;
+        modeChoices.replaceChildren();
+        conflictArea.replaceChildren();
+        const selected = file.files?.[0];
+        if (!selected) return;
+        try {
+          if (selected.size > backupLimit) throw Error('備份檔太大，請分批匯入。');
+          const raw = await selected.text();
+          if (generation !== current || !dialog.open) return;
+          const parsed = parseBackup(raw.replace(/^\uFEFF/, ''));
+          baseline = JSON.stringify(library);
+          stored = localStorage.getItem(storageKey);
+          data = parsed;
+          choices = data.books.map(book => ({name:book.name, tone:book.tone, destination:''}));
+          ids.clear();
+          summary.textContent = new Date(data.exportedAt).toLocaleDateString('zh-TW') +
+            '｜' + data.books.length + ' 本書｜' + data.total + ' 份教材';
+          tabs.hidden = false;
+          showMode('merge');
+        } catch (error) {
+          if (generation !== current || !dialog.open) return;
+          const expected = !(error instanceof SyntaxError) && error.message;
+          notice.textContent = expected || '不是有效的備份 JSON，原書架未變更。';
+        }
+      });
+
+      function changed() {
+        resolutions.clear();
+        updatePlan();
+      }
+
+      function showMode(next) {
+        if (!data) return;
+        mode = next;
+        tabMerge.setAttribute('aria-pressed', String(mode === 'merge'));
+        tabNew.setAttribute('aria-pressed', String(mode === 'new'));
+        modeChoices.replaceChildren();
+        for (const [index, incoming] of data.books.entries()) {
+          const fields = element('fieldset', undefined, 'tml-backup-book-plan');
+          fields.append(element('legend', incoming.name + '｜' + incoming.materials.length + ' 份教材'));
+          const choice = choices[index];
+          if (mode === 'merge') {
+            const targets = element('div', undefined, 'tml-backup-books');
+            for (const book of library.books) {
+              const entry = bookChoice(book, 'radio', 'backup-target-'+index,
+                library.materials.filter(material => material.bookId === book.id).length);
+              entry.field.checked = choice.destination === book.id;
+              entry.field.addEventListener('change', () => { choice.destination = entry.field.value; changed(); });
+              targets.append(entry.label);
+            }
+            fields.append(targets);
+          } else {
+            const settings = element('div', undefined, 'tml-backup-new-fields');
+            const name = element('label', '書籍名稱');
+            const input = element('input');
+            input.value = choice.name;
+            input.setAttribute('aria-label', incoming.name + '的新書書名');
+            input.addEventListener('input', () => { choice.name = input.value; changed(); });
+            name.append(input);
+            const colors = element('label', '書籍顏色');
+            const picker = element('select');
+            picker.setAttribute('aria-label', incoming.name + '的新書顏色');
+            for (const [tone, label] of Object.entries(palettes)) {
+              const option = element('option', label);
+              option.value = tone;
+              picker.append(option);
+            }
+            picker.value = choice.tone;
+            const swatch = element('span', '', 'tml-backup-color');
+            const updateColor = () => { swatch.className = 'tml-backup-color tml-' + picker.value; };
+            picker.addEventListener('change', () => { choice.tone = picker.value; updateColor(); changed(); });
+            updateColor();
+            colors.append(picker, swatch);
+            settings.append(name,colors);
+            fields.append(settings);
+          }
+          modeChoices.append(fields);
+        }
+        changed();
+      }
+
+      function updatePlan() {
+        plan = planBackup(library, data, mode, choices, resolutions, ids);
+        submit.disabled = !plan.books;
+        notice.textContent = plan.error ?? '';
+        conflictArea.replaceChildren();
+        const conflict = plan.conflicts?.[0];
+        if (!conflict) return;
+        const section = element('section', undefined, 'tml-backup-conflict');
+        const describe = material => [material.className || '未設班級', material.date || '無日期',
+          material.variants?.map(item => item.language || item.code).join('、') || '無語種'].join('｜');
+        const title = element('h3', '同名教材：' + conflict.book.name + '／' + conflict.record.title);
+        title.tabIndex = -1;
+        section.append(title,element('p','備份：'+describe(conflict.record)));
+        const selector = element('label','目前：');
+        const target = element('select');
+        for (const material of conflict.matches) {
+          const option = element('option', describe(material));
+          option.value = material.id;
+          target.append(option);
+        }
+        selector.append(target);
+        section.append(selector);
+        const actions = element('div', undefined, 'tml-backup-actions');
+        for (const [action,label] of [['keep','保留目前版'],['replace','以備份覆蓋'],['both','兩份都保留']]) {
+          actions.append(button(label, () => {
+            const record = conflict.matches.find(item => item.id === target.value);
+            resolutions.set(conflict.key,{action,target:target.value,targetKey:record && materialKey(record)});
+            updatePlan();
+            (conflictArea.querySelector('h3') ?? submit).focus();
+          }));
+        }
+        section.append(actions);
+        conflictArea.append(section);
+      }
+      dialog.showModal();
+    }
+
     function libraryTitle() {
       const head = element('header', undefined, 'tml-head');
       const title = element('div', undefined, 'tml-head-title');
@@ -475,7 +892,9 @@
         element('span', '建置中(未開放)', 'tml-construction'),
         element('span', `${library.books.length} 個書名｜共 ${library.materials.length} 份教材`, 'tml-count')
       );
-      head.append(title, dateSearch());
+      const actions = element('div', undefined, 'tml-backup-toolbar');
+      actions.append(button('匯出教材', openBackupExport), button('匯入備份', openBackupImport), dateSearch());
+      head.append(title, actions);
       return head;
     }
 

@@ -363,3 +363,47 @@
 .imi-teacher .tml-material-info .tml-desktop-qr { display: none; }
 
 .tml-book-picker-display { display: none; }
+
+/* Library backup controls only. */
+.tml-backup-toolbar { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.tml-backup-toolbar > button, .tml-backup-actions > button, .tml-backup-tabs > button { white-space:nowrap; }
+.imi-teacher .tml-head:has(.tml-backup-toolbar) { column-gap:12px; }
+.imi-teacher .tml-head:has(.tml-backup-toolbar) .tml-head-title { min-width:0; }
+.imi-teacher dialog.tml-backup {
+  width:min(850px, calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto;
+  background:#fffdf8; color:#42364b; border:1px solid #cabb9f; border-radius:16px;
+  padding:18px 20px; box-sizing:border-box;
+}
+.imi-teacher .tml-backup h2 { font-size:24px; margin:0 0 12px; }
+.tml-backup-body, .tml-backup-plan { display:grid; gap:10px; }
+.tml-backup label, .tml-backup legend { min-width:0; color:#493e4e; }
+.tml-backup :is(input:not([type=checkbox],[type=radio]), select) {
+  display:block; max-width:100%; font:inherit; margin-block:4px;
+}
+.tml-backup-summary, .tml-backup-status { margin:6px 0; }
+.tml-backup :is(.tml-backup-summary,.tml-backup-status):empty, .tml-backup [hidden] { display:none; }
+.tml-backup-books { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,116px),1fr)); gap:10px; }
+.tml-backup-choice { display:grid; grid-template-rows: auto 1fr; justify-items:center; text-align:center; gap:4px; cursor:pointer; }
+.tml-backup-choice > input { accent-color:#735480; }
+.tml-backup-circle {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; text-align:center;
+  width:min(100%,106px); min-height:106px; box-sizing:border-box; overflow-wrap:anywhere;
+  border:2px solid var(--tml-line,#c3b5ce); border-radius:50%; background:var(--tml-fill,#f1eaf5); color:var(--tml-ink,#42364b); padding:12px 8px;
+}
+.tml-backup-choice > input:checked + .tml-backup-circle { outline:2px solid var(--tml-ink,#42364b); }
+.tml-backup-circle svg { width:22px; height:19px; }
+.tml-backup-circle > span { font-size:.86em; }
+.tml-backup-tabs, .tml-backup-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.tml-backup-tabs { border-bottom:1px solid #d7c9af; }
+.imi-teacher .tml-backup-tabs > button { border-radius:12px 12px 0 0; background:#f7edcf; border-color:#d6c69e; }
+.imi-teacher .tml-backup-tabs > button + button { background:#e4ecdf; border-color:#b1bfa9; }
+.imi-teacher .tml-backup-tabs > button[aria-pressed=true] { border-width:2px; border-bottom-color:transparent; }
+.tml-backup-actions { justify-content:flex-end; margin-top:10px; }
+.tml-backup-book-plan, .tml-backup-conflict { margin:0; border:1px solid #d7c9af; border-radius:10px; padding:9px 12px; min-width:0; }
+.tml-backup-conflicts:empty { display:none; }
+.tml-backup-conflict h3, .tml-backup-conflict p { margin:4px 0; }
+.tml-backup-new-fields { display:flex; flex-wrap:wrap; align-items:start; gap:8px 15px; }
+.tml-backup-color { display:inline-block; width:16px; height:16px; border-radius:50%; border:1px solid var(--tml-line,#b8a990); background:var(--tml-fill,#fffdf8); }
+@media (max-width: 700px) {
+  .tml-backup-toolbar { flex-wrap:wrap; }
+}
